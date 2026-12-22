@@ -39,6 +39,7 @@ use std::path::PathBuf;
 
 use cxx_qt_lib::{QString, QStringList};
 use nex_core::programme::{self, Umgebung};
+use nex_core::{t, tf};
 use serde_json::json;
 
 /// nexplorer selbst steht nicht unter „Öffnen mit“: dafür gibt es „Öffnen“ und „In neuem Fenster öffnen“
@@ -79,19 +80,19 @@ impl qobject::Programme {
     pub fn terminal(&self, ordner: &QString) -> QString {
         match programme::terminal_oeffnen(&PathBuf::from(ordner.to_string())) {
             Ok(()) => QString::default(),
-            Err(e) => QString::from(format!("Das Terminal ließ sich nicht öffnen: {e}").as_str()),
+            Err(e) => QString::from(tf!("Das Terminal ließ sich nicht öffnen: {e}", e).as_str()),
         }
     }
 
     pub fn starten(&self, kennung: &QString, pfade: &QStringList) -> QString {
         let u = Umgebung::system();
         let Some(p) = programm(&kennung.to_string(), &u) else {
-            return QString::from("Das Programm gibt es nicht mehr.");
+            return QString::from(t!("Das Programm gibt es nicht mehr."));
         };
         let pfade: Vec<PathBuf> = liste(pfade).into_iter().map(PathBuf::from).collect();
         match programme::starten(&p, &pfade) {
             Ok(()) => QString::default(),
-            Err(e) => QString::from(format!("„{}“ ließ sich nicht starten: {e}", p.name).as_str()),
+            Err(e) => QString::from(tf!("„{}“ ließ sich nicht starten: {e}", p.name, e).as_str()),
         }
     }
 
@@ -100,7 +101,7 @@ impl qobject::Programme {
         let kennung = kennung.to_string();
         for art in liste(arten) {
             if let Err(e) = programme::als_standard(&art, &kennung, &u) {
-                return QString::from(format!("Nicht gespeichert: {e}").as_str());
+                return QString::from(tf!("Nicht gespeichert: {e}", e).as_str());
             }
         }
         QString::default()

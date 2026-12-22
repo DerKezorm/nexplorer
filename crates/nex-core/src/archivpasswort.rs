@@ -18,9 +18,10 @@ use std::time::Duration;
 use crate::archivordner::{self, Kennung};
 use crate::dateiop::Steuerung;
 use crate::siebenzip;
+use crate::{merk, sprache};
 
 /// Die Meldung, wenn das Passwort fehlt
-pub const PASSWORT: &str = "Das Archiv ist mit einem Passwort geschützt; ohne geht es nicht.";
+pub const PASSWORT: &str = merk!("Das Archiv ist mit einem Passwort geschützt; ohne geht es nicht.");
 
 /// Ein Passwort. Es erscheint in keiner Ausgabe, und beim Wegwerfen wird sein Speicher überschrieben.
 pub struct Geheim(String);
@@ -167,14 +168,14 @@ pub(crate) fn holen_mit(
     if let Some(p) = gemerkt(archiv) {
         return Ok(p);
     }
-    let Some(fragen) = FRAGEND.with(|f| f.borrow().clone()) else { return Err(PASSWORT.into()) };
-    let _dran = drankommen(steuerung).ok_or(PASSWORT)?;
+    let Some(fragen) = FRAGEND.with(|f| f.borrow().clone()) else { return Err(sprache::t(PASSWORT).into()) };
+    let _dran = drankommen(steuerung).ok_or(sprache::t(PASSWORT))?;
     if let Some(p) = gemerkt(archiv) {
         return Ok(p);
     }
     let mut falsch = false;
     loop {
-        let p = fragen(&Frage { archiv, falsch, steuerung }).ok_or(PASSWORT)?;
+        let p = fragen(&Frage { archiv, falsch, steuerung }).ok_or(sprache::t(PASSWORT))?;
         if pruefen(&p)? {
             let p = Arc::new(p);
             merken(archiv, p.clone());

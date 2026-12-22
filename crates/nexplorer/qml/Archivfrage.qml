@@ -12,9 +12,9 @@ Passwortfrage {
     readonly property int nummer: Archivpasswort.frageNummer
     property int gezeigt: 0
 
-    titel: "Passwort für „" + name + "“"
+    titel: qsTr("Passwort für „%1“").arg(name)
     property string name: ""
-    text: "Das Archiv ist geschützt. nexplorer merkt sich das Passwort, bis du es beendest."
+    text: qsTr("Das Archiv ist geschützt. nexplorer merkt sich das Passwort, bis du es beendest.")
     hindernis: Archivpasswort.pruefen(passwort)
 
     onNummerChanged: {

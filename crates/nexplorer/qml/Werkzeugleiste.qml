@@ -135,7 +135,7 @@ QQC2.ToolBar {
         property int stelle: -1
         readonly property var teil: stelle >= 0 ? leiste.eintrag(leiste.reihe[stelle]) : null
         Menuepunkt {
-            text: leistenMenue.teil ? "„" + leistenMenue.teil.text + "“ entfernen" : ""
+            text: leistenMenue.teil ? qsTr("„%1“ entfernen").arg(leistenMenue.teil.text) : ""
             icon.source: "image://symbol/minus"
             visible: leistenMenue.teil !== null
             onTriggered: {
@@ -149,25 +149,25 @@ QQC2.ToolBar {
             height: visible ? implicitHeight : 0
         }
         Menuepunkt {
-            text: "Werkzeugleiste anpassen …"
+            text: qsTr("Werkzeugleiste anpassen …")
             icon.source: "image://symbol/settings-2"
             onTriggered: leiste.anpassen()
         }
         Menuepunkt {
-            text: "Nur Symbole"
+            text: qsTr("Nur Symbole")
             checkable: true
             checked: !leiste.mitText
             onTriggered: leiste.einstellungen.werkzeugText = false
         }
         Menuepunkt {
-            text: "Symbole und Text"
+            text: qsTr("Symbole und Text")
             checkable: true
             checked: leiste.mitText
             onTriggered: leiste.einstellungen.werkzeugText = true
         }
         Menuetrenner {}
         Menuepunkt {
-            text: "Menüleiste"
+            text: qsTr("Menüleiste")
             kuerzel: "Strg+M"
             checkable: true
             checked: leiste.einstellungen.menueleiste
@@ -309,7 +309,7 @@ QQC2.ToolBar {
             id: mehrKnopf
             visible: leiste.versteckt.length > 0
             icon.source: "image://symbol/chevrons-right"
-            beschriftung: "Weitere Werkzeuge"
+            beschriftung: qsTr("Weitere Werkzeuge")
             down: mehrMenue.visible
             onPressed: mehrMenue.visible ? mehrMenue.close() : mehrMenue.popup(mehrKnopf, 0, mehrKnopf.height)
             Menue {
@@ -344,7 +344,7 @@ QQC2.ToolBar {
             onVisibleChanged: Qt.callLater(leiste.messen)
             enabled: leiste.fenster.seite.modell.ordneranzahl + leiste.fenster.seite.modell.dateianzahl > 0
             icon.source: "image://symbol/trash-2"
-            beschriftung: "Papierkorb leeren"
+            beschriftung: qsTr("Papierkorb leeren")
             mitText: true
             onClicked: leiste.fenster.seite.liste.papierkorbLeeren()
         }
@@ -355,7 +355,7 @@ QQC2.ToolBar {
             visible: !leiste.einstellungen.menueleiste
             onVisibleChanged: Qt.callLater(leiste.messen)
             icon.source: "image://symbol/menu"
-            beschriftung: "Menü"
+            beschriftung: qsTr("Menü")
             down: leiste.fenster.hauptmenue.visible
             onPressed: leiste.fenster.hauptmenue.visible ? leiste.fenster.hauptmenue.close() : leiste.menueZeigen()
         }

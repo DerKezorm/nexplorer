@@ -82,7 +82,7 @@ QQC2.MenuItem {
             Layout.alignment: Qt.AlignVCenter
             Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
             visible: punkt.kuerzel !== ""
-            text: punkt.kuerzel
+            text: qsTr(punkt.kuerzel)
             font: punkt.font
             color: punkt.farbe
             opacity: punkt.hell ? 0.85 : 0.7

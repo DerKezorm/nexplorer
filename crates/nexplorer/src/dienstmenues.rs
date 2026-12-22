@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use cxx_qt_lib::{QString, QStringList};
-use nex_core::{dienstmenues, hintergrund};
+use nex_core::{dienstmenues, hintergrund, t, tf};
 use nex_core::programme::Umgebung;
 use serde_json::json;
 
@@ -62,11 +62,11 @@ impl qobject::Dienstmenues {
         let pfade: Vec<PathBuf> = liste(pfade).into_iter().map(PathBuf::from).collect();
         let kennung = kennung.to_string();
         let Some(a) = dienstmenues::fuer(&liste(arten), pfade.len(), &u).into_iter().find(|a| a.kennung == kennung) else {
-            return QString::from("Diese Aktion gibt es für die Auswahl nicht mehr.");
+            return QString::from(t!("Diese Aktion gibt es für die Auswahl nicht mehr."));
         };
         match dienstmenues::ausfuehren(&a, &pfade) {
             Ok(()) => QString::default(),
-            Err(e) => QString::from(format!("„{}“ ließ sich nicht starten: {e}", a.name).as_str()),
+            Err(e) => QString::from(tf!("„{}“ ließ sich nicht starten: {e}", a.name, e).as_str()),
         }
     }
 
@@ -75,7 +75,7 @@ impl qobject::Dienstmenues {
     }
 
     pub fn hintergrund_setzen(&self, pfad: &QString, wo: &QString) -> QString {
-        let Some(wo) = hintergrund::Wo::von(&wo.to_string()) else { return QString::from("Unbekanntes Ziel") };
+        let Some(wo) = hintergrund::Wo::von(&wo.to_string()) else { return QString::from(t!("Unbekanntes Ziel")) };
         QString::from(hintergrund::setzen(std::path::Path::new(&pfad.to_string()), wo).err().unwrap_or_default().as_str())
     }
 }

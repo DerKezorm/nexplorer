@@ -15,31 +15,36 @@ Dialogfenster {
     required property var quelle
     readonly property Einstellungen einstellungen: quelle.einstellungen
 
-    title: "Einstellungen"
+    title: qsTr("Einstellungen")
     preferredWidth: Kirigami.Units.gridUnit * 36
     padding: 0
     customFooterActions: [
         Kirigami.Action {
-            text: "Schließen"
+            text: qsTr("Schließen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
     ]
 
-    // Öffnet gleich einen Bereich, etwa „Seitenleiste“ aus deren Rechtsklickmenü
+    // Wie die Abschnitte der Seitenleiste heißen
+    readonly property Seitenleiste.Bereichsnamen bereichsnamen: Seitenleiste.Bereichsnamen {}
+    // [{kuerzel, name}], voran die des Systems
+    readonly property var sprachen: [{ kuerzel: "", name: qsTr("Wie das System") }].concat(JSON.parse(Sprache.alle()))
+
+    // Öffnet gleich einen Bereich (seine Kennung), etwa „Seitenleiste“ aus deren Rechtsklickmenü
     function zeigenBei(bereich) {
-        const i = bereiche.findIndex(b => b.name === bereich)
+        const i = bereiche.findIndex(b => b.kennung === bereich)
         if (i >= 0)
             wahl.currentIndex = i
         open()
     }
 
     readonly property var bereiche: [
-        { name: "Allgemein", symbol: "settings" },
-        { name: "Ansicht", symbol: "layout-grid" },
-        { name: "Seitenleiste", symbol: "panel-left" },
-        { name: "Suche", symbol: "search" },
-        { name: "Verbindungen", symbol: "plug" }
+        { kennung: "Allgemein", name: qsTr("Allgemein"), symbol: "settings" },
+        { kennung: "Ansicht", name: qsTr("Ansicht"), symbol: "layout-grid" },
+        { kennung: "Seitenleiste", name: qsTr("Seitenleiste"), symbol: "panel-left" },
+        { kennung: "Suche", name: qsTr("Suche"), symbol: "search" },
+        { kennung: "Verbindungen", name: qsTr("Verbindungen"), symbol: "plug" }
     ]
 
     RowLayout {
@@ -118,17 +123,49 @@ Dialogfenster {
                 Seitenspalte {
                     Kirigami.Heading {
                         level: 2
-                        text: "Allgemein"
+                        text: qsTr("Allgemein")
                     }
                     Gruppe {
-                        titel: "Dateien und Ordner öffnen"
+                        titel: qsTr("Sprache")
+                        Angabe {
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.topMargin: Kirigami.Units.smallSpacing
+                                Layout.bottomMargin: Kirigami.Units.smallSpacing
+                                spacing: 2
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Sprache der Oberfläche")
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Gilt, sobald nexplorer neu startet: alle Fenster schließen und "
+                                               + "nexplorer wieder öffnen.")
+                                    wrapMode: Text.Wrap
+                                    font: Kirigami.Theme.smallFont
+                                    opacity: 0.7
+                                }
+                            }
+                            QQC2.ComboBox {
+                                Layout.alignment: Qt.AlignVCenter
+                                model: dialog.sprachen
+                                textRole: "name"
+                                currentIndex: Math.max(0, dialog.sprachen.findIndex(
+                                                               s => s.kuerzel === dialog.einstellungen.sprache))
+                                onActivated: i => dialog.einstellungen.sprache = dialog.sprachen[i].kuerzel
+                                Accessible.name: qsTr("Sprache der Oberfläche")
+                            }
+                        }
+                    }
+                    Gruppe {
+                        titel: qsTr("Dateien und Ordner öffnen")
                         QQC2.ButtonGroup {
                             id: klickGruppe
                         }
                         Angabe {
                             QQC2.RadioButton {
                                 Layout.fillWidth: true
-                                text: "Mit Doppelklick"
+                                text: qsTr("Mit Doppelklick")
                                 checked: !dialog.einstellungen.einfacherKlick
                                 QQC2.ButtonGroup.group: klickGruppe
                                 onToggled: dialog.einstellungen.einfacherKlick = !checked
@@ -137,7 +174,7 @@ Dialogfenster {
                         Angabe {
                             QQC2.RadioButton {
                                 Layout.fillWidth: true
-                                text: "Mit einfachem Klick (auswählen mit Strg)"
+                                text: qsTr("Mit einfachem Klick (auswählen mit Strg)")
                                 checked: dialog.einstellungen.einfacherKlick
                                 QQC2.ButtonGroup.group: klickGruppe
                                 onToggled: dialog.einstellungen.einfacherKlick = checked
@@ -147,12 +184,12 @@ Dialogfenster {
                     QQC2.ButtonGroup { id: startGruppe }
                     Gruppe {
                         id: startwahl
-                        titel: "Neue Fenster beginnen in"
+                        titel: qsTr("Neue Fenster beginnen in")
                         readonly property string wert: dialog.einstellungen.startordner
                         Angabe {
                             QQC2.RadioButton {
                                 Layout.fillWidth: true
-                                text: "Wie beim letzten Mal (alle Bereiche und Tabs)"
+                                text: qsTr("Wie beim letzten Mal (alle Bereiche und Tabs)")
                                 checked: startwahl.wert === "sitzung"
                                 QQC2.ButtonGroup.group: startGruppe
                                 onToggled: if (checked) dialog.einstellungen.startordner = "sitzung"
@@ -161,7 +198,7 @@ Dialogfenster {
                         Angabe {
                             QQC2.RadioButton {
                                 Layout.fillWidth: true
-                                text: "Persönlicher Ordner"
+                                text: qsTr("Persönlicher Ordner")
                                 checked: startwahl.wert === "~" || startwahl.wert === ""
                                 QQC2.ButtonGroup.group: startGruppe
                                 onToggled: if (checked) dialog.einstellungen.startordner = "~"
@@ -170,7 +207,7 @@ Dialogfenster {
                         Angabe {
                             QQC2.RadioButton {
                                 Layout.fillWidth: true
-                                text: "Zuletzt geöffneter Ordner"
+                                text: qsTr("Zuletzt geöffneter Ordner")
                                 checked: startwahl.wert === "zuletzt"
                                 QQC2.ButtonGroup.group: startGruppe
                                 onToggled: if (checked) dialog.einstellungen.startordner = "zuletzt"
@@ -179,7 +216,7 @@ Dialogfenster {
                         Angabe {
                             QQC2.RadioButton {
                                 id: festerStart
-                                text: "Dieser Ordner:"
+                                text: qsTr("Dieser Ordner:")
                                 checked: startwahl.wert !== "~" && startwahl.wert !== "" && startwahl.wert !== "zuletzt"
                                          && startwahl.wert !== "sitzung"
                                 QQC2.ButtonGroup.group: startGruppe
@@ -194,7 +231,7 @@ Dialogfenster {
                                 onEditingFinished: if (festerStart.checked) dialog.einstellungen.startordner = text.trim() || "~"
                             }
                             QQC2.Button {
-                                text: "Aktueller Ordner"
+                                text: qsTr("Aktueller Ordner")
                                 flat: true
                                 enabled: !dialog.quelle.seite.modell.papierkorb
                                 onClicked: {
@@ -207,26 +244,28 @@ Dialogfenster {
                         }
                     }
                     Gruppe {
-                        titel: "Kopieren und Verschieben"
+                        titel: qsTr("Kopieren und Verschieben")
                         Schalter {
-                            name: "Kopien nachprüfen"
-                            hinweis: "Jede kopierte Datei wird vom Datenträger zurückgelesen und Byte für Byte mit dem "
-                                     + "Original verglichen; beim Verschieben auf ein anderes Laufwerk, bevor das Original "
-                                     + "geht. Dauert etwa doppelt so lange, merkt aber fehlerhafte Sticks und Karten."
+                            name: qsTr("Kopien nachprüfen")
+                            hinweis: qsTr("Jede kopierte Datei wird vom Datenträger zurückgelesen und Byte für Byte "
+                                          + "mit dem Original verglichen; beim Verschieben auf ein anderes Laufwerk, "
+                                          + "bevor das Original geht. Dauert etwa doppelt so lange, merkt aber "
+                                          + "fehlerhafte Sticks und Karten.")
                             an: dialog.einstellungen.nachpruefen
                             onUmgeschaltet: wert => dialog.einstellungen.nachpruefen = wert
                         }
                         Schalter {
-                            name: "Protokoll führen"
-                            hinweis: "Schreibt auf, was wann wohin kopiert, verschoben, umbenannt oder gelöscht wurde, zum "
-                                     + "Nachsehen unter Bearbeiten › Verlauf. Nur auf diesem Rechner, 90 Tage lang."
+                            name: qsTr("Protokoll führen")
+                            hinweis: qsTr("Schreibt auf, was wann wohin kopiert, verschoben, umbenannt oder gelöscht "
+                                          + "wurde, zum Nachsehen unter Bearbeiten › Verlauf. Nur auf diesem Rechner, "
+                                          + "90 Tage lang.")
                             an: dialog.einstellungen.protokoll
                             onUmgeschaltet: wert => dialog.einstellungen.protokoll = wert
                         }
                     }
                     Gruppe {
                         id: portalwahl
-                        titel: "Andere Programme"
+                        titel: qsTr("Andere Programme")
                         property bool an: Dateiwahl.portalAn()
                         property bool kdeWartet: Dateiwahl.kdeWartet()
                         property string fehler: ""
@@ -234,11 +273,12 @@ Dialogfenster {
                         property bool verwaltung: Dateiwahl.verwaltungAn()
                         property string verwaltungFehler: ""
                         Schalter {
-                            name: "nexplorer als Dateiverwaltung"
+                            name: qsTr("nexplorer als Dateiverwaltung")
                             hinweis: portalwahl.verwaltungFehler !== "" ? portalwahl.verwaltungFehler
-                                   : "Ordner öffnen sich in nexplorer, auch „Im Ordner anzeigen“ aus Firefox und anderen "
-                                     + "Programmen. Ausgeschaltet gilt wieder die Dateiverwaltung von vorher; ohne "
-                                     + "Oberfläche mit „nexplorer --standard-an“ und „--standard-aus“."
+                                   : qsTr("Ordner öffnen sich in nexplorer, auch „Im Ordner anzeigen“ aus Firefox und "
+                                          + "anderen Programmen. Ausgeschaltet gilt wieder die Dateiverwaltung von "
+                                          + "vorher; ohne Oberfläche mit „nexplorer --standard-an“ und "
+                                          + "„--standard-aus“.")
                             an: portalwahl.verwaltung
                             onUmgeschaltet: wert => {
                                 portalwahl.verwaltungFehler = Dateiwahl.verwaltungSetzen(wert)
@@ -246,16 +286,18 @@ Dialogfenster {
                             }
                         }
                         Schalter {
-                            name: "Öffnen und Speichern mit nexplorer"
+                            name: qsTr("Öffnen und Speichern mit nexplorer")
                             enabled: portalwahl.da || portalwahl.an
                             hinweis: portalwahl.fehler !== "" ? portalwahl.fehler
-                                   : !portalwahl.da && !portalwahl.an ? "Dafür fehlt nexplorer.portal; es kommt mit dem Paket von nexplorer."
+                                   : !portalwahl.da && !portalwahl.an ? qsTr("Dafür fehlt nexplorer.portal; es kommt "
+                                                                             + "mit dem Paket von nexplorer.")
                                    : (portalwahl.an && portalwahl.kdeWartet
-                                      ? "Programme von KDE (Kate, KWrite …) folgen ab dem nächsten Anmelden. " : "")
-                                     + "Programme wie Firefox, Chrome, Flatpaks, die mit GTK 4 und die von KDE zeigen zum "
-                                     + "Öffnen und Speichern den Dialog von nexplorer. Reagiert er nicht, kommt nach 5 "
-                                     + "Sekunden der des Desktops. Zurück geht es auch ohne Oberfläche mit "
-                                     + "„nexplorer --portal-aus“."
+                                      ? qsTr("Programme von KDE (Kate, KWrite …) folgen ab dem nächsten "
+                                             + "Anmelden.") + " " : "")
+                                     + qsTr("Programme wie Firefox, Chrome, Flatpaks, die mit GTK 4 und die von KDE "
+                                            + "zeigen zum Öffnen und Speichern den Dialog von nexplorer. Reagiert er "
+                                            + "nicht, kommt nach 5 Sekunden der des Desktops. Zurück geht es auch ohne "
+                                            + "Oberfläche mit „nexplorer --portal-aus“.")
                             an: portalwahl.an
                             onUmgeschaltet: wert => {
                                 portalwahl.fehler = Dateiwahl.portalSetzen(wert)
@@ -272,34 +314,35 @@ Dialogfenster {
                 Seitenspalte {
                     Kirigami.Heading {
                         level: 2
-                        text: "Ansicht"
+                        text: qsTr("Ansicht")
                     }
                     Gruppe {
                         Schalter {
-                            name: "Ordner vor den Dateien"
+                            name: qsTr("Ordner vor den Dateien")
                             an: dialog.einstellungen.ordnerZuerst
                             onUmgeschaltet: wert => dialog.einstellungen.ordnerZuerst = wert
                         }
                         Schalter {
-                            name: "Versteckte Dateien zeigen"
+                            name: qsTr("Versteckte Dateien zeigen")
                             kuerzel: "Strg+H"
                             an: dialog.einstellungen.versteckte
                             onUmgeschaltet: wert => dialog.einstellungen.versteckte = wert
                         }
                         Schalter {
-                            name: "Vorschaubilder in der Symbolansicht"
+                            name: qsTr("Vorschaubilder in der Symbolansicht")
                             an: dialog.einstellungen.vorschauen
                             onUmgeschaltet: wert => dialog.einstellungen.vorschauen = wert
                         }
                         Schalter {
-                            name: "Zeilen abwechselnd einfärben"
-                            hinweis: "In den Details jede zweite Zeile leicht abgesetzt, in den Farben des Farbschemas."
+                            name: qsTr("Zeilen abwechselnd einfärben")
+                            hinweis: qsTr("In den Details jede zweite Zeile leicht abgesetzt, in den Farben des "
+                                          + "Farbschemas.")
                             an: dialog.einstellungen.streifen
                             onUmgeschaltet: wert => dialog.einstellungen.streifen = wert
                         }
                     }
                     Gruppe {
-                        titel: "Größe von Ordnern"
+                        titel: qsTr("Größe von Ordnern")
                         Angabe {
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -308,12 +351,13 @@ Dialogfenster {
                                 spacing: 2
                                 QQC2.Label {
                                     Layout.fillWidth: true
-                                    text: "In der Spalte „Größe“"
+                                    text: qsTr("In der Spalte „Größe“")
                                 }
                                 QQC2.Label {
                                     Layout.fillWidth: true
-                                    text: "Gezählt wird nur, was gerade zu sehen ist, im Hintergrund. Netzlaufwerke "
-                                          + "bleiben ungezählt (–), weil schon ein Blick hinein hängen kann."
+                                    text: qsTr("Gezählt wird nur, was gerade zu sehen ist, im Hintergrund. "
+                                               + "Netzlaufwerke bleiben ungezählt (–), weil schon ein Blick hinein "
+                                               + "hängen kann.")
                                     wrapMode: Text.Wrap
                                     font: Kirigami.Theme.smallFont
                                     opacity: 0.7
@@ -321,19 +365,19 @@ Dialogfenster {
                             }
                             QQC2.ComboBox {
                                 Layout.alignment: Qt.AlignVCenter
-                                model: ["Anzahl der Elemente", "Gesamtgröße", "Nichts zeigen"]
+                                model: [qsTr("Anzahl der Elemente"), qsTr("Gesamtgröße"), qsTr("Nichts zeigen")]
                                 currentIndex: dialog.einstellungen.ordnergroesse
                                 onActivated: i => dialog.einstellungen.ordnergroesse = i
-                                Accessible.name: "Größe von Ordnern"
+                                Accessible.name: qsTr("Größe von Ordnern")
                             }
                         }
                     }
                     Gruppe {
-                        titel: "Ansicht je Ordner"
+                        titel: qsTr("Ansicht je Ordner")
                         Schalter {
-                            name: "Ansicht für jeden Ordner merken"
-                            hinweis: "Symbole, Details oder Baum, Spalten und Sortierung gelten für den Ordner, in dem "
-                                     + "man sie ändert. Aus: eine Ansicht für alle."
+                            name: qsTr("Ansicht für jeden Ordner merken")
+                            hinweis: qsTr("Symbole, Details oder Baum, Spalten und Sortierung gelten für den Ordner, "
+                                          + "in dem man sie ändert. Aus: eine Ansicht für alle.")
                             an: dialog.einstellungen.ansichtJeOrdner
                             onUmgeschaltet: wert => dialog.einstellungen.ansichtJeOrdner = wert
                         }
@@ -344,11 +388,11 @@ Dialogfenster {
                 Seitenspalte {
                     Kirigami.Heading {
                         level: 2
-                        text: "Seitenleiste"
+                        text: qsTr("Seitenleiste")
                     }
                     Gruppe {
                         Schalter {
-                            name: "Seitenleiste zeigen"
+                            name: qsTr("Seitenleiste zeigen")
                             kuerzel: "F9"
                             an: dialog.einstellungen.seitenleiste
                             onUmgeschaltet: wert => dialog.einstellungen.seitenleiste = wert
@@ -356,7 +400,7 @@ Dialogfenster {
                     }
                     // Wie im Finder: was unter „Favoriten“ steht; die Reihenfolge ändert man durch Ziehen in der Leiste
                     Gruppe {
-                        titel: "Favoriten"
+                        titel: qsTr("Favoriten")
                         Repeater {
                             model: { Favoriten.stand; return JSON.parse(Favoriten.alle()) }
                             delegate: Schalter {
@@ -374,26 +418,27 @@ Dialogfenster {
                         Layout.fillWidth: true
                         QQC2.Label {
                             Layout.fillWidth: true
-                            text: "Ordner zieht man in die Favoriten oder wählt im Rechtsklickmenü „Zu den Favoriten“; "
-                                  + "die Reihenfolge ändert man durch Ziehen. Eigene Ordner verschwinden ausgeschaltet ganz."
+                            text: qsTr("Ordner zieht man in die Favoriten oder wählt im Rechtsklickmenü „Zu den "
+                                       + "Favoriten“; die Reihenfolge ändert man durch Ziehen. Eigene Ordner "
+                                       + "verschwinden ausgeschaltet ganz.")
                             wrapMode: Text.Wrap
                             font: Kirigami.Theme.smallFont
                             opacity: 0.7
                         }
                         QQC2.Button {
-                            text: "Zurücksetzen"
+                            text: qsTr("Zurücksetzen")
                             icon.source: "image://symbol/undo-2"
                             flat: true
                             onClicked: Favoriten.zuruecksetzen()
                         }
                     }
                     Gruppe {
-                        titel: "Bereiche"
+                        titel: qsTr("Bereiche", "Seitenleiste")
                         Repeater {
                             model: ["Zuletzt verwendet", "Cloud", "Geräte", "Wechselmedien", "Netzwerk", "Suchen", "Schlagworte", "Ablage", "nextrans"]
                             delegate: Schalter {
                                 required property string modelData
-                                name: modelData === "Suchen" ? "Intelligente Ordner" : modelData === "Ablage" ? "Sammelablage" : modelData
+                                name: dialog.bereichsnamen.anzeige(modelData)
                                 an: dialog.einstellungen.ausgeblendet.indexOf(modelData) < 0
                                 onUmgeschaltet: wert => {
                                     const aus = dialog.einstellungen.ausgeblendet.filter(n => n !== modelData)
@@ -408,15 +453,15 @@ Dialogfenster {
                         id: versteckteGeraete
                         readonly property int versteckt: dialog.einstellungen.ausgeblendet.filter(a => a.startsWith("geraet:")).length
                         visible: versteckt > 0
-                        titel: "Ausgeblendete Geräte"
+                        titel: qsTr("Ausgeblendete Geräte")
                         Angabe {
                             QQC2.Label {
                                 Layout.fillWidth: true
-                                text: versteckteGeraete.versteckt === 1 ? "Ein Gerät ist ausgeblendet."
-                                    : versteckteGeraete.versteckt + " Geräte sind ausgeblendet."
+                                text: qsTr("Ein Gerät ist ausgeblendet.|%Ln Geräte sind ausgeblendet.", "",
+                                           versteckteGeraete.versteckt)
                             }
                             QQC2.Button {
-                                text: "Wieder zeigen"
+                                text: qsTr("Wieder zeigen")
                                 flat: true
                                 onClicked: dialog.einstellungen.ausgeblendet =
                                     dialog.einstellungen.ausgeblendet.filter(a => !a.startsWith("geraet:"))
@@ -443,7 +488,7 @@ Dialogfenster {
                     }
                     QD.FolderDialog {
                         id: ocrWahl
-                        title: "Ordner für die Texterkennung"
+                        title: qsTr("Ordner für die Texterkennung")
                         currentFolder: "file://" + dialog.quelle.seite.modell.heim
                         onAccepted: {
                             const p = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, "")).replace(/(.)\/$/, "$1")
@@ -454,31 +499,33 @@ Dialogfenster {
 
                     Kirigami.Heading {
                         level: 2
-                        text: "Suche"
+                        text: qsTr("Suche")
                     }
                     Gruppe {
-                        titel: "Im Inhalt suchen"
+                        titel: qsTr("Im Inhalt suchen")
                         Schalter {
-                            name: "„Name / Inhalt“ über den Treffern anbieten"
-                            hinweis: "Sucht die Wörter im Text von Textdateien, PDFs und Office-Dokumenten statt im Namen. "
-                                     + "Als Regel „Inhalt enthält“ auch in intelligenten Ordnern. Netzlaufwerke werden nie gelesen."
+                            name: qsTr("„Name / Inhalt“ über den Treffern anbieten")
+                            hinweis: qsTr("Sucht die Wörter im Text von Textdateien, PDFs und Office-Dokumenten statt "
+                                          + "im Namen. Als Regel „Inhalt enthält“ auch in intelligenten Ordnern. "
+                                          + "Netzlaufwerke werden nie gelesen.")
                             an: dialog.einstellungen.inhaltssuche
                             onUmgeschaltet: wert => dialog.einstellungen.inhaltssuche = wert
                         }
                         Angabe {
-                            beschriftung: "PDFs"
-                            text: suchseite.stand.pdf === false ? "Werden nicht gelesen: pdftotext fehlt (Paket poppler)."
-                                                               : "Werden gelesen (pdftotext)"
+                            beschriftung: qsTr("PDFs")
+                            text: suchseite.stand.pdf === false
+                                  ? qsTr("Werden nicht gelesen: pdftotext fehlt (Paket poppler).")
+                                  : qsTr("Werden gelesen (pdftotext)")
                         }
                     }
                     Gruppe {
-                        titel: "Texterkennung in Bildern und Scans"
+                        titel: qsTr("Texterkennung in Bildern und Scans")
                         Angabe {
                             visible: suchseite.ordner.length === 0
                             QQC2.Label {
                                 Layout.fillWidth: true
-                                text: "Noch kein Ordner. Bilder und gescannte PDFs in den Ordnern hier werden im "
-                                      + "Hintergrund gelesen, dann findet „Inhalt“ auch ihren Text."
+                                text: qsTr("Noch kein Ordner. Bilder und gescannte PDFs in den Ordnern hier werden im "
+                                           + "Hintergrund gelesen, dann findet „Inhalt“ auch ihren Text.")
                                 wrapMode: Text.Wrap
                                 opacity: 0.7
                             }
@@ -505,7 +552,7 @@ Dialogfenster {
                                 }
                                 Symbolknopf {
                                     icon.source: "image://symbol/minus"
-                                    beschriftung: "Ordner entfernen"
+                                    beschriftung: qsTr("Ordner entfernen")
                                     onClicked: dialog.einstellungen.texterkennung = suchseite.ordner.filter(o => o !== ocrOrdner.modelData)
                                 }
                             }
@@ -515,14 +562,14 @@ Dialogfenster {
                                 mitText: true
                                 enabled: suchseite.stand.ocr !== false
                                 icon.source: "image://symbol/folder-plus"
-                                beschriftung: "Ordner hinzufügen …"
+                                beschriftung: qsTr("Ordner hinzufügen …")
                                 onClicked: ocrWahl.open()
                             }
                             Item { Layout.fillWidth: true }
                         }
                         Angabe {
                             visible: suchseite.ordner.length > 0 || suchseite.stand.ocr === false
-                            beschriftung: "Stand"
+                            beschriftung: qsTr("Stand", "Texterkennung")
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Kirigami.Units.smallSpacing
@@ -532,13 +579,15 @@ Dialogfenster {
                                     text: {
                                         const s = suchseite.stand
                                         if (s.ocr === false)
-                                            return "Texterkennung fehlt: tesseract ist nicht installiert (Pakete tesseract und tesseract-data-deu)."
+                                            return qsTr("Texterkennung fehlt: tesseract ist nicht installiert (Pakete "
+                                                        + "tesseract und tesseract-data-deu).")
                                         if (!s.gesamt)
-                                            return s.laeuft ? "Ordner werden durchgesehen …" : "Nichts zu erkennen."
-                                        let t = s.erledigt + " von " + s.gesamt + " erkannt"
+                                            return s.laeuft ? qsTr("Ordner werden durchgesehen …")
+                                                            : qsTr("Nichts zu erkennen.")
                                         if (s.fehlgeschlagen)
-                                            t += ", " + s.fehlgeschlagen + " nicht lesbar"
-                                        return t
+                                            return qsTr("%1 von %2 erkannt, %3 nicht lesbar").arg(s.erledigt)
+                                                .arg(s.gesamt).arg(s.fehlgeschlagen)
+                                        return qsTr("%1 von %2 erkannt").arg(s.erledigt).arg(s.gesamt)
                                     }
                                 }
                                 QQC2.ProgressBar {
@@ -553,7 +602,7 @@ Dialogfenster {
                                     visible: (suchseite.stand.aktuell || "") !== ""
                                     elide: Text.ElideMiddle
                                     textFormat: Text.PlainText
-                                    text: "Gerade: " + (suchseite.stand.aktuell || "").split("/").pop()
+                                    text: qsTr("Gerade: %1").arg((suchseite.stand.aktuell || "").split("/").pop())
                                     font: Kirigami.Theme.smallFont
                                     opacity: 0.7
                                 }
@@ -562,9 +611,14 @@ Dialogfenster {
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
-                        text: "Die Erkennung läuft im Hintergrund mit niedrigster Priorität, eine Datei nach der anderen"
-                              + (suchseite.stand.sprachen ? " (Sprachen: " + suchseite.stand.sprachen + ")" : "")
-                              + ". Erkannte Texte liegen in ~/.cache/nexplorer/inhalt; Netzlaufwerke werden ausgelassen."
+                        text: suchseite.stand.sprachen
+                              ? qsTr("Die Erkennung läuft im Hintergrund mit niedrigster Priorität, eine Datei nach "
+                                     + "der anderen (Sprachen: %1). Erkannte Texte liegen in "
+                                     + "~/.cache/nexplorer/inhalt; Netzlaufwerke werden "
+                                     + "ausgelassen.").arg(suchseite.stand.sprachen)
+                              : qsTr("Die Erkennung läuft im Hintergrund mit niedrigster Priorität, eine Datei nach "
+                                     + "der anderen. Erkannte Texte liegen in ~/.cache/nexplorer/inhalt; Netzlaufwerke "
+                                     + "werden ausgelassen.")
                         wrapMode: Text.Wrap
                         font: Kirigami.Theme.smallFont
                         opacity: 0.7
@@ -582,13 +636,14 @@ Dialogfenster {
                     property string npFehler: ""
                     Kirigami.Heading {
                         level: 2
-                        text: "Verbindungen"
+                        text: qsTr("Verbindungen")
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         opacity: 0.7
-                        text: "Eigene Dienste, an die nexplorer über Rechtsklick › Teilen etwas schicken kann. Die Schubladen von nextrans stehen dazu in der Seitenleiste."
+                        text: qsTr("Eigene Dienste, an die nexplorer über Rechtsklick › Teilen etwas schicken kann. "
+                                   + "Die Schubladen von nextrans stehen dazu in der Seitenleiste.")
                     }
                     // Kopf mit dem Zeichen der App
                     RowLayout {
@@ -614,24 +669,25 @@ Dialogfenster {
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
                                 opacity: 0.7
-                                text: Nextrans.verbunden ? "Verbunden" : "Dateien in Schubladen auf Zeit legen und weitergeben"
+                                text: Nextrans.verbunden ? qsTr("Verbunden")
+                                                         : qsTr("Dateien in Schubladen auf Zeit legen und weitergeben")
                             }
                         }
                     }
                     Gruppe {
                         Angabe {
                             visible: Nextrans.verbunden
-                            beschriftung: "Konto"
+                            beschriftung: qsTr("Konto")
                             text: Nextrans.konto || "–"
                         }
                         Angabe {
                             visible: Nextrans.verbunden
-                            beschriftung: "Server"
+                            beschriftung: qsTr("Server")
                             text: Nextrans.adresse.replace(/^https?:\/\//, "")
                         }
                         Angabe {
                             visible: !Nextrans.verbunden
-                            beschriftung: "Adresse"
+                            beschriftung: qsTr("Adresse")
                             QQC2.TextField {
                                 id: ntAdresse
                                 Layout.fillWidth: true
@@ -643,7 +699,7 @@ Dialogfenster {
                         }
                         Angabe {
                             visible: !Nextrans.verbunden && verbindungen.mitSchluessel
-                            beschriftung: "API-Schlüssel"
+                            beschriftung: qsTr("API-Schlüssel")
                             Kirigami.PasswordField {
                                 id: ntSchluessel
                                 Layout.fillWidth: true
@@ -657,7 +713,8 @@ Dialogfenster {
                                 visible: !Nextrans.verbunden && !verbindungen.wartet
                                 mitText: true
                                 icon.source: "image://symbol/" + (verbindungen.mitSchluessel ? "globe" : "key-round")
-                                beschriftung: verbindungen.mitSchluessel ? "Im Browser anmelden" : "Mit API-Schlüssel"
+                                beschriftung: verbindungen.mitSchluessel ? qsTr("Im Browser anmelden")
+                                                                         : qsTr("Mit API-Schlüssel")
                                 onClicked: {
                                     verbindungen.mitSchluessel = !verbindungen.mitSchluessel
                                     verbindungen.fehler = ""
@@ -668,7 +725,7 @@ Dialogfenster {
                                 visible: verbindungen.wartet && !verbindungen.mitSchluessel
                                 mitText: true
                                 icon.source: "image://symbol/x"
-                                beschriftung: "Abbrechen"
+                                beschriftung: qsTr("Abbrechen")
                                 onClicked: verbindungen.wartet = false
                             }
                             Symbolknopf {
@@ -676,8 +733,9 @@ Dialogfenster {
                                 visible: !Nextrans.verbunden
                                 mitText: true
                                 icon.source: "image://symbol/plug"
-                                beschriftung: !verbindungen.wartet ? "Verbinden"
-                                              : verbindungen.mitSchluessel ? "Prüft …" : "Wartet auf den Browser …"
+                                beschriftung: !verbindungen.wartet ? qsTr("Verbinden")
+                                              : verbindungen.mitSchluessel ? qsTr("Prüft …")
+                                                                           : qsTr("Wartet auf den Browser …")
                                 enabled: !verbindungen.wartet && ntAdresse.text.trim() !== ""
                                          && (!verbindungen.mitSchluessel || ntSchluessel.text.trim() !== "")
                                 onClicked: {
@@ -693,7 +751,7 @@ Dialogfenster {
                                 visible: Nextrans.verbunden
                                 mitText: true
                                 icon.source: "image://symbol/unplug"
-                                beschriftung: "Trennen"
+                                beschriftung: qsTr("Trennen")
                                 onClicked: {
                                     ntSchluessel.text = ""
                                     verbindungen.mitSchluessel = false
@@ -706,8 +764,8 @@ Dialogfenster {
                         Layout.fillWidth: true
                         visible: /^\s*http:\/\//i.test(Nextrans.verbunden ? Nextrans.adresse : ntAdresse.text)
                         type: Kirigami.MessageType.Warning
-                        text: "Ohne Verschlüsselung (http://): Schlüssel und Dateien kann jeder im selben Netz mitlesen. "
-                            + "Nimm das nur im eigenen Netz, sonst https://."
+                        text: qsTr("Ohne Verschlüsselung (http://): Schlüssel und Dateien kann jeder im selben Netz "
+                                   + "mitlesen. Nimm das nur im eigenen Netz, sonst https://.")
                     }
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
@@ -721,16 +779,19 @@ Dialogfenster {
                         font: Kirigami.Theme.smallFont
                         opacity: 0.7
                         text: Nextrans.verbunden
-                              ? "Im Teilen-Menü steht jetzt „In nextrans-Schublade legen …“. Nach der Anmeldung im Browser "
-                                + "steht nexplorer in nextrans unter deinen Geräten; „Trennen“ meldet es dort ab."
+                              ? qsTr("Im Teilen-Menü steht jetzt „In nextrans-Schublade legen …“. Nach der Anmeldung "
+                                     + "im Browser steht nexplorer in nextrans unter deinen Geräten; „Trennen“ meldet "
+                                     + "es dort ab.")
                               : verbindungen.mitSchluessel
-                              ? "Den Schlüssel legst du in nextrans unter Mein Konto › Verbindungen › API-Schlüssel an, mit "
-                                + "„Lesen und hochladen“ oder „Lesen und schreiben“ (dann auch für neue Schubladen)."
+                              ? qsTr("Den Schlüssel legst du in nextrans unter Mein Konto › Verbindungen › "
+                                     + "API-Schlüssel an, mit „Lesen und hochladen“ oder „Lesen und schreiben“ (dann "
+                                     + "auch für neue Schubladen).")
                               : verbindungen.wartet
-                              ? "Melde dich im Browser bei nextrans an und klick dort auf „Verbinden“. Fragt der Browser, "
-                                + "ob er nexplorer öffnen darf, erlaube es."
-                              : "„Verbinden“ öffnet nextrans im Browser. Dort meldest du dich an und bestätigst; nexplorer "
-                                + "bekommt dann einen eigenen Schlüssel und merkt ihn sich im Schlüsselbund des Systems."
+                              ? qsTr("Melde dich im Browser bei nextrans an und klick dort auf „Verbinden“. Fragt der "
+                                     + "Browser, ob er nexplorer öffnen darf, erlaube es.")
+                              : qsTr("„Verbinden“ öffnet nextrans im Browser. Dort meldest du dich an und bestätigst; "
+                                     + "nexplorer bekommt dann einen eigenen Schlüssel und merkt ihn sich im "
+                                     + "Schlüsselbund des Systems.")
                     }
                     // ---- nexpaper ----
                     RowLayout {
@@ -756,31 +817,32 @@ Dialogfenster {
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
                                 opacity: 0.7
-                                text: Nexpaper.verbunden ? "Verbunden" : "Rechnungen und Briefe in den Eingang schicken"
+                                text: Nexpaper.verbunden ? qsTr("Verbunden")
+                                                         : qsTr("Rechnungen und Briefe in den Eingang schicken")
                             }
                         }
                     }
                     Gruppe {
                         Angabe {
                             visible: Nexpaper.verbunden
-                            beschriftung: "Konto"
+                            beschriftung: qsTr("Konto")
                             text: Nexpaper.konto || "–"
                         }
                         Angabe {
                             visible: Nexpaper.verbunden
-                            beschriftung: "Server"
+                            beschriftung: qsTr("Server")
                             text: Nexpaper.adresse.replace(/^https?:\/\//, "")
                         }
                         Angabe {
                             visible: Nexpaper.verbunden
-                            beschriftung: "Tresor"
+                            beschriftung: qsTr("Tresor")
                             QQC2.ComboBox {
                                 id: npTresor
                                 Layout.fillWidth: true
                                 property var liste: []
                                 textRole: "name"
                                 valueRole: "id"
-                                model: [{ id: 0, name: "Mein eigener" }].concat(liste)
+                                model: [{ id: 0, name: qsTr("Mein eigener") }].concat(liste)
                                 enabled: liste.length > 0
                                 // Der Eintrag folgt der Wahl, auch wenn die Liste erst nachkommt
                                 currentIndex: Math.max(0, model.findIndex(t => t.id === Nexpaper.tresor))
@@ -793,7 +855,7 @@ Dialogfenster {
                         }
                         Angabe {
                             visible: !Nexpaper.verbunden
-                            beschriftung: "Adresse"
+                            beschriftung: qsTr("Adresse")
                             QQC2.TextField {
                                 id: npAdresse
                                 Layout.fillWidth: true
@@ -809,7 +871,7 @@ Dialogfenster {
                                 visible: verbindungen.npWartet
                                 mitText: true
                                 icon.source: "image://symbol/x"
-                                beschriftung: "Abbrechen"
+                                beschriftung: qsTr("Abbrechen")
                                 onClicked: verbindungen.npWartet = false
                             }
                             Symbolknopf {
@@ -817,7 +879,8 @@ Dialogfenster {
                                 visible: !Nexpaper.verbunden
                                 mitText: true
                                 icon.source: "image://symbol/plug"
-                                beschriftung: verbindungen.npWartet ? "Wartet auf den Browser …" : "Verbinden"
+                                beschriftung: verbindungen.npWartet ? qsTr("Wartet auf den Browser …")
+                                                                    : qsTr("Verbinden")
                                 enabled: !verbindungen.npWartet && npAdresse.text.trim() !== ""
                                 onClicked: {
                                     verbindungen.npFehler = ""
@@ -829,7 +892,7 @@ Dialogfenster {
                                 visible: Nexpaper.verbunden
                                 mitText: true
                                 icon.source: "image://symbol/unplug"
-                                beschriftung: "Trennen"
+                                beschriftung: qsTr("Trennen")
                                 onClicked: Nexpaper.trennen()
                             }
                         }
@@ -838,8 +901,8 @@ Dialogfenster {
                         Layout.fillWidth: true
                         visible: /^\s*http:\/\//i.test(Nexpaper.verbunden ? Nexpaper.adresse : npAdresse.text)
                         type: Kirigami.MessageType.Warning
-                        text: "Ohne Verschlüsselung (http://): Schlüssel und Dateien kann jeder im selben Netz mitlesen. "
-                            + "Nimm das nur im eigenen Netz, sonst https://."
+                        text: qsTr("Ohne Verschlüsselung (http://): Schlüssel und Dateien kann jeder im selben Netz "
+                                   + "mitlesen. Nimm das nur im eigenen Netz, sonst https://.")
                     }
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
@@ -853,9 +916,10 @@ Dialogfenster {
                         font: Kirigami.Theme.smallFont
                         opacity: 0.7
                         text: Nexpaper.verbunden
-                              ? "Rechtsklick auf eine Datei › Teilen › „In den Eingang von nexpaper“ schickt PDFs, Bilder und E-Rechnungen (XML) "
-                                + "in den gewählten Tresor. Die Datei bleibt hier liegen."
-                              : "„Verbinden“ öffnet nexpaper im Browser, wie bei nextrans."
+                              ? qsTr("Rechtsklick auf eine Datei › Teilen › „In den Eingang von nexpaper“ schickt "
+                                     + "PDFs, Bilder und E-Rechnungen (XML) in den gewählten Tresor. Die Datei bleibt "
+                                     + "hier liegen.")
+                              : qsTr("„Verbinden“ öffnet nexpaper im Browser, wie bei nextrans.")
                     }
                     Connections {
                         target: Nexpaper
@@ -913,7 +977,7 @@ Dialogfenster {
                 }
                 QQC2.Label {
                     visible: zeile.kuerzel !== ""
-                    text: zeile.kuerzel
+                    text: qsTr(zeile.kuerzel)
                     opacity: 0.7
                     font: Kirigami.Theme.smallFont
                 }

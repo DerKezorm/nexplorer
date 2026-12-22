@@ -82,10 +82,10 @@ QQC2.Popup {
         }
         sterne = Metadaten.bewertung(pfad)
     }
-    // „ (2 Fotos, 5 Dateien)“, wenn Fotos aus mehreren Dateien dabei sind
+    // „2 Fotos, 5 Dateien“, wenn Fotos aus mehreren Dateien dabei sind, sonst ""
     function fotozahl(pfade) {
         return pfade.length > 0 && liste.modell.fotos_da === true && liste.modell.fotosUnter(pfade) > 0
-            ? " (" + liste.umfang(pfade) + ")" : ""
+            ? liste.umfang(pfade) : ""
     }
     function vormerken() {
         if (sortierbar && pfad !== "")
@@ -157,8 +157,10 @@ QQC2.Popup {
         const w = {}
         for (const [name, wert] of JSON.parse(angaben.details))
             w[name] = wert
-        return [w["Kamera"], w["Objektiv"], w["Belichtung"], w["Blende"], w["ISO"] ? "ISO " + w["ISO"] : "",
-                w["Brennweite"], w["Aufgenommen"], w["Abmessungen"]].filter(t => t).join("  ·  ")
+        const iso = w[qsTr("ISO")]
+        return [w[qsTr("Kamera")], w[qsTr("Objektiv")], w[qsTr("Belichtung")], w[qsTr("Blende")],
+                iso ? "ISO " + iso : "", w[qsTr("Brennweite")], w[qsTr("Aufgenommen")],
+                w[qsTr("Abmessungen")]].filter(t => t).join("  ·  ")
     }
 
     // ── Drehen ──
@@ -232,7 +234,11 @@ QQC2.Popup {
         zeile = -1
         if (marken.length > 0) {
             liste.auswaehlen(marken, false)
-            liste.meldung(marken.length === 1 ? "Das Vorgemerkte ist ausgewählt." : marken.length + " Vorgemerkte sind ausgewählt" + fotozahl(marken) + ".")
+            const fotos = fotozahl(marken)
+            liste.meldung(fotos === "" || marken.length === 1
+                ? qsTr("Das Vorgemerkte ist ausgewählt.|%Ln Vorgemerkte sind ausgewählt.", "", marken.length)
+                : qsTr("Das Vorgemerkte ist ausgewählt (%1).|%Ln Vorgemerkte sind ausgewählt (%1).", "", marken.length)
+                    .arg(fotos))
         }
         liste.ansicht.forceActiveFocus()
     }
@@ -306,7 +312,7 @@ QQC2.Popup {
             id: oeffnen
             // Im Öffnen- und Speichern-Dialog wählt es die Datei, statt sie zu öffnen
             readonly property bool nehmen: blick.liste.dialog === true && !blick.istOrdner
-            text: blick.istOrdner ? "Öffnen" : nehmen ? "Diese nehmen" : "Mit Standardprogramm öffnen"
+            text: blick.istOrdner ? qsTr("Öffnen") : nehmen ? qsTr("Diese nehmen") : qsTr("Mit Standardprogramm öffnen")
             icon.source: nehmen ? "image://symbol/check" : "image://symbol/external-link"
             onTriggered: {
                 // Nach dem Pfad, nicht nach der Zeile: Die kann inzwischen eine andere Datei zeigen
@@ -342,7 +348,7 @@ QQC2.Popup {
                 QQC2.Label {
                     opacity: 0.7
                     visible: blick.fotozeichen !== ""
-                    text: blick.fotodateien + " Dateien"
+                    text: qsTr("1 Datei|%Ln Dateien", "", blick.fotodateien)
                 }
                 Fotozeichen {
                     zeichen: blick.fotozeichen
@@ -350,7 +356,7 @@ QQC2.Popup {
                 }
                 QQC2.Label {
                     opacity: 0.7
-                    text: "%1 von %2".arg(blick.zeile + 1).arg(blick.liste.ansicht.count)
+                    text: qsTr("%1 von %2").arg(blick.zeile + 1).arg(blick.liste.ansicht.count)
                 }
                 Sterne {
                     Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -360,14 +366,14 @@ QQC2.Popup {
                     groesse: Kirigami.Units.iconSizes.small
                     onGewaehlt: wert => blick.bewerten(wert)
                     HoverHandler { id: ueberSternen }
-                    QQC2.ToolTip.text: "Bewerten (Tasten 1 bis 5, 0 nimmt sie weg)"
+                    QQC2.ToolTip.text: qsTr("Bewerten (Tasten 1 bis 5, 0 nimmt sie weg)")
                     QQC2.ToolTip.visible: ueberSternen.hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 }
                 Symbolknopf {
                     visible: blick.sortierbar
                     icon.source: blick.markiert ? "image://symbol/bookmark-check" : "image://symbol/bookmark"
-                    beschriftung: blick.markiert ? "Vorgemerkt" : "Vormerken"
+                    beschriftung: blick.markiert ? qsTr("Vorgemerkt") : qsTr("Vormerken")
                     kuerzel: "M"
                     mitText: true
                     checked: blick.markiert
@@ -377,7 +383,7 @@ QQC2.Popup {
                 Symbolknopf {
                     visible: blick.drehbar
                     icon.source: "image://symbol/rotate-ccw"
-                    beschriftung: "Nach links drehen"
+                    beschriftung: qsTr("Nach links drehen")
                     kuerzel: "L"
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.drehen(3)
@@ -385,7 +391,7 @@ QQC2.Popup {
                 Symbolknopf {
                     visible: blick.drehbar
                     icon.source: "image://symbol/rotate-cw"
-                    beschriftung: "Nach rechts drehen"
+                    beschriftung: qsTr("Nach rechts drehen")
                     kuerzel: "R"
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.drehen(1)
@@ -393,7 +399,7 @@ QQC2.Popup {
                 Symbolknopf {
                     visible: blick.istBild
                     icon.source: "image://symbol/info"
-                    beschriftung: "Aufnahmedaten"
+                    beschriftung: qsTr("Aufnahmedaten")
                     kuerzel: "I"
                     checked: blick.aufnahmedaten
                     focusPolicy: Qt.NoFocus
@@ -402,7 +408,8 @@ QQC2.Popup {
                 Symbolknopf {
                     visible: blick.sortierbar
                     icon.source: "image://symbol/trash-2"
-                    beschriftung: blick.liste.modell.netz === true ? "Endgültig löschen …" : "In den Papierkorb werfen"
+                    beschriftung: blick.liste.modell.netz === true ? qsTr("Endgültig löschen …")
+                                                                         : qsTr("In den Papierkorb werfen")
                     kuerzel: "Entf"
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.wegwerfen()
@@ -414,7 +421,7 @@ QQC2.Popup {
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/x"
-                    beschriftung: "Schließen"
+                    beschriftung: qsTr("Schließen")
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.close()
                     kuerzel: "Leertaste"
@@ -469,33 +476,36 @@ QQC2.Popup {
                 QQC2.Label {
                     Layout.leftMargin: Kirigami.Units.smallSpacing
                     Layout.fillWidth: true
-                    text: blick.vorgemerkt.length + " vorgemerkt" + blick.fotozahl(blick.vorgemerkt)
+                    readonly property string fotos: blick.fotozahl(blick.vorgemerkt)
+                    text: fotos === "" ? qsTr("1 vorgemerkt|%Ln vorgemerkt", "", blick.vorgemerkt.length)
+                        : qsTr("1 vorgemerkt (%1)|%Ln vorgemerkt (%1)", "", blick.vorgemerkt.length).arg(fotos)
                     font.bold: true
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/folder-output"
-                    beschriftung: "Kopieren nach …"
+                    beschriftung: qsTr("Kopieren nach …")
                     mitText: true
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.mitVorgemerkten(() => blick.liste.nachOrt(false))
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/folder-symlink"
-                    beschriftung: "Verschieben nach …"
+                    beschriftung: qsTr("Verschieben nach …")
                     mitText: true
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.mitVorgemerkten(() => blick.liste.nachOrt(true))
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/trash-2"
-                    beschriftung: blick.liste.modell.netz === true ? "Endgültig löschen …" : "In den Papierkorb"
+                    beschriftung: blick.liste.modell.netz === true ? qsTr("Endgültig löschen …")
+                                                                         : qsTr("In den Papierkorb")
                     mitText: true
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.mitVorgemerkten(() => blick.liste.wegwerfen())
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/x"
-                    beschriftung: "Vormerkungen aufheben"
+                    beschriftung: qsTr("Vormerkungen aufheben")
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.vorgemerkt = []
                 }
@@ -729,8 +739,8 @@ QQC2.Popup {
                 horizontalAlignment: Text.AlignHCenter
                 opacity: 0.7
                 font: Kirigami.Theme.smallFont
-                text: blick.art === "dokument" ? "Nur der Anfang des Textes. Ganz: mit Enter öffnen."
-                                               : "Nur der Anfang (512 KiB). Ganz: mit Enter öffnen."
+                text: blick.art === "dokument" ? qsTr("Nur der Anfang des Textes. Ganz: mit Enter öffnen.")
+                                               : qsTr("Nur der Anfang (512 KiB). Ganz: mit Enter öffnen.")
             }
             QQC2.Label {
                 Layout.fillWidth: true
@@ -739,7 +749,7 @@ QQC2.Popup {
                 horizontalAlignment: Text.AlignHCenter
                 opacity: 0.7
                 font: Kirigami.Theme.smallFont
-                text: "Sehr lange Zeilen sind hier umbrochen."
+                text: qsTr("Sehr lange Zeilen sind hier umbrochen.")
             }
             QQC2.Label {
                 Layout.fillWidth: true
@@ -748,7 +758,7 @@ QQC2.Popup {
                 horizontalAlignment: Text.AlignHCenter
                 opacity: 0.7
                 font: Kirigami.Theme.smallFont
-                text: "Nur der Text, ohne Bilder und Gestaltung."
+                text: qsTr("Nur der Text, ohne Bilder und Gestaltung.")
             }
         }
     }
@@ -852,7 +862,7 @@ QQC2.Popup {
                     opacity: 0.7
                     font: Kirigami.Theme.smallFont
                     elide: Text.ElideRight
-                    text: inhalt.abgeschnitten ? "Nur der Anfang. Ganz: mit Enter öffnen." : ""
+                    text: inhalt.abgeschnitten ? qsTr("Nur der Anfang. Ganz: mit Enter öffnen.") : ""
                 }
             }
         }
@@ -887,7 +897,7 @@ QQC2.Popup {
                     text: {
                         const teile = [blick.daten[6] || ""]
                         if (blick.istOrdner && inhalt.anzahl >= 0)
-                            teile.push(inhalt.anzahl === 1 ? "1 Element" : inhalt.anzahl + " Elemente")
+                            teile.push(qsTr("1 Element|%Ln Elemente", "", inhalt.anzahl))
                         else if (!blick.istOrdner)
                             teile.push(Qt.locale().formattedDataSize(blick.groesse, 1))
                         if (blick.geaendert > 0)

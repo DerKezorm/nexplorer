@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 use exif::{In, Reader, Tag, Value};
 
+use crate::{sprache, t, tf};
+
 /// Eine Zeile: Bezeichnung und Wert, etwa („Kamera“, „Apple iPhone 15“)
 pub type Zeile = (String, String);
 
@@ -61,37 +63,41 @@ pub fn foto(pfad: &Path) -> Vec<Zeile> {
         (Some(h), Some(m)) => Some(format!("{h} {m}")),
         (h, m) => h.or(m),
     };
-    dazu("Kamera", kamera);
-    dazu("Objektiv", text(Tag::LensModel));
-    dazu("Aufgenommen", text(Tag::DateTimeOriginal).or_else(|| text(Tag::DateTime)).map(|d| datum(&d)));
+    dazu(t!("Kamera"), kamera);
+    dazu(t!("Objektiv"), text(Tag::LensModel));
+    dazu(t!("Aufgenommen"), text(Tag::DateTimeOriginal).or_else(|| text(Tag::DateTime)).map(|d| datum(&d)));
     dazu(
-        "Belichtung",
+        t!("Belichtung"),
         zahl(Tag::ExposureTime).map(|t| if t > 0.0 && t < 1.0 { format!("1/{} s", (1.0 / t).round()) } else { format!("{} s", komma(t, 1)) }),
     );
-    dazu("Blende", zahl(Tag::FNumber).map(|f| format!("f/{}", komma(f, 1))));
-    dazu("ISO", zahl(Tag::PhotographicSensitivity).map(|i| format!("{i}")));
-    let brennweite = zahl(Tag::FocalLength).map(|b| format!("{} mm", komma(b, 1)));
-    let kb = zahl(Tag::FocalLengthIn35mmFilm).filter(|k| *k > 0.0).map(|k| format!(" ({k} mm KB)"));
-    dazu("Brennweite", brennweite.map(|b| b + &kb.unwrap_or_default()));
-    dazu("Blitz", exif.get_field(Tag::Flash, In::PRIMARY).and_then(|f| f.value.get_uint(0)).map(|b| if b & 1 != 0 { "ausgelöst".into() } else { "nicht ausgelöst".into() }));
-    dazu("Ort", ort(&exif));
+    dazu(t!("Blende"), zahl(Tag::FNumber).map(|f| format!("f/{}", komma(f, 1))));
+    dazu(t!("ISO"), zahl(Tag::PhotographicSensitivity).map(|i| format!("{i}")));
+    let kb = zahl(Tag::FocalLengthIn35mmFilm).filter(|k| *k > 0.0);
+    let brennweite = zahl(Tag::FocalLength).map(|b| komma(b, 1)).map(|b| match kb {
+        Some(kb) => tf!("{} mm ({kb} mm KB)", b, kb),
+        None => format!("{b} mm"),
+    });
+    dazu(t!("Brennweite"), brennweite);
+    let blitz = exif.get_field(Tag::Flash, In::PRIMARY).and_then(|f| f.value.get_uint(0));
+    dazu(t!("Blitz"), blitz.map(|b| if b & 1 != 0 { t!("ausgelöst").into() } else { t!("nicht ausgelöst").into() }));
+    dazu(t!("Ort"), ort(&exif));
     zeilen
 }
 
-/// „2024:06:01 14:03:22“ → „01.06.2024 14:03“
+/// „2024:06:01 14:03:22“ → „01.06.2024 14:03“, auf Englisch „2024-06-01 14:03“
 fn datum(exif: &str) -> String {
     let t: Vec<&str> = exif.split([':', ' ']).collect();
     match t.as_slice() {
-        [j, m, d, h, min, ..] => format!("{d}.{m}.{j} {h}:{min}"),
+        [jahr, monat, tag, h, min, ..] => tf!("{tag}.{monat}.{jahr}", tag, monat, jahr) + &format!(" {h}:{min}"),
         _ => exif.to_string(),
     }
 }
 
-/// Zahl mit höchstens `stellen` Nachkommastellen und deutschem Komma: 2.80 → „2,8“, 26.0 → „26“
+/// Zahl mit höchstens `stellen` Nachkommastellen und dem Komma der Sprache: 2.80 → „2,8“, 26.0 → „26“
 fn komma(z: f64, stellen: usize) -> String {
     let t = format!("{z:.stellen$}");
-    let t = if t.contains('.') { t.trim_end_matches('0').trim_end_matches('.').to_string() } else { t };
-    t.replace('.', ",")
+    let noetig = t.split_once('.').map_or(0, |(_, nach)| nach.trim_end_matches('0').len());
+    sprache::dezimal(z, noetig)
 }
 
 /// GPS als „48,1371° N, 11,5754° O“
@@ -107,7 +113,7 @@ fn ort(exif: &exif::Exif) -> Option<String> {
     };
     let (breite, nb) = grad(Tag::GPSLatitude, Tag::GPSLatitudeRef)?;
     let (laenge, ol) = grad(Tag::GPSLongitude, Tag::GPSLongitudeRef)?;
-    let ol = if ol == "E" { "O".to_string() } else { ol };
+    let ol = if ol == "E" && sprache::kuerzel() == "de" { "O".to_string() } else { ol };
     Some(format!("{}° {nb}, {}° {ol}", komma(breite, 5), komma(laenge, 5)))
 }
 
@@ -188,37 +194,39 @@ pub fn aus_ffprobe(text: &str) -> Vec<Zeile> {
             zeilen.push((name.to_string(), w));
         }
     };
-    dazu("Titel", tag("title"));
-    dazu("Künstler", tag("artist"));
-    dazu("Album", tag("album"));
-    dazu("Albumkünstler", tag("album_artist"));
-    dazu("Titelnummer", tag("track"));
-    dazu("Jahr", tag("date").or_else(|| tag("year")).map(|d| d.chars().take(4).collect()));
-    dazu("Genre", tag("genre"));
-    dazu("Dauer", wert(&format, "duration").and_then(|d| d.parse::<f64>().ok()).map(dauer));
+    dazu(t!("Titel"), tag("title"));
+    dazu(t!("Künstler"), tag("artist"));
+    dazu(t!("Album"), tag("album"));
+    dazu(t!("Albumkünstler"), tag("album_artist"));
+    dazu(t!("Titelnummer"), tag("track"));
+    dazu(t!("Jahr"), tag("date").or_else(|| tag("year")).map(|d| d.chars().take(4).collect()));
+    dazu(t!("Genre"), tag("genre"));
+    dazu(t!("Dauer"), wert(&format, "duration").and_then(|d| d.parse::<f64>().ok()).map(dauer));
     if let Some(v) = video {
         let groesse = wert(v, "width").zip(wert(v, "height")).map(|(b, h)| format!("{b} × {h}"));
-        dazu("Auflösung", groesse);
+        dazu(t!("Auflösung"), groesse);
         let rate = wert(v, "avg_frame_rate").or_else(|| wert(v, "r_frame_rate")).and_then(|r| {
             let (z, n) = r.split_once('/')?;
             let (z, n) = (z.parse::<f64>().ok()?, n.parse::<f64>().ok()?);
-            (n > 0.0 && z > 0.0).then(|| format!("{} Bilder/s", komma(z / n, 2)))
+            (n > 0.0 && z > 0.0).then(|| tf!("{} Bilder/s", komma(z / n, 2)))
         });
-        dazu("Bildrate", rate);
-        dazu("Videoformat", wert(v, "codec_name").map(|c| c.to_uppercase()));
+        dazu(t!("Bildrate"), rate);
+        dazu(t!("Videoformat"), wert(v, "codec_name").map(|c| c.to_uppercase()));
     }
     if let Some(a) = audio {
         let mut teile = Vec::new();
         teile.extend(wert(a, "codec_name").map(|c| c.to_uppercase()));
         teile.extend(wert(a, "sample_rate").and_then(|r| r.parse::<f64>().ok()).map(|r| format!("{} kHz", komma(r / 1000.0, 1))));
         teile.extend(wert(a, "channels").map(|k| match k.as_str() {
-            "1" => "Mono".to_string(),
-            "2" => "Stereo".to_string(),
-            k => format!("{k} Kanäle"),
+            "1" => t!("Mono").to_string(),
+            "2" => t!("Stereo").to_string(),
+            k => tf!("{k} Kanäle", k),
         }));
-        dazu(if video.is_some() { "Tonformat" } else { "Format" }, (!teile.is_empty()).then(|| teile.join(", ")));
+        let name = if video.is_some() { t!("Tonformat") } else { t!("Format") };
+        dazu(name, (!teile.is_empty()).then(|| teile.join(", ")));
     }
-    dazu("Bitrate", wert(&format, "bit_rate").and_then(|b| b.parse::<f64>().ok()).map(|b| format!("{} kbit/s", (b / 1000.0).round())));
+    let bitrate = wert(&format, "bit_rate").and_then(|b| b.parse::<f64>().ok());
+    dazu(t!("Bitrate"), bitrate.map(|b| format!("{} kbit/s", (b / 1000.0).round())));
     zeilen
 }
 

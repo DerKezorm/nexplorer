@@ -69,8 +69,8 @@ QQC2.ApplicationWindow {
         if (p)
             vergleichen(p[0], p[1])
         else
-            melden(geteilt ? "Zum Vergleichen zwei Elemente auswählen, oder je eines hier und im anderen Bereich."
-                           : "Zum Vergleichen zwei Elemente auswählen.")
+            melden(geteilt ? qsTr("Zum Vergleichen zwei Elemente auswählen, oder je eines hier und im anderen Bereich.")
+                           : qsTr("Zum Vergleichen zwei Elemente auswählen."))
     }
     // Dasselbe Fenster, gleich beim Abgleichen: zwei ausgewählte Ordner, sonst die beiden gezeigten (von hier nach drüben)
     readonly property bool abgleichbar: {
@@ -122,7 +122,8 @@ QQC2.ApplicationWindow {
                 fenster.raise()
                 fenster.requestActivate()
             }
-            onVergleichen: (frueher, heute, wann) => fenster.vergleichen(frueher, heute, [wann, "Heutige Fassung"])
+            onVergleichen: (frueher, heute, wann) =>
+                fenster.vergleichen(frueher, heute, [wann, qsTr("Heutige Fassung")])
             onZurueckholen: (adressen, ziel) => fenster.seite.modell.ablegen(adressen, ziel, false)
         }
     }
@@ -201,9 +202,9 @@ QQC2.ApplicationWindow {
     // Was eine Seite zeigt, als Name (Fenstertitel, Tabs)
     function ortsName(s) {
         return s.liste.zuletzt ? s.liste.zuletzt
-            : s.liste.flach ? "Alles in „" + (s.modell.ordner.split("/").pop() || "/") + "“"
-            : s.modell.suche ? "Suche nach „" + s.modell.suche + "“"
-            : s.modell.papierkorb ? "Papierkorb"
+            : s.liste.flach ? qsTr("Alles in „%1“").arg(s.modell.ordner.split("/").pop() || "/")
+            : s.modell.suche ? qsTr("Suche nach „%1“").arg(Suchen.anzeige(s.modell.suche))
+            : s.modell.papierkorb ? qsTr("Papierkorb")
             : s.modell.ordner === "/" ? "/"
             : netzWurzelName(s.modell.ordner) || s.modell.ordner.split("/").pop()
     }
@@ -213,7 +214,7 @@ QQC2.ApplicationWindow {
     function neuerTab(pfad, nach, zeigen) {
         const t = anordnung.neuerTab(pfad, nach || "", zeigen)
         if (!zeigen)
-            melden("„" + anordnung.tabTitel(t) + "“ in neuem Tab geöffnet")
+            melden(qsTr("„%1“ in neuem Tab geöffnet").arg(anordnung.tabTitel(t)))
         return t
     }
 
@@ -295,10 +296,14 @@ QQC2.ApplicationWindow {
 
     // Die vier Richtungen für Strg+Alt(+Umschalt)+Pfeil
     readonly property var richtungen: [
-        { seite: "l", taste: "Links", wohin: "links", pfeil: "arrow-left", feld: "panel-left", key: "Left" },
-        { seite: "r", taste: "Rechts", wohin: "rechts", pfeil: "arrow-right", feld: "panel-right", key: "Right" },
-        { seite: "t", taste: "Hoch", wohin: "oben", pfeil: "arrow-up", feld: "panel-top", key: "Up" },
-        { seite: "b", taste: "Runter", wohin: "unten", pfeil: "arrow-down", feld: "panel-bottom", key: "Down" }
+        { seite: "l", taste: "Links", pfeil: "arrow-left", feld: "panel-left", key: "Left",
+          zum: qsTr("Zum Bereich links"), andocken: qsTr("Tab links andocken") },
+        { seite: "r", taste: "Rechts", pfeil: "arrow-right", feld: "panel-right", key: "Right",
+          zum: qsTr("Zum Bereich rechts"), andocken: qsTr("Tab rechts andocken") },
+        { seite: "t", taste: "Hoch", pfeil: "arrow-up", feld: "panel-top", key: "Up",
+          zum: qsTr("Zum Bereich oben"), andocken: qsTr("Tab oben andocken") },
+        { seite: "b", taste: "Runter", pfeil: "arrow-down", feld: "panel-bottom", key: "Down",
+          zum: qsTr("Zum Bereich unten"), andocken: qsTr("Tab unten andocken") }
     ]
     function bereichRichtung(seite) {
         anordnung.fokusRichtung(seite)
@@ -312,8 +317,8 @@ QQC2.ApplicationWindow {
     // Wohin „hinüber“ geht, beim Namen: der Ordner im Gegenüber
     function hinueberText(verschieben) {
         const g = andere && seite.gegenueber !== "" ? ortsName(andere) : ""
-        return g ? (verschieben ? "Verschieben nach „" : "Kopieren nach „") + g + "“"
-                 : verschieben ? "In den anderen Bereich verschieben" : "In den anderen Bereich kopieren"
+        return g ? (verschieben ? qsTr("Verschieben nach „%1“") : qsTr("Kopieren nach „%1“")).arg(g)
+                 : verschieben ? qsTr("In den anderen Bereich verschieben") : qsTr("In den anderen Bereich kopieren")
     }
 
     // ── Sitzung: die Anordnung des zuletzt benutzten Fensters für den nächsten Start ──
@@ -350,17 +355,17 @@ QQC2.ApplicationWindow {
     function gemeinsamUmschalten() {
         if (gemeinsam) {
             paar = null
-            melden("Die Bereiche gehen wieder getrennt.")
+            melden(qsTr("Die Bereiche gehen wieder getrennt."))
             return
         }
         if (!geteilt || !andere)
             return
         if (seite.modell.papierkorb || andere.modell.papierkorb || seite.modell.suche || andere.modell.suche) {
-            melden("Gemeinsam gehen nur zwei Ordner.")
+            melden(qsTr("Gemeinsam gehen nur zwei Ordner."))
             return
         }
         paar = { a: seite, b: andere, basisA: seite.modell.ordner, basisB: andere.modell.ordner }
-        melden("Die beiden Bereiche gehen jetzt gemeinsam.")
+        melden(qsTr("Die beiden Bereiche gehen jetzt gemeinsam."))
     }
     function mitgehen() {
         if (!gemeinsam)
@@ -376,7 +381,7 @@ QQC2.ApplicationWindow {
         }
         if (seite.modell.papierkorb || !drin(hier, basis)) {
             paar = null
-            melden("Dieser Ordner hat drüben keinen Gegenpart; die Bereiche gehen wieder getrennt.")
+            melden(qsTr("Dieser Ordner hat drüben keinen Gegenpart; die Bereiche gehen wieder getrennt."))
             return
         }
         paar = istA ? { a: paar.a, b: paar.b, basisA: basis, basisB: dort } : { a: paar.a, b: paar.b, basisA: dort, basisB: basis }
@@ -387,7 +392,7 @@ QQC2.ApplicationWindow {
         if (andere.modell.gibtOrdner(ziel))
             andere.modell.oeffnen(ziel)
         else
-            melden("Diesen Ordner gibt es drüben nicht, der andere Bereich bleibt, wo er ist.")
+            melden(qsTr("Diesen Ordner gibt es drüben nicht, der andere Bereich bleibt, wo er ist."))
     }
 
     // Was hier und im Gegenüber zu sehen ist, tauscht die Plätze
@@ -405,6 +410,11 @@ QQC2.ApplicationWindow {
     function befehle() {
         const s = seite, l = s.liste, m = s.modell
         const auswahl = l.auswahlAnzahl > 0
+        const gr = {
+            gehen: qsTr("Gehen"), datei: qsTr("Datei"), bearbeiten: qsTr("Bearbeiten"),
+            geteilt: qsTr("Geteilte Ansicht"), ansicht: qsTr("Ansicht"), geheZu: qsTr("Gehe zu"),
+            fenster: qsTr("Fenster"), arbeitsbereiche: qsTr("Arbeitsbereiche")
+        }
         const aus = (aktion, kuerzel, gruppe, stichworte) => ({
             text: aktion.text, symbol: aktion.icon.source.toString().replace("image://symbol/", ""),
             kuerzel: kuerzel, gruppe: gruppe, stichworte: stichworte || "",
@@ -415,127 +425,164 @@ QQC2.ApplicationWindow {
             geht: geht === undefined ? true : geht, stichworte: stichworte || ""
         })
         const liste = [
-            aus(aktionZurueck, "Alt+Links", "Gehen"),
-            aus(aktionVor, "Alt+Rechts", "Gehen"),
-            aus(aktionHoch, "Alt+Hoch", "Gehen", "hoch eltern"),
-            aus(aktionSpringen, "Strg+G", "Gehen", "gehe zu oft besucht häufig orte"),
-            b("Pfad eingeben", "text-cursor-input", "Strg+L", "Gehen", () => pfadBearbeiten(), true, "adresse ort"),
-            b("Pfad kopieren", "copy", "", "Gehen", () => pfadKopieren(), !m.papierkorb, "adresse ort zwischenablage"),
-            b("Neu laden", "rotate-cw", "F5", "Gehen", () => m.neuLaden(), true, "aktualisieren"),
-            b("Suche als intelligenten Ordner sichern …", "folder-search", "", "Gehen", () => sucheSpeichern(), m.suche !== "", "merken seitenleiste speichern"),
-            aus(aktionIntelligent, "Strg+Alt+N", "Datei", "smart folder gespeicherte suche kriterien"),
-            b("Regeln für diesen Ordner …", "wand-sparkles", "", "Datei", () => l.ordnerregelnZeigen(m.ordner),
-              !m.papierkorb && !l.imArchiv && !l.zuletzt && m.suche === "", "aufräumen downloads vorschläge automatisch sortieren"),
+            aus(aktionZurueck, "Alt+Links", gr.gehen),
+            aus(aktionVor, "Alt+Rechts", gr.gehen),
+            aus(aktionHoch, "Alt+Hoch", gr.gehen, qsTr("hoch eltern")),
+            aus(aktionSpringen, "Strg+G", gr.gehen, qsTr("gehe zu oft besucht häufig orte")),
+            b(qsTr("Pfad eingeben"), "text-cursor-input", "Strg+L", gr.gehen, () => pfadBearbeiten(), true,
+              qsTr("adresse ort")),
+            b(qsTr("Pfad kopieren"), "copy", "", gr.gehen, () => pfadKopieren(), !m.papierkorb,
+              qsTr("adresse ort zwischenablage")),
+            b(qsTr("Neu laden"), "rotate-cw", "F5", gr.gehen, () => m.neuLaden(), true, qsTr("aktualisieren")),
+            b(qsTr("Suche als intelligenten Ordner sichern …"), "folder-search", "", gr.gehen,
+              () => sucheSpeichern(), m.suche !== "", qsTr("merken seitenleiste speichern")),
+            aus(aktionIntelligent, "Strg+Alt+N", gr.datei, qsTr("smart folder gespeicherte suche kriterien")),
+            b(qsTr("Regeln für diesen Ordner …"), "wand-sparkles", "", gr.datei, () => l.ordnerregelnZeigen(m.ordner),
+              !m.papierkorb && !l.imArchiv && !l.zuletzt && m.suche === "",
+              qsTr("aufräumen downloads vorschläge automatisch sortieren")),
 
-            b("Neuer Ordner …", "folder-plus", "Strg+Umschalt+N", "Bearbeiten", () => l.neuerOrdner(), l.schreibbar || l.schubladeSchreibbar, "anlegen erstellen"),
-            b("Neue Textdatei …", "file-plus", "", "Bearbeiten", () => l.neueDatei(null), l.schreibbar, "anlegen erstellen neu datei"),
-            b("Hier duplizieren", "copy-plus", "Strg+D", "Bearbeiten", () => l.duplizieren(), auswahl && l.schreibbar, "kopie doppeln"),
-            aus(aktionInNeuenOrdner, "Strg+Alt+M", "Bearbeiten", "ordner mit auswahl neu gruppieren zusammenfassen"),
-            aus(aktionZip, "Strg+Alt+K", "Bearbeiten", "komprimieren archiv zip"),
-            aus(aktionPacken, "Strg+Umschalt+K", "Bearbeiten", "komprimieren archiv zip tar 7z"),
-            aus(aktionEntpacken, "Strg+Alt+E", "Bearbeiten", "auspacken extrahieren archiv"),
-            aus(aktionEntpackenHinueber, "", "Geteilte Ansicht", "auspacken extrahieren archiv"),
-            b("Adresse kopieren", "clipboard-copy", "Strg+Alt+C", "Bearbeiten", () => l.adresseKopieren(), auswahl && l.schreibbar, "pfad zwischenablage"),
-            b("Öffnen mit …", "app-window", "", "Bearbeiten", () => l.anderesProgramm(), auswahl && l.schreibbar, "programm anwendung"),
-            b(({ text: "Text als Datei einfügen", bild: "Bild als Datei einfügen" })[m.einfuegeArt()] || "Einfügen", "clipboard-paste", "Strg+V", "Bearbeiten", () => m.einfuegen(), (l.schreibbar || l.schubladeSchreibbar) && m.kannEinfuegen()),
-            b("Alles auswählen", "list-checks", "Strg+A", "Bearbeiten", () => l.allesAuswaehlen(), true, "markieren"),
-            aus(aktionMuster, "Strg+S", "Bearbeiten", "markieren wildcard platzhalter endung filter"),
-            b("Kopieren", "copy", "Strg+C", "Bearbeiten", () => l.kopieren(), auswahl),
-            b("Ausschneiden", "scissors", "Strg+X", "Bearbeiten", () => l.ausschneiden(), auswahl),
-            b("Umbenennen", "pencil", "F2", "Bearbeiten", () => l.umbenennen(), auswahl && (l.schreibbar || l.schubladeAendern), "name"),
-            b("In den Papierkorb werfen", "trash-2", "Entf", "Bearbeiten", () => l.wegwerfen(), auswahl && l.schreibbar, "löschen entfernen"),
-            b("Endgültig löschen …", "circle-x", "Umschalt+Entf", "Bearbeiten", () => l.loeschenFragen(), auswahl, "entfernen"),
-            b("Schnellansicht", "eye", "Leertaste", "Bearbeiten", () => l.schnellansichtZeigen(), l.ansicht.currentIndex >= 0, "vorschau ansehen"),
-            b(auswahl ? "Eigenschaften" : "Eigenschaften dieses Ordners", "info", "Alt+Eingabe", "Bearbeiten",
-              () => l.eigenschaftenZeigen(), auswahl || !m.papierkorb, "größe details"),
-            b("Bilder nach links drehen", "rotate-ccw", "", "Bearbeiten", () => l.bilderDrehen(3), auswahl && l.schreibbar && !m.netz, "foto rotieren"),
-            b("Bilder nach rechts drehen", "rotate-cw", "", "Bearbeiten", () => l.bilderDrehen(1), auswahl && l.schreibbar && !m.netz, "foto rotieren"),
-            aus(aktionRueckgaengig, "Strg+Z", "Bearbeiten"),
-            aus(aktionWiederholen, "Strg+Umschalt+Z", "Bearbeiten"),
-            aus(aktionVerlauf, "Strg+Alt+Z", "Bearbeiten", "verlauf rückgängig ältere schritte journal geschichte protokoll wohin wann"),
-            aus(aktionKopierenNach, "Strg+Umschalt+C", "Bearbeiten", "ziel ordner ablegen"),
-            aus(aktionVerschiebenNach, "Strg+Umschalt+X", "Bearbeiten", "ziel ordner einsortieren"),
-            b("Papierkorb leeren …", "trash-2", "", "Bearbeiten", () => l.papierkorbLeeren(),
+            b(qsTr("Neuer Ordner …"), "folder-plus", "Strg+Umschalt+N", gr.bearbeiten, () => l.neuerOrdner(),
+              l.schreibbar || l.schubladeSchreibbar, qsTr("anlegen erstellen")),
+            b(qsTr("Neue Textdatei …"), "file-plus", "", gr.bearbeiten, () => l.neueDatei(null), l.schreibbar,
+              qsTr("anlegen erstellen neu datei")),
+            b(qsTr("Hier duplizieren"), "copy-plus", "Strg+D", gr.bearbeiten, () => l.duplizieren(),
+              auswahl && l.schreibbar, qsTr("kopie doppeln")),
+            aus(aktionInNeuenOrdner, "Strg+Alt+M", gr.bearbeiten,
+              qsTr("ordner mit auswahl neu gruppieren zusammenfassen")),
+            aus(aktionZip, "Strg+Alt+K", gr.bearbeiten, qsTr("komprimieren archiv zip")),
+            aus(aktionPacken, "Strg+Umschalt+K", gr.bearbeiten, qsTr("komprimieren archiv zip tar 7z")),
+            aus(aktionEntpacken, "Strg+Alt+E", gr.bearbeiten, qsTr("auspacken extrahieren archiv")),
+            aus(aktionEntpackenHinueber, "", gr.geteilt, qsTr("auspacken extrahieren archiv")),
+            b(qsTr("Adresse kopieren"), "clipboard-copy", "Strg+Alt+C", gr.bearbeiten, () => l.adresseKopieren(),
+              auswahl && l.schreibbar, qsTr("pfad zwischenablage")),
+            b(qsTr("Öffnen mit …"), "app-window", "", gr.bearbeiten, () => l.anderesProgramm(),
+              auswahl && l.schreibbar, qsTr("programm anwendung")),
+            b(({ text: qsTr("Text als Datei einfügen"), bild: qsTr("Bild als Datei einfügen") })[m.einfuegeArt()]
+              || qsTr("Einfügen"), "clipboard-paste", "Strg+V", gr.bearbeiten, () => m.einfuegen(),
+              (l.schreibbar || l.schubladeSchreibbar) && m.kannEinfuegen()),
+            b(qsTr("Alles auswählen"), "list-checks", "Strg+A", gr.bearbeiten, () => l.allesAuswaehlen(), true,
+              qsTr("markieren")),
+            aus(aktionMuster, "Strg+S", gr.bearbeiten, qsTr("markieren wildcard platzhalter endung filter")),
+            b(qsTr("Kopieren"), "copy", "Strg+C", gr.bearbeiten, () => l.kopieren(), auswahl),
+            b(qsTr("Ausschneiden"), "scissors", "Strg+X", gr.bearbeiten, () => l.ausschneiden(), auswahl),
+            b(qsTr("Umbenennen"), "pencil", "F2", gr.bearbeiten, () => l.umbenennen(),
+              auswahl && (l.schreibbar || l.schubladeAendern), qsTr("name")),
+            b(qsTr("In den Papierkorb werfen"), "trash-2", "Entf", gr.bearbeiten, () => l.wegwerfen(),
+              auswahl && l.schreibbar, qsTr("löschen entfernen")),
+            b(qsTr("Endgültig löschen …"), "circle-x", "Umschalt+Entf", gr.bearbeiten, () => l.loeschenFragen(),
+              auswahl, qsTr("entfernen")),
+            b(qsTr("Schnellansicht"), "eye", "Leertaste", gr.bearbeiten, () => l.schnellansichtZeigen(),
+              l.ansicht.currentIndex >= 0, qsTr("vorschau ansehen")),
+            b(auswahl ? qsTr("Eigenschaften") : qsTr("Eigenschaften dieses Ordners"), "info", "Alt+Eingabe",
+              gr.bearbeiten, () => l.eigenschaftenZeigen(), auswahl || !m.papierkorb, qsTr("größe details")),
+            b(qsTr("Bilder nach links drehen"), "rotate-ccw", "", gr.bearbeiten, () => l.bilderDrehen(3),
+              auswahl && l.schreibbar && !m.netz, qsTr("foto rotieren")),
+            b(qsTr("Bilder nach rechts drehen"), "rotate-cw", "", gr.bearbeiten, () => l.bilderDrehen(1),
+              auswahl && l.schreibbar && !m.netz, qsTr("foto rotieren")),
+            aus(aktionRueckgaengig, "Strg+Z", gr.bearbeiten),
+            aus(aktionWiederholen, "Strg+Umschalt+Z", gr.bearbeiten),
+            aus(aktionVerlauf, "Strg+Alt+Z", gr.bearbeiten,
+              qsTr("verlauf rückgängig ältere schritte journal geschichte protokoll wohin wann")),
+            aus(aktionKopierenNach, "Strg+Umschalt+C", gr.bearbeiten, qsTr("ziel ordner ablegen")),
+            aus(aktionVerschiebenNach, "Strg+Umschalt+X", gr.bearbeiten, qsTr("ziel ordner einsortieren")),
+            b(qsTr("Papierkorb leeren …"), "trash-2", "", gr.bearbeiten, () => l.papierkorbLeeren(),
               m.papierkorb && m.ordneranzahl + m.dateianzahl > 0),
 
-            b(hinueberText(false), "copy", "Umschalt+F5", "Geteilte Ansicht", () => hinueber(false),
-              auswahl && s.gegenueber !== "", "andere seite bereich gegenüber hinüber"),
-            b(hinueberText(true), "scissors", "Umschalt+F6", "Geteilte Ansicht", () => hinueber(true),
-              auswahl && s.gegenueber !== "" && l.schreibbar, "andere seite bereich gegenüber hinüber"),
-            b("Diesen Ordner auch im anderen Bereich öffnen", "folder-open", "Strg+Umschalt+O", "Geteilte Ansicht", () => angleichen(), geteilt),
-            b(gemeinsam ? "Bereiche wieder getrennt gehen lassen" : "Gemeinsam durch die Ordner gehen", gemeinsam ? "unlink" : "link", "",
-              "Geteilte Ansicht", () => gemeinsamUmschalten(), geteilt, "koppeln verbinden synchron beide bereiche"),
-            b("Bereiche tauschen", "arrow-left-right", "Strg+U", "Geteilte Ansicht", () => tauschen(), geteilt, "seiten"),
-            b("Zum nächsten Bereich wechseln", "arrow-right", "Tab", "Geteilte Ansicht", () => anordnung.naechsterBereich(), geteilt),
-            ...richtungen.map(r => b("Zum Bereich " + r.wohin, r.pfeil, "Strg+Alt+" + r.taste, "Geteilte Ansicht",
-                                     () => bereichRichtung(r.seite), anordnung.nachbar(r.seite) !== "", "fokus nachbar")),
-            ...richtungen.map(r => b("Tab " + r.wohin + " andocken", r.feld, "Strg+Alt+Umschalt+" + r.taste,
-                                     "Geteilte Ansicht", () => andockenRichtung(r.seite),
+            b(hinueberText(false), "copy", "Umschalt+F5", gr.geteilt, () => hinueber(false),
+              auswahl && s.gegenueber !== "", qsTr("andere seite bereich gegenüber hinüber")),
+            b(hinueberText(true), "scissors", "Umschalt+F6", gr.geteilt, () => hinueber(true),
+              auswahl && s.gegenueber !== "" && l.schreibbar, qsTr("andere seite bereich gegenüber hinüber")),
+            b(qsTr("Diesen Ordner auch im anderen Bereich öffnen"), "folder-open", "Strg+Umschalt+O", gr.geteilt,
+              () => angleichen(), geteilt),
+            b(gemeinsam ? qsTr("Bereiche wieder getrennt gehen lassen") : qsTr("Gemeinsam durch die Ordner gehen"),
+              gemeinsam ? "unlink" : "link", "",
+              gr.geteilt, () => gemeinsamUmschalten(), geteilt, qsTr("koppeln verbinden synchron beide bereiche")),
+            b(qsTr("Bereiche tauschen"), "arrow-left-right", "Strg+U", gr.geteilt, () => tauschen(), geteilt,
+              qsTr("seiten")),
+            b(qsTr("Zum nächsten Bereich wechseln"), "arrow-right", "Tab", gr.geteilt,
+              () => anordnung.naechsterBereich(), geteilt),
+            ...richtungen.map(r => b(r.zum, r.pfeil, "Strg+Alt+" + r.taste, gr.geteilt,
+                                     () => bereichRichtung(r.seite), anordnung.nachbar(r.seite) !== "",
+                                     qsTr("fokus nachbar"))),
+            ...richtungen.map(r => b(r.andocken, r.feld, "Strg+Alt+Umschalt+" + r.taste,
+                                     gr.geteilt, () => andockenRichtung(r.seite),
                                      anordnung.anzahl > 1 || anordnung.tabsVon(anordnung.aktiv).length > 1,
-                                     "verschieben bereich teilen nachbar")),
+                                     qsTr("verschieben bereich teilen nachbar"))),
 
-            aus(aktionSymbole, "Strg+1", "Ansicht"),
-            aus(aktionDetails, "Strg+2", "Ansicht", "liste"),
-            aus(aktionBaum, "Strg+4", "Ansicht", "baum aufklappen erweiterbare ordner tree"),
-            aus(aktionSpalten, "Strg+5", "Ansicht", "spalten finder miller columns"),
-            aus(aktionFlach, "Strg+6", "Ansicht", "flach alle unterordner dateien liste flat view"),
-            aus(aktionTeilen, "F3", "Ansicht", "zwei teilen"),
-            aus(aktionSeitenleiste, "F9", "Ansicht", "orte leiste links ausblenden einblenden"),
-            b("In den Eingang von nexpaper", "file-up", "", "Datei", () => l.anNexpaper(JSON.stringify(l.gezeigteListe())), l.nexpaperGeht,
-              "rechnung schicken teilen hochladen dokument"),
-            aus(aktionNetzkorb, "", "Gehe zu", "synology nas recycle gelöschtes wiederherstellen"),
-            aus(aktionAbgleichen, "", "Datei", "synchronisieren abgleich sync ordner sicherung neuere"),
-            aus(aktionVergleichen, "Strg+Alt+V", "Datei", "diff unterschiede vergleich ordner dateien"),
-            aus(aktionPdf, "", "Datei", "pdf seiten zusammenfügen drehen löschen sortieren trennen foto scan"),
-            aus(aktionFassungen, "", "Datei", "schnappschuss snapshot vorgängerversionen älter gestern wiederherstellen zurückholen gelöscht"),
+            aus(aktionSymbole, "Strg+1", gr.ansicht),
+            aus(aktionDetails, "Strg+2", gr.ansicht, qsTr("liste")),
+            aus(aktionBaum, "Strg+4", gr.ansicht, qsTr("baum aufklappen erweiterbare ordner tree")),
+            aus(aktionSpalten, "Strg+5", gr.ansicht, qsTr("spalten finder miller columns")),
+            aus(aktionFlach, "Strg+6", gr.ansicht, qsTr("flach alle unterordner dateien liste flat view")),
+            aus(aktionTeilen, "F3", gr.ansicht, qsTr("zwei teilen")),
+            aus(aktionSeitenleiste, "F9", gr.ansicht, qsTr("orte leiste links ausblenden einblenden")),
+            b(qsTr("In den Eingang von nexpaper"), "file-up", "", gr.datei,
+              () => l.anNexpaper(JSON.stringify(l.gezeigteListe())), l.nexpaperGeht,
+              qsTr("rechnung schicken teilen hochladen dokument")),
+            aus(aktionNetzkorb, "", gr.geheZu, qsTr("synology nas recycle gelöschtes wiederherstellen")),
+            aus(aktionAbgleichen, "", gr.datei, qsTr("synchronisieren abgleich sync ordner sicherung neuere")),
+            aus(aktionVergleichen, "Strg+Alt+V", gr.datei, qsTr("diff unterschiede vergleich ordner dateien")),
+            aus(aktionPdf, "", gr.datei, qsTr("pdf seiten zusammenfügen drehen löschen sortieren trennen foto scan")),
+            aus(aktionFassungen, "", gr.datei,
+              qsTr("schnappschuss snapshot vorgängerversionen älter gestern "
+                   + "wiederherstellen zurückholen gelöscht")),
             ...JSON.parse(Geraete.liste()).filter(g => g.fotos && (g.ort || g.apfel)).map(g => {
                 const karte = Object.assign(g, { name: seitenleiste.geraetName(g) })
-                return b("Fotos importieren von „" + karte.name + "“ …", "import", "", "Datei", () => fotosImportieren(karte), true,
-                         "kamera karte sd iphone bilder holen dcim übertragen")
+                return b(qsTr("Fotos importieren von „%1“ …").arg(karte.name), "import", "", gr.datei,
+                         () => fotosImportieren(karte), true,
+                         qsTr("kamera karte sd iphone bilder holen dcim übertragen"))
             }),
-            aus(aktionStatistik, "Strg+Alt+S", "Datei", "statistik größe platz speicher belegt analyse"),
-            aus(aktionAufraeumen, "Strg+Alt+A", "Datei", "aufräumen platz schaffen speicher frei duplikate doppelt groß alt downloads node_modules cache"),
-            aus(aktionInfoleiste, "F11", "Ansicht", "vorschau informationen rechts leiste ausblenden einblenden"),
-            aus(aktionVersteckte, "Strg+H", "Ansicht", "punkt dateien"),
-            aus(aktionFotos, "", "Ansicht", "raw jpeg jpg heic xmp foto kamera zusammen ein eintrag gruppe"),
-            aus(aktionFuerAlle, "", "Ansicht", "ansicht übernehmen standard alle ordner"),
-            aus(aktionUeblich, "", "Ansicht", "ansicht zurücksetzen standard ordner"),
-            b("Symbole größer", "zoom-in", "Strg++", "Ansicht", () => l.zoomen(1), l.symbole, "zoom"),
-            b("Symbole kleiner", "zoom-out", "Strg+-", "Ansicht", () => l.zoomen(-1), l.symbole, "zoom")
+            aus(aktionStatistik, "Strg+Alt+S", gr.datei, qsTr("statistik größe platz speicher belegt analyse")),
+            aus(aktionAufraeumen, "Strg+Alt+A", gr.datei,
+              qsTr("aufräumen platz schaffen speicher frei duplikate doppelt "
+                   + "groß alt downloads node_modules cache")),
+            aus(aktionInfoleiste, "F11", gr.ansicht,
+              qsTr("vorschau informationen rechts leiste ausblenden einblenden")),
+            aus(aktionVersteckte, "Strg+H", gr.ansicht, qsTr("punkt dateien")),
+            aus(aktionFotos, "", gr.ansicht, qsTr("raw jpeg jpg heic xmp foto kamera zusammen ein eintrag gruppe")),
+            aus(aktionFuerAlle, "", gr.ansicht, qsTr("ansicht übernehmen standard alle ordner")),
+            aus(aktionUeblich, "", gr.ansicht, qsTr("ansicht zurücksetzen standard ordner")),
+            b(qsTr("Symbole größer"), "zoom-in", "Strg++", gr.ansicht, () => l.zoomen(1), l.symbole, qsTr("zoom")),
+            b(qsTr("Symbole kleiner"), "zoom-out", "Strg+-", gr.ansicht, () => l.zoomen(-1), l.symbole, qsTr("zoom"))
         ]
-        const spalten = ["Name", "Größe", "Datum", "Art"]
+        const spalten = [qsTr("Sortieren nach Name"), qsTr("Sortieren nach Größe"), qsTr("Sortieren nach Datum"),
+                         qsTr("Sortieren nach Art")]
         for (let i = 0; i < spalten.length; i++) {
             const nr = i
-            liste.push(Object.assign(b("Sortieren nach " + spalten[i], "arrow-up-down", "", "Ansicht",
+            liste.push(Object.assign(b(spalten[i], "arrow-up-down", "", gr.ansicht,
                                        () => { if (m.spalte !== nr) m.sortierenNach(nr) }, true), { an: m.spalte === nr }))
         }
-        liste.push(Object.assign(b("Absteigend sortieren", "arrow-down-wide-narrow", "", "Ansicht",
-                                   () => m.sortierenNach(m.spalte), true, "umgekehrt reihenfolge"), { an: m.absteigend }))
-        liste.push(aus(aktionNeuesFenster, "Strg+N", "Fenster"),
-                   aus(aktionNeuerTab, "Strg+T", "Fenster", "reiter"),
-                   aus(aktionTabSchliessen, "Strg+W", "Fenster", "reiter"),
-                   aus(aktionTabWieder, "Strg+Umschalt+T", "Fenster", "reiter zurück rückgängig"),
-                   aus(aktionTabAbtrennen, "", "Fenster", "reiter abtrennen lösen"),
-                   aus(aktionInNeuemTab, "", "Fenster", "reiter ordner"),
-                   aus(aktionEinstellungen, "Strg+Umschalt+,", "Fenster", "optionen"),
-                   aus(aktionUeber, "", "Fenster", "about version info hilfe lizenz github"),
-                   b("Fenster schließen", "x", "Strg+Umschalt+W", "Fenster", () => fenster.close(), true, "beenden"))
+        liste.push(Object.assign(b(qsTr("Absteigend sortieren"), "arrow-down-wide-narrow", "", gr.ansicht,
+                                   () => m.sortierenNach(m.spalte), true, qsTr("umgekehrt reihenfolge")),
+                                 { an: m.absteigend }))
+        liste.push(aus(aktionNeuesFenster, "Strg+N", gr.fenster),
+                   aus(aktionNeuerTab, "Strg+T", gr.fenster, qsTr("reiter")),
+                   aus(aktionTabSchliessen, "Strg+W", gr.fenster, qsTr("reiter")),
+                   aus(aktionTabWieder, "Strg+Umschalt+T", gr.fenster, qsTr("reiter zurück rückgängig")),
+                   aus(aktionTabAbtrennen, "", gr.fenster, qsTr("reiter abtrennen lösen")),
+                   aus(aktionInNeuemTab, "", gr.fenster, qsTr("reiter ordner")),
+                   aus(aktionEinstellungen, "Strg+Umschalt+,", gr.fenster, qsTr("optionen")),
+                   aus(aktionUeber, "", gr.fenster, qsTr("about version info hilfe lizenz github")),
+                   b(qsTr("Fenster schließen"), "x", "Strg+Umschalt+W", gr.fenster, () => fenster.close(), true,
+                     qsTr("beenden")))
         const tabs = anordnung.tabsVon(anordnung.aktiv)
         for (let i = 0; i < tabs.length; i++) {
             const t = tabs[i]
             if (t !== anordnung.aktiverTab)
-                liste.push(b("Zu Tab „" + anordnung.tabTitel(t) + "“", anordnung.tabSymbol(t), i < 8 ? "Alt+" + (i + 1) : "",
-                             "Fenster", () => anordnung.tabZeigen(t), true, "reiter wechseln"))
+                liste.push(b(qsTr("Zu Tab „%1“").arg(anordnung.tabTitel(t)), anordnung.tabSymbol(t),
+                             i < 8 ? "Alt+" + (i + 1) : "", gr.fenster, () => anordnung.tabZeigen(t), true,
+                             qsTr("reiter wechseln")))
         }
         for (const a of arbeitsbereiche)
-            liste.push(b(a.name, "layout-panel-left", "", "Arbeitsbereiche", () => arbeitsbereichOeffnen(a.name), true,
-                         "arbeitsbereich öffnen aufteilung"))
-        liste.push(aus(aktionBereichSichern, "", "Arbeitsbereiche", "arbeitsbereich speichern layout sitzung"),
-                   aus(aktionBereicheVerwalten, "", "Arbeitsbereiche", "umbenennen löschen"),
-                   aus(aktionBereichZurueck, "", "Arbeitsbereiche", "arbeitsbereich"))
+            liste.push(b(a.name, "layout-panel-left", "", gr.arbeitsbereiche, () => arbeitsbereichOeffnen(a.name), true,
+                         qsTr("arbeitsbereich öffnen aufteilung")))
+        liste.push(aus(aktionBereichSichern, "", gr.arbeitsbereiche, qsTr("arbeitsbereich speichern layout sitzung")),
+                   aus(aktionBereicheVerwalten, "", gr.arbeitsbereiche, qsTr("umbenennen löschen")),
+                   aus(aktionBereichZurueck, "", gr.arbeitsbereiche, qsTr("arbeitsbereich")))
         liste.push(...orte())
-        liste.push(b("Netzlaufwerk hinzufügen …", "plus", "", "Netzwerk", () => holen(netzLader).neu(), true,
-                     "smb sftp webdav nas server freigabe verbinden"))
+        liste.push(b(qsTr("Netzlaufwerk hinzufügen …"), "plus", "", qsTr("Netzwerk"),
+                     () => holen(netzLader).neu(), true,
+                     qsTr("smb sftp webdav nas server freigabe verbinden")))
         return liste.filter(e => e.geht)
     }
 
@@ -551,12 +598,13 @@ QQC2.ApplicationWindow {
         const favoriten = JSON.parse(Favoriten.liste())
         const oft = JSON.parse(Favoriten.haeufige())
             .filter(o => o.pfad !== m.ordner && !favoriten.some(f => f.pfad === o.pfad))
-            .map(o => ort(o.name, "folder", "Oft besucht", kurz(o.pfad), () => m.oeffnen(o.pfad), "", o.pfad))
+            .map(o => ort(o.name, "folder", qsTr("Oft besucht"), kurz(o.pfad), () => m.oeffnen(o.pfad), "", o.pfad))
         return oft.concat(
-            favoriten.map(o => ort(o.name, o.symbol, "Favoriten", o.pfad === "trash:/" ? "" : kurz(o.pfad),
-                                   () => m.oeffnen(o.pfad), "orte gehe zu öffnen", o.pfad)),
-            JSON.parse(Netzwerk.liste()).map(e => ort(e.name, e.symbol, "Netzwerk", e.adresse, () => netzOeffnen(e),
-                                                      "netz laufwerk server öffnen verbinden",
+            favoriten.map(o => ort(o.name, o.symbol, qsTr("Favoriten"), o.pfad === "trash:/" ? "" : kurz(o.pfad),
+                                   () => m.oeffnen(o.pfad), qsTr("orte gehe zu öffnen"), o.pfad)),
+            JSON.parse(Netzwerk.liste()).map(e => ort(e.name, e.symbol, qsTr("Netzwerk"), e.adresse,
+                                                      () => netzOeffnen(e),
+                                                      qsTr("netz laufwerk server öffnen verbinden"),
                                                       e.system || e.zustand === "verbunden" ? e.pfad : "")))
     }
 
@@ -599,10 +647,12 @@ QQC2.ApplicationWindow {
         }).map(e => ({ text: e.text, symbol: e.symbol, gruppe: e.gruppe, hinweis: e.hinweis || kurz(e.pfad), ort: true,
                        stichworte: "", tun: () => nachDahin(e.pfad) }))
         const drueben = seite.gegenueber
-        const zuletzt = JSON.parse(Favoriten.ziele()).map(z => ({ text: z.name, symbol: "folder-clock", gruppe: "Letzte Ziele", pfad: z.pfad }))
-        const bereich = drueben ? [{ text: drueben.split("/").pop() || "/", symbol: "columns-2", gruppe: "Anderer Bereich", pfad: drueben }] : []
+        const zuletzt = JSON.parse(Favoriten.ziele())
+            .map(z => ({ text: z.name, symbol: "folder-clock", gruppe: qsTr("Letzte Ziele"), pfad: z.pfad }))
+        const bereich = drueben ? [{ text: drueben.split("/").pop() || "/", symbol: "columns-2",
+                                     gruppe: qsTr("Anderer Bereich"), pfad: drueben }] : []
         return dazu(zuletzt).concat(dazu(bereich), dazu(orte()), [{
-            text: "Anderen Ordner auswählen …", symbol: "folder-search", gruppe: "Sonst", immer: true,
+            text: qsTr("Anderen Ordner auswählen …"), symbol: "folder-search", gruppe: qsTr("Sonst"), immer: true,
             tun: () => zielordner.open()
         }])
     }
@@ -627,7 +677,7 @@ QQC2.ApplicationWindow {
         const neu = { name: name, sitzung: anordnung.sitzung() }
         const da = arbeitsbereiche.some(a => a.name === name)
         arbeitsbereicheSetzen(da ? arbeitsbereiche.map(a => a.name === name ? neu : a) : arbeitsbereiche.concat([neu]))
-        melden("Arbeitsbereich „" + name + "“ gesichert.")
+        melden(qsTr("Arbeitsbereich „%1“ gesichert.").arg(name))
     }
     function arbeitsbereichUmbenennen(alt, neu) {
         arbeitsbereicheSetzen(arbeitsbereiche.filter(a => a.name !== neu)
@@ -650,15 +700,15 @@ QQC2.ApplicationWindow {
     function arbeitsbereichOeffnen(name) {
         const a = arbeitsbereiche.find(a => a.name === name)
         // Erst melden, dann öffnen: Fehlt ein Ordner, steht das danach da
-        melden("Arbeitsbereich „" + name + "“ geöffnet.")
+        melden(qsTr("Arbeitsbereich „%1“ geöffnet.").arg(name))
         if (!a || !aufteilungZeigen(JSON.stringify(a.sitzung)))
-            melden("Der Arbeitsbereich „" + name + "“ lässt sich nicht öffnen.", true)
+            melden(qsTr("Der Arbeitsbereich „%1“ lässt sich nicht öffnen.").arg(name), true)
     }
 
     // Den Pfad des Ordners der aktiven Seite als Text in die Zwischenablage
     function pfadKopieren() {
         oberePfadleiste().pfadKopieren()
-        statuszeile.melden("Pfad kopiert: " + seite.modell.ordner)
+        statuszeile.melden(qsTr("Pfad kopiert: %1").arg(seite.modell.ordner))
     }
 
 
@@ -705,7 +755,7 @@ QQC2.ApplicationWindow {
             return ""
         Nextrans.stand
         const s = JSON.parse(Nextrans.liste()).find(s => s.pfad === ordner)
-        return s ? s.name : /^nextrans:\/\d+$/.test(ordner) ? "Schublade " + ordner.slice(10) : ""
+        return s ? s.name : /^nextrans:\/\d+$/.test(ordner) ? qsTr("Schublade %1").arg(ordner.slice(10)) : ""
     }
 
     // Die Einstellungen bei einem Bereich öffnen (etwa „Verbindungen“ nach der Anmeldung bei nextrans)
@@ -760,7 +810,7 @@ QQC2.ApplicationWindow {
             if (JSON.parse(Namen.angaben(e.id)).stand)
                 namenSuchen(e)
             else
-                statuszeile.melden("„" + e.name + "“ ist gerade nicht eingehängt.", true)
+                statuszeile.melden(qsTr("„%1“ ist gerade nicht eingehängt.").arg(e.name), true)
             return
         }
         if (e.pfad && (e.system || e.zustand === "verbunden")) {
@@ -861,13 +911,15 @@ QQC2.ApplicationWindow {
             gruende = modell.git_gruende
             open()
         }
-        titel: "Diesem Git-Ordner vertrauen?"
-        text: "Die Git-Einstellungen in „" + gitVertrauen.ordner + "“ können beim Anzeigen Programme starten ("
-              + gitVertrauen.gruende + "). Deshalb zeigt nexplorer hier keine Git-Zeichen.\n\nVertraue dem Ordner nur, "
-              + "wenn er von dir ist oder du weißt, woher er kommt. Ändern sich die Einstellungen, fragt nexplorer neu."
+        titel: qsTr("Diesem Git-Ordner vertrauen?")
+        text: Sprache.fuellen(qsTr("Die Git-Einstellungen in „%1“ können beim Anzeigen Programme starten (%2). "
+                                   + "Deshalb zeigt nexplorer hier keine Git-Zeichen.\n\nVertraue dem Ordner nur, wenn "
+                                   + "er von dir ist oder du weißt, woher er kommt. Ändern sich die Einstellungen, "
+                                   + "fragt nexplorer neu."),
+                              [gitVertrauen.ordner, gitVertrauen.gruende])
         knoepfe: [
             Kirigami.Action {
-                text: "Vertrauen"
+                text: qsTr("Vertrauen")
                 icon.source: "image://symbol/check"
                 onTriggered: {
                     const fehler = fenster.seite.modell.gitVertrauen(gitVertrauen.ordner)
@@ -877,7 +929,7 @@ QQC2.ApplicationWindow {
                 }
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: gitVertrauen.close()
             }
@@ -888,12 +940,12 @@ QQC2.ApplicationWindow {
         zeichen: "trash-2"
         gefahr: true
         property var eintrag: ({})
-        titel: "Netzlaufwerk entfernen?"
-        text: ("„" + (eintrag.name || "") + "“ verschwindet aus der Seitenleiste, ein gemerktes Passwort aus dem "
-                  + "Schlüsselbund. Auf dem Server bleibt alles, wie es ist.")
+        titel: qsTr("Netzlaufwerk entfernen?")
+        text: qsTr("„%1“ verschwindet aus der Seitenleiste, ein gemerktes Passwort aus dem Schlüsselbund. "
+                   + "Auf dem Server bleibt alles, wie es ist.").arg(eintrag.name || "")
         knoepfe: [
             Kirigami.Action {
-                text: "Entfernen"
+                text: qsTr("Entfernen")
                 icon.source: "image://symbol/trash-2"
                 onTriggered: {
                     Netzwerk.entfernen(netzEntfernen.eintrag.id)
@@ -901,7 +953,7 @@ QQC2.ApplicationWindow {
                 }
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: netzEntfernen.close()
             }
@@ -924,12 +976,12 @@ QQC2.ApplicationWindow {
         zeichen: "tag"
         gefahr: true
         property string name: ""
-        titel: "Schlagwort entfernen?"
-        text: ("„" + name + "“ verschwindet aus der Seitenleiste und von allen Dateien im Persönlichen Ordner. "
-                  + "Die Dateien selbst bleiben. Mit Strg+Z kommt es an die Dateien zurück.")
+        titel: qsTr("Schlagwort entfernen?")
+        text: qsTr("„%1“ verschwindet aus der Seitenleiste und von allen Dateien im Persönlichen Ordner. "
+                   + "Die Dateien selbst bleiben. Mit Strg+Z kommt es an die Dateien zurück.").arg(name)
         knoepfe: [
             Kirigami.Action {
-                text: "Entfernen"
+                text: qsTr("Entfernen")
                 icon.source: "image://symbol/trash-2"
                 onTriggered: {
                     fenster.seite.modell.schlagwortUeberall(markenEntfernen.name, "")
@@ -938,7 +990,7 @@ QQC2.ApplicationWindow {
                 }
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: markenEntfernen.close()
             }
@@ -1082,7 +1134,7 @@ QQC2.ApplicationWindow {
             for (const s of alleSeiten())
                 if (s && (s.modell.ordner === ort || s.modell.ordner.startsWith(ort + "/"))) {
                     s.modell.oeffnen(s.modell.heim)
-                    statuszeile.melden("„" + name + "“ wurde abgezogen.")
+                    statuszeile.melden(qsTr("„%1“ wurde abgezogen.").arg(name))
                 }
         }
         function onEingehaengt(geraet, ort) {
@@ -1098,9 +1150,10 @@ QQC2.ApplicationWindow {
         function onAusgehaengt(geraet, ausgeworfen) {
             if (!(geraet in fenster.geraetAuftraege))
                 return
-            const name = fenster.geraetAuftraege[geraet] || "Das Gerät"
+            const name = fenster.geraetAuftraege[geraet] || qsTr("Das Gerät")
             delete fenster.geraetAuftraege[geraet]
-            statuszeile.melden(ausgeworfen ? "„" + name + "“ kann jetzt abgezogen werden." : "„" + name + "“ ist ausgehängt.")
+            statuszeile.melden((ausgeworfen ? qsTr("„%1“ kann jetzt abgezogen werden.")
+                                           : qsTr("„%1“ ist ausgehängt.")).arg(name))
         }
         // Programme halten noch etwas darauf fest: zeigen, welche
         function onBlockiert(geraet, ausgeworfen, nutzer) {
@@ -1128,7 +1181,8 @@ QQC2.ApplicationWindow {
         const a = einstellungen.ausgeblendet.slice()
         a.push(name)
         einstellungen.ausgeblendet = a
-        statuszeile.melden("„" + name + "“ ist ausgeblendet. Zurückholen: Einstellungen, Seitenleiste.")
+        statuszeile.melden(qsTr("„%1“ ist ausgeblendet. Zurückholen: Einstellungen, Seitenleiste.")
+                           .arg(seitenleiste.bereichName(name)))
     }
 
     // Die Seitenleiste (F9). In einem sehr schmalen Fenster tritt sie von selbst zur Seite, bis man sie dort mit F9
@@ -1237,7 +1291,7 @@ QQC2.ApplicationWindow {
 
     QQC2.Action {
         id: aktionZurueck
-        text: "Zurück"
+        text: qsTr("Zurück")
         icon.source: "image://symbol/chevron-left"
         enabled: fenster.seite.modell.vorher
         shortcut: StandardKey.Back
@@ -1245,7 +1299,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionVor
-        text: "Vor"
+        text: qsTr("Vor")
         icon.source: "image://symbol/chevron-right"
         enabled: fenster.seite.modell.nachher
         shortcut: StandardKey.Forward
@@ -1253,7 +1307,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionHoch
-        text: "Übergeordneter Ordner"
+        text: qsTr("Übergeordneter Ordner")
         icon.source: "image://symbol/arrow-up"
         enabled: fenster.seite.modell.ordner !== "/" && !fenster.seite.modell.papierkorb
         shortcut: "Alt+Up"
@@ -1264,7 +1318,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionFuerAlle
-        text: "Diese Ansicht für alle Ordner"
+        text: qsTr("Diese Ansicht für alle Ordner")
         icon.source: "image://symbol/copy-check"
         enabled: fenster.seite.liste.ansichtOrt !== ""
         onTriggered: {
@@ -1273,20 +1327,20 @@ QQC2.ApplicationWindow {
                 if (s !== fenster.seite)
                     s.liste.ansichtLaden()
             statuszeile.melden(fenster.einstellungen.ansichtJeOrdner
-                ? "Alle Ordner zeigen jetzt diese Ansicht, bis du sie in einem änderst."
-                : "Alle Ordner zeigen jetzt diese Ansicht.")
+                ? qsTr("Alle Ordner zeigen jetzt diese Ansicht, bis du sie in einem änderst.")
+                : qsTr("Alle Ordner zeigen jetzt diese Ansicht."))
         }
     }
     QQC2.Action {
         id: aktionUeblich
-        text: "Übliche Ansicht für diesen Ordner"
+        text: qsTr("Übliche Ansicht für diesen Ordner")
         icon.source: "image://symbol/undo-2"
         enabled: fenster.seite.liste.eigeneAnsicht && fenster.einstellungen.ansichtJeOrdner
         onTriggered: fenster.seite.liste.ansichtVergessen()
     }
     QQC2.Action {
         id: aktionSymbole
-        text: "Symbole"
+        text: qsTr("Symbole")
         icon.source: "image://symbol/layout-grid"
         checkable: true
         checked: fenster.seite.liste.symbole
@@ -1299,7 +1353,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionDetails
-        text: "Details"
+        text: qsTr("Details")
         icon.source: "image://symbol/rows-3"
         checkable: true
         checked: !fenster.seite.liste.symbole && !fenster.seite.liste.baum && !fenster.seite.liste.spaltenansicht
@@ -1309,7 +1363,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionSeitenleiste
-        text: "Seitenleiste"
+        text: qsTr("Seitenleiste")
         icon.source: "image://symbol/panel-left"
         checkable: true
         checked: fenster.leisteZeigen
@@ -1323,7 +1377,7 @@ QQC2.ApplicationWindow {
     // Details mit aufklappbaren Ordnern (in Dolphin „Erweiterbare Ordner“)
     QQC2.Action {
         id: aktionBaum
-        text: "Baum"
+        text: qsTr("Baum")
         icon.source: "image://symbol/list-tree"
         checkable: true
         checked: !fenster.seite.liste.symbole && fenster.seite.liste.baum && !fenster.seite.liste.spaltenansicht
@@ -1334,7 +1388,7 @@ QQC2.ApplicationWindow {
     // Alle Dateien aus allen Unterordnern in einer Liste, zum Sortieren, Filtern und Auswählen über Ordnergrenzen hinweg
     QQC2.Action {
         id: aktionFlach
-        text: "Alle Unterordner in einer Liste"
+        text: qsTr("Alle Unterordner in einer Liste")
         icon.source: "image://symbol/layers"
         checkable: true
         checked: fenster.seite.liste.flach
@@ -1352,7 +1406,7 @@ QQC2.ApplicationWindow {
     // Spalten wie im Finder: jeder Ordner eine Spalte, rechts der Inhalt oder die Vorschau des ausgewählten
     QQC2.Action {
         id: aktionSpalten
-        text: "Spalten"
+        text: qsTr("Spalten")
         icon.source: "image://symbol/columns-3"
         checkable: true
         checked: !fenster.seite.liste.symbole && fenster.seite.liste.spaltenansicht
@@ -1380,7 +1434,7 @@ QQC2.ApplicationWindow {
 
     QQC2.Action {
         id: aktionTeilen
-        text: "Geteilte Ansicht"
+        text: qsTr("Geteilte Ansicht")
         icon.source: "image://symbol/columns-2"
         checkable: true
         checked: fenster.geteilt
@@ -1390,7 +1444,7 @@ QQC2.ApplicationWindow {
 
     QQC2.Action {
         id: aktionVersteckte
-        text: "Versteckte Dateien anzeigen"
+        text: qsTr("Versteckte Dateien anzeigen")
         icon.source: "image://symbol/eye"
         checkable: true
         checked: fenster.seite.modell.versteckte
@@ -1399,7 +1453,8 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionRueckgaengig
-        text: Auftragsliste.kannRueckgaengig ? "Rückgängig: " + Auftragsliste.rueckgaengigText : "Rückgängig"
+        text: Auftragsliste.kannRueckgaengig ? qsTr("Rückgängig: %1").arg(Auftragsliste.rueckgaengigText)
+                                             : qsTr("Rückgängig")
         icon.source: "image://symbol/undo-2"
         enabled: Auftragsliste.kannRueckgaengig
         shortcut: StandardKey.Undo
@@ -1407,14 +1462,15 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionVerlauf
-        text: "Verlauf …"
+        text: qsTr("Verlauf …")
         icon.source: "image://symbol/rotate-ccw-clock"
         shortcut: "Ctrl+Alt+Z"
         onTriggered: fenster.verlaufZeigen()
     }
     QQC2.Action {
         id: aktionWiederholen
-        text: Auftragsliste.kannWiederholen ? "Wiederholen: " + Auftragsliste.wiederholenText : "Wiederholen"
+        text: Auftragsliste.kannWiederholen ? qsTr("Wiederholen: %1").arg(Auftragsliste.wiederholenText)
+                                            : qsTr("Wiederholen")
         icon.source: "image://symbol/redo-2"
         enabled: Auftragsliste.kannWiederholen
         shortcut: StandardKey.Redo
@@ -1422,14 +1478,14 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionNeuesFenster
-        text: "Neues Fenster"
+        text: qsTr("Neues Fenster")
         icon.source: "image://symbol/app-window"
         shortcut: StandardKey.New
         onTriggered: fenster.neuesFenster()
     }
     QQC2.Action {
         id: aktionPalette
-        text: "Befehle …"
+        text: qsTr("Befehle …")
         icon.source: "image://symbol/command"
         shortcut: "Ctrl+Shift+P"
         onTriggered: palette.open()
@@ -1442,31 +1498,35 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionSpringen
-        text: "Zu einem Ordner springen …"
+        text: qsTr("Zu einem Ordner springen …")
         icon.source: "image://symbol/folder-search"
         shortcut: "Ctrl+G"
         onTriggered: springen.open()
     }
     Befehlspalette {
         id: springen
-        aufforderung: "Ordner, auch in Stücken: „rech 26“ findet Rechnungen/2026"
+        aufforderung: qsTr("Ordner, auch in Stücken: „rech 26“ findet Rechnungen/2026")
         quelle: () => fenster.orte()
         pfadOeffnen: pfad => fenster.seite.modell.oeffnen(pfad)
         onClosed: fenster.seite.fokus()
     }
     Befehlspalette {
         id: zielwahl
-        titel: (fenster.nachVerschieben ? "Verschieben nach: " : "Kopieren nach: ")
-               + (fenster.nachPfade.length === 1 ? "„" + fenster.nachPfade[0].split("/").pop() + "“" : fenster.nachSeite ? fenster.nachSeite.liste.umfang(fenster.nachPfade) : "")
-        aufforderung: "Zielordner suchen, oder ein Pfad mit / oder ~"
-        pfadText: fenster.nachVerschieben ? "Verschieben nach: " : "Kopieren nach: "
+        titel: fenster.nachPfade.length === 1
+               ? (fenster.nachVerschieben ? qsTr("Verschieben nach: „%1“") : qsTr("Kopieren nach: „%1“"))
+                 .arg(fenster.nachPfade[0].split("/").pop())
+               : (fenster.nachVerschieben ? qsTr("Verschieben nach: %1", "Auswahl")
+                                          : qsTr("Kopieren nach: %1", "Auswahl"))
+                 .arg(fenster.nachSeite ? fenster.nachSeite.liste.umfang(fenster.nachPfade) : "")
+        aufforderung: qsTr("Zielordner suchen, oder ein Pfad mit / oder ~")
+        pfadText: fenster.nachVerschieben ? qsTr("Verschieben nach: %1") : qsTr("Kopieren nach: %1")
         quelle: () => fenster.ziele()
         pfadOeffnen: pfad => fenster.nachDahin(pfad)
         onClosed: fenster.seite.fokus()
     }
     QD.FolderDialog {
         id: zielordner
-        title: fenster.nachVerschieben ? "Verschieben nach" : "Kopieren nach"
+        title: fenster.nachVerschieben ? qsTr("Verschieben nach") : qsTr("Kopieren nach")
         onAccepted: {
             const p = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, "")).replace(/(.)\/$/, "$1")
             if (p)
@@ -1475,7 +1535,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionKopierenNach
-        text: "Kopieren nach …"
+        text: qsTr("Kopieren nach …")
         icon.source: "image://symbol/folder-output"
         shortcut: "Ctrl+Shift+C"
         enabled: fenster.hatAuswahl && !fenster.seite.modell.papierkorb
@@ -1483,7 +1543,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionVerschiebenNach
-        text: "Verschieben nach …"
+        text: qsTr("Verschieben nach …")
         icon.source: "image://symbol/folder-symlink"
         shortcut: "Ctrl+Shift+X"
         enabled: fenster.hatAuswahl && !fenster.seite.modell.papierkorb && fenster.seite.liste.schreibbar
@@ -1491,27 +1551,27 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionBereichSichern
-        text: "Diese Aufteilung sichern …"
+        text: qsTr("Diese Aufteilung sichern …")
         icon.source: "image://symbol/save"
         onTriggered: holen(arbeitsbereichLader).zeigen(true)
     }
     QQC2.Action {
         id: aktionBereicheVerwalten
-        text: "Arbeitsbereiche verwalten …"
+        text: qsTr("Arbeitsbereiche verwalten …")
         icon.source: "image://symbol/pencil"
         enabled: fenster.arbeitsbereiche.length > 0
         onTriggered: holen(arbeitsbereichLader).zeigen(false)
     }
     QQC2.Action {
         id: aktionBereichZurueck
-        text: "Zurück zur vorigen Aufteilung"
+        text: qsTr("Zurück zur vorigen Aufteilung")
         icon.source: "image://symbol/undo-2"
         enabled: fenster.vorigeAufteilung !== ""
         onTriggered: fenster.aufteilungZeigen(fenster.vorigeAufteilung)
     }
     QQC2.Action {
         id: aktionEinstellungen
-        text: "Einstellungen …"
+        text: qsTr("Einstellungen …")
         icon.source: "image://symbol/settings"
         // Wie in Dolphin
         shortcut: "Ctrl+Shift+,"
@@ -1526,20 +1586,20 @@ QQC2.ApplicationWindow {
 
     QQC2.Action {
         id: aktionNeuLaden
-        text: "Neu laden"
+        text: qsTr("Neu laden")
         icon.source: "image://symbol/rotate-cw"
         onTriggered: fenster.seite.modell.neuLaden()
     }
     QQC2.Action {
         id: aktionPfadKopieren
-        text: "Pfad kopieren"
+        text: qsTr("Pfad kopieren")
         icon.source: "image://symbol/copy"
         enabled: !fenster.seite.modell.papierkorb
         onTriggered: fenster.pfadKopieren()
     }
     QQC2.Action {
         id: aktionStartseite
-        text: "Startordner"
+        text: qsTr("Startordner")
         icon.source: "image://symbol/house"
         shortcut: "Alt+Home"
         onTriggered: {
@@ -1550,49 +1610,49 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionNeuerOrdner
-        text: "Neuer Ordner …"
+        text: qsTr("Neuer Ordner …")
         icon.source: "image://symbol/folder-plus"
         enabled: fenster.schreibbar || fenster.seite.liste.schubladeSchreibbar
         onTriggered: fenster.seite.liste.neuerOrdner()
     }
     QQC2.Action {
         id: aktionIntelligent
-        text: "Neuer intelligenter Ordner …"
+        text: qsTr("Neuer intelligenter Ordner …")
         icon.source: "image://symbol/folder-search"
         shortcut: "Ctrl+Alt+N"
         onTriggered: fenster.intelligentNeu()
     }
     QQC2.Action {
         id: aktionNeueDatei
-        text: "Neue Textdatei …"
+        text: qsTr("Neue Textdatei …")
         icon.source: "image://symbol/file-plus"
         enabled: fenster.schreibbar
         onTriggered: fenster.seite.liste.neueDatei(null)
     }
     QQC2.Action {
         id: aktionAusschneiden
-        text: "Ausschneiden"
+        text: qsTr("Ausschneiden")
         icon.source: "image://symbol/scissors"
         enabled: fenster.hatAuswahl && fenster.schreibbar
         onTriggered: fenster.seite.liste.ausschneiden()
     }
     QQC2.Action {
         id: aktionKopieren
-        text: "Kopieren"
+        text: qsTr("Kopieren")
         icon.source: "image://symbol/copy"
         enabled: fenster.hatAuswahl
         onTriggered: fenster.seite.liste.kopieren()
     }
     QQC2.Action {
         id: aktionAdresseKopieren
-        text: "Adresse kopieren"
+        text: qsTr("Adresse kopieren")
         icon.source: "image://symbol/clipboard-copy"
         enabled: fenster.hatAuswahl && fenster.schreibbar
         onTriggered: fenster.seite.liste.adresseKopieren()
     }
     QQC2.Action {
         id: aktionEinfuegen
-        text: "Einfügen"
+        text: qsTr("Einfügen")
         icon.source: "image://symbol/clipboard-paste"
         enabled: fenster.schreibbar || fenster.seite.liste.schubladeSchreibbar
         // Liegt nichts Passendes in der Zwischenablage, sagt das Modell, was fehlt
@@ -1600,14 +1660,14 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionUmbenennen
-        text: "Umbenennen …"
+        text: qsTr("Umbenennen …")
         icon.source: "image://symbol/pencil"
         enabled: fenster.hatAuswahl && (fenster.schreibbar || fenster.seite.liste.schubladeAendern)
         onTriggered: fenster.seite.liste.umbenennen()
     }
     QQC2.Action {
         id: aktionInNeuenOrdner
-        text: "In neuen Ordner verschieben …"
+        text: qsTr("In neuen Ordner verschieben …")
         icon.source: "image://symbol/folder-input"
         shortcut: "Ctrl+Alt+M"
         enabled: fenster.hatAuswahl && fenster.schreibbar && !fenster.seite.modell.papierkorb && fenster.seite.modell.suche === ""
@@ -1615,7 +1675,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionDuplizieren
-        text: "Hier duplizieren"
+        text: qsTr("Hier duplizieren")
         icon.source: "image://symbol/copy-plus"
         enabled: fenster.hatAuswahl && fenster.schreibbar
         onTriggered: fenster.seite.liste.duplizieren()
@@ -1623,7 +1683,7 @@ QQC2.ApplicationWindow {
     QQC2.Action {
         id: aktionZip
         shortcut: "Ctrl+Alt+K"
-        text: "Komprimieren (ZIP)"
+        text: qsTr("Komprimieren (ZIP)")
         icon.source: "image://symbol/file-archive"
         enabled: fenster.hatAuswahl && fenster.schreibbar && fenster.seite.liste.packenGeht && !fenster.seite.modell.netz
         onTriggered: fenster.seite.liste.packenZip()
@@ -1631,7 +1691,7 @@ QQC2.ApplicationWindow {
     QQC2.Action {
         id: aktionPacken
         shortcut: "Ctrl+Shift+K"
-        text: "Komprimieren als …"
+        text: qsTr("Komprimieren als …")
         icon.source: "image://symbol/package"
         enabled: aktionZip.enabled
         onTriggered: fenster.seite.liste.packenFragen()
@@ -1639,28 +1699,28 @@ QQC2.ApplicationWindow {
     QQC2.Action {
         id: aktionEntpacken
         shortcut: "Ctrl+Alt+E"
-        text: "Entpacken"
+        text: qsTr("Entpacken")
         icon.source: "image://symbol/package-open"
         enabled: fenster.schreibbar && fenster.seite.liste.packenGeht && fenster.seite.liste.archiveInAuswahl() > 0
         onTriggered: fenster.seite.liste.entpacken(false)
     }
     QQC2.Action {
         id: aktionEntpackenHinueber
-        text: "In den anderen Bereich entpacken"
+        text: qsTr("In den anderen Bereich entpacken")
         icon.source: "image://symbol/package-open"
         enabled: fenster.seite.gegenueber !== "" && fenster.seite.liste.packenGeht && fenster.seite.liste.archiveInAuswahl() > 0
         onTriggered: fenster.seite.liste.entpacken(true)
     }
     QQC2.Action {
         id: aktionWegwerfen
-        text: "In den Papierkorb werfen"
+        text: qsTr("In den Papierkorb werfen")
         icon.source: "image://symbol/trash-2"
         enabled: fenster.hatAuswahl && fenster.schreibbar && !fenster.seite.modell.netz
         onTriggered: fenster.seite.liste.wegwerfen()
     }
     QQC2.Action {
         id: aktionLoeschen
-        text: "Endgültig löschen …"
+        text: qsTr("Endgültig löschen …")
         icon.source: "image://symbol/circle-x"
         enabled: fenster.hatAuswahl
         onTriggered: fenster.seite.liste.loeschenFragen()
@@ -1668,27 +1728,27 @@ QQC2.ApplicationWindow {
     // Leeren geht von überall, nicht nur aus dem Papierkorb heraus; die Rückfrage kommt von der Liste
     QQC2.Action {
         id: aktionKorbLeeren
-        text: "Papierkorb leeren …"
+        text: qsTr("Papierkorb leeren …")
         icon.source: "image://symbol/trash"
         onTriggered: fenster.seite.liste.papierkorbLeeren()
     }
     QQC2.Action {
         id: aktionEigenschaften
-        text: fenster.hatAuswahl ? "Eigenschaften" : "Eigenschaften dieses Ordners"
+        text: fenster.hatAuswahl ? qsTr("Eigenschaften") : qsTr("Eigenschaften dieses Ordners")
         icon.source: "image://symbol/info"
         enabled: fenster.hatAuswahl || !fenster.seite.modell.papierkorb
         onTriggered: fenster.seite.liste.eigenschaftenZeigen()
     }
     QQC2.Action {
         id: aktionSchnellansicht
-        text: "Schnellansicht"
+        text: qsTr("Schnellansicht")
         icon.source: "image://symbol/scan-eye"
         enabled: fenster.seite.liste.ansicht.currentIndex >= 0
         onTriggered: fenster.seite.liste.schnellansichtZeigen()
     }
     QQC2.Action {
         id: aktionOeffnenMit
-        text: "Öffnen mit …"
+        text: qsTr("Öffnen mit …")
         icon.source: "image://symbol/app-window"
         enabled: fenster.hatAuswahl && fenster.schreibbar
         onTriggered: fenster.seite.liste.anderesProgramm()
@@ -1697,7 +1757,8 @@ QQC2.ApplicationWindow {
     QQC2.Action {
         id: aktionVergleichen
         shortcut: "Ctrl+Alt+V"
-        text: fenster.seite.liste.auswahlAnzahl === 0 && fenster.geteilt ? "Ordner vergleichen" : "Vergleichen"
+        text: fenster.seite.liste.auswahlAnzahl === 0 && fenster.geteilt ? qsTr("Ordner vergleichen")
+                                                                         : qsTr("Vergleichen")
         icon.source: "image://symbol/git-compare"
         enabled: fenster.vergleichbar
         onTriggered: fenster.vergleichenAuswahl()
@@ -1705,21 +1766,21 @@ QQC2.ApplicationWindow {
     // Nur auf Netzlaufwerken, die einen eigenen Papierkorb zeigen (Synology)
     QQC2.Action {
         id: aktionNetzkorb
-        text: "Papierkorb dieses Netzlaufwerks"
+        text: qsTr("Papierkorb dieses Netzlaufwerks")
         icon.source: "image://symbol/trash-2"
         enabled: fenster.seite.modell.netzkorb !== "" && fenster.seite.modell.netzkorb_von === ""
         onTriggered: fenster.seite.modell.netzkorbOeffnen()
     }
     QQC2.Action {
         id: aktionAbgleichen
-        text: "Ordner abgleichen …"
+        text: qsTr("Ordner abgleichen …")
         icon.source: "image://symbol/folder-sync"
         enabled: fenster.abgleichbar
         onTriggered: fenster.abgleichenAuswahl()
     }
     QQC2.Action {
         id: aktionGemeinsam
-        text: "Gemeinsam durch die Ordner gehen"
+        text: qsTr("Gemeinsam durch die Ordner gehen")
         icon.source: "image://symbol/link"
         checkable: true
         checked: fenster.gemeinsam
@@ -1731,7 +1792,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionPdf
-        text: "PDF-Seiten bearbeiten oder zusammenfügen …"
+        text: qsTr("PDF-Seiten bearbeiten oder zusammenfügen …")
         icon.source: "image://symbol/file-pen"
         enabled: fenster.seite.liste.auswahlAnzahl > 0 && !fenster.seite.modell.netz && !fenster.seite.modell.papierkorb
                  && !fenster.seite.liste.imArchiv && !fenster.seite.netzwerkOffen
@@ -1739,9 +1800,9 @@ QQC2.ApplicationWindow {
             const liste = fenster.seite.liste.gezeigteListe()
             const art = fenster.seite.liste.pdfArt(liste)
             if (!pdfauskunft.da())
-                fenster.melden("Dafür fehlt das Paket qpdf.", true)
+                fenster.melden(qsTr("Dafür fehlt das Paket qpdf."), true)
             else if (!art)
-                fenster.melden("Dafür nur PDFs und Bilder auswählen.", true)
+                fenster.melden(qsTr("Dafür nur PDFs und Bilder auswählen."), true)
             else
                 app.pdfBearbeiten(liste, art !== "pdf")
         }
@@ -1751,7 +1812,8 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionFassungen
-        text: fenster.seite.liste.auswahlAnzahl === 0 ? "Frühere Fassungen dieses Ordners …" : "Frühere Fassungen …"
+        text: fenster.seite.liste.auswahlAnzahl === 0 ? qsTr("Frühere Fassungen dieses Ordners …")
+                                                      : qsTr("Frühere Fassungen …")
         icon.source: "image://symbol/file-clock"
         enabled: fenster.seite.liste.auswahlAnzahl <= 1 && !fenster.seite.modell.netz && !fenster.seite.modell.papierkorb
                  && !fenster.seite.liste.imArchiv && !fenster.seite.netzwerkOffen
@@ -1762,7 +1824,7 @@ QQC2.ApplicationWindow {
     QQC2.Action {
         id: aktionStatistik
         shortcut: "Ctrl+Alt+S"
-        text: fenster.seite.liste.auswahlAnzahl === 1 ? "Statistik" : "Statistik dieses Ordners"
+        text: fenster.seite.liste.auswahlAnzahl === 1 ? qsTr("Statistik") : qsTr("Statistik dieses Ordners")
         icon.source: "image://symbol/chart-pie"
         enabled: { fenster.seite.liste.auswahlStand; fenster.seite.modell.ordner; return fenster.seite.liste.statistikZiel() !== "" }
         onTriggered: {
@@ -1774,13 +1836,13 @@ QQC2.ApplicationWindow {
     QQC2.Action {
         id: aktionAufraeumen
         shortcut: "Ctrl+Alt+A"
-        text: "Aufräumen …"
+        text: qsTr("Aufräumen …")
         icon.source: "image://symbol/brush-cleaning"
         onTriggered: fenster.aufraeumen()
     }
     QQC2.Action {
         id: aktionTerminal
-        text: "Terminal hier öffnen"
+        text: qsTr("Terminal hier öffnen")
         icon.source: "image://symbol/square-terminal"
         enabled: !fenster.seite.modell.papierkorb && !fenster.seite.modell.suche
         shortcut: "Shift+F4"
@@ -1796,7 +1858,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionFiltern
-        text: "Filtern …"
+        text: qsTr("Filtern …")
         icon.source: "image://symbol/funnel"
         checkable: true
         checked: fenster.seite.filterOffen
@@ -1809,27 +1871,27 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionSuchen
-        text: "Suchen …"
+        text: qsTr("Suchen …")
         icon.source: "image://symbol/search"
         enabled: !fenster.seite.modell.papierkorb
         onTriggered: fenster.suchen()
     }
     QQC2.Action {
         id: aktionAllesAuswaehlen
-        text: "Alles auswählen"
+        text: qsTr("Alles auswählen")
         icon.source: "image://symbol/list-checks"
         onTriggered: fenster.seite.liste.allesAuswaehlen()
     }
     QQC2.Action {
         id: aktionMuster
-        text: "Nach Muster auswählen …"
+        text: qsTr("Nach Muster auswählen …")
         icon.source: "image://symbol/list-checks"
         shortcut: "Ctrl+S"
         onTriggered: fenster.seite.liste.musterZeigen()
     }
     QQC2.Action {
         id: aktionAuswahlUmkehren
-        text: "Auswahl umkehren"
+        text: qsTr("Auswahl umkehren")
         icon.source: "image://symbol/list-x"
         shortcut: "Ctrl+Shift+A"
         onTriggered: fenster.seite.liste.auswahlUmkehren()
@@ -1851,35 +1913,35 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionTauschen
-        text: "Bereiche tauschen"
+        text: qsTr("Bereiche tauschen")
         icon.source: "image://symbol/arrow-left-right"
         enabled: fenster.geteilt
         onTriggered: fenster.tauschen()
     }
     QQC2.Action {
         id: aktionAngleichen
-        text: "Diesen Ordner auch im anderen Bereich öffnen"
+        text: qsTr("Diesen Ordner auch im anderen Bereich öffnen")
         icon.source: "image://symbol/folder-open"
         enabled: fenster.geteilt
         onTriggered: fenster.angleichen()
     }
     QQC2.Action {
         id: aktionGroesser
-        text: "Vergrößern"
+        text: qsTr("Vergrößern")
         icon.source: "image://symbol/zoom-in"
         enabled: fenster.seite.liste.symbole
         onTriggered: fenster.seite.liste.zoomen(1)
     }
     QQC2.Action {
         id: aktionKleiner
-        text: "Verkleinern"
+        text: qsTr("Verkleinern")
         icon.source: "image://symbol/zoom-out"
         enabled: fenster.seite.liste.symbole
         onTriggered: fenster.seite.liste.zoomen(-1)
     }
     QQC2.Action {
         id: aktionNormalgross
-        text: "Normale Größe"
+        text: qsTr("Normale Größe")
         icon.source: "image://symbol/search"
         enabled: fenster.seite.liste.symbole
         shortcut: "Ctrl+0"
@@ -1887,7 +1949,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionEndungen
-        text: "Dateiendungen anzeigen"
+        text: qsTr("Dateiendungen anzeigen")
         icon.source: "image://symbol/file-type"
         checkable: true
         checked: fenster.einstellungen.endungen
@@ -1895,7 +1957,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionFotos
-        text: "RAW und JPEG zusammenfassen"
+        text: qsTr("RAW und JPEG zusammenfassen")
         icon.source: "image://symbol/file-stack"
         checkable: true
         checked: fenster.einstellungen.fotosZusammen
@@ -1903,7 +1965,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionInfoleiste
-        text: "Informationsleiste"
+        text: qsTr("Informationsleiste")
         icon.source: "image://symbol/panel-right"
         checkable: true
         checked: fenster.einstellungen.infoleiste
@@ -1912,7 +1974,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionVorschauen
-        text: "Vorschaubilder anzeigen"
+        text: qsTr("Vorschaubilder anzeigen")
         icon.source: "image://symbol/image"
         checkable: true
         checked: fenster.einstellungen.vorschauen
@@ -1920,7 +1982,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionMenueleiste
-        text: "Menüleiste anzeigen"
+        text: qsTr("Menüleiste anzeigen")
         icon.source: "image://symbol/panel-top"
         checkable: true
         checked: fenster.einstellungen.menueleiste
@@ -1929,7 +1991,7 @@ QQC2.ApplicationWindow {
     }
     QQC2.Action {
         id: aktionAnpassen
-        text: "Werkzeugleiste anpassen …"
+        text: qsTr("Werkzeugleiste anpassen …")
         icon.source: "image://symbol/settings-2"
         onTriggered: holen(anpassenLader).open()
     }
@@ -1939,14 +2001,14 @@ QQC2.ApplicationWindow {
             Favoriten.stand
             return JSON.parse(Favoriten.liste()).some(f => f.pfad === fenster.seite.modell.ordner)
         }
-        text: "Zu den Favoriten"
+        text: qsTr("Zu den Favoriten")
         icon.source: "image://symbol/star"
         enabled: !fenster.seite.modell.papierkorb && !fenster.seite.modell.suche && !schonDa
         onTriggered: seitenleiste.zuFavoriten([fenster.seite.modell.ordner], "")
     }
     QQC2.Action {
         id: aktionNetz
-        text: "Netzlaufwerk hinzufügen …"
+        text: qsTr("Netzlaufwerk hinzufügen …")
         icon.source: "image://symbol/server"
         onTriggered: holen(netzLader).neu()
     }
@@ -1959,40 +2021,40 @@ QQC2.ApplicationWindow {
             return JSON.parse(Geraete.liste()).find(g => g.wechselbar && g.ort && g.ort !== "/"
                                                          && (o === g.ort || o.startsWith(g.ort + "/"))) || null
         }
-        text: geraet ? "„" + seitenleiste.geraetName(geraet) + "“ auswerfen" : "Auswerfen"
+        text: geraet ? qsTr("„%1“ auswerfen").arg(seitenleiste.geraetName(geraet)) : qsTr("Auswerfen")
         icon.source: "image://symbol/eject"
         enabled: geraet !== null
         onTriggered: fenster.geraetAuswerfen(geraet)
     }
     QQC2.Action {
         id: aktionFensterSchliessen
-        text: "Fenster schließen"
+        text: qsTr("Fenster schließen")
         icon.source: "image://symbol/x"
         onTriggered: fenster.close()
     }
     QQC2.Action {
         id: aktionNeuerTab
-        text: "Neuer Tab"
+        text: qsTr("Neuer Tab")
         icon.source: "image://symbol/square-plus"
         onTriggered: fenster.neuerTab("", null, true)
     }
     QQC2.Action {
         id: aktionTabSchliessen
-        text: "Tab schließen"
+        text: qsTr("Tab schließen")
         icon.source: "image://symbol/x"
         enabled: anordnung.tabAnzahl > 1
         onTriggered: fenster.tabSchliessen(anordnung.aktiverTab)
     }
     QQC2.Action {
         id: aktionTabWieder
-        text: "Geschlossenen Tab wieder öffnen"
+        text: qsTr("Geschlossenen Tab wieder öffnen")
         icon.source: "image://symbol/rotate-ccw"
         enabled: fenster.geschlossen.length > 0
         onTriggered: fenster.tabWiederOeffnen()
     }
     QQC2.Action {
         id: aktionTabAbtrennen
-        text: "Tab in neues Fenster verschieben"
+        text: qsTr("Tab in neues Fenster verschieben")
         icon.source: "image://symbol/app-window"
         enabled: anordnung.tabAnzahl > 1
         onTriggered: fenster.tabAbtrennen(anordnung.aktiverTab)
@@ -2000,21 +2062,21 @@ QQC2.ApplicationWindow {
     // Ausgewählte Ordner in neuen Tabs, im Hintergrund
     QQC2.Action {
         id: aktionInNeuemTab
-        text: "In neuem Tab öffnen"
+        text: qsTr("In neuem Tab öffnen")
         icon.source: "image://symbol/square-plus"
         enabled: fenster.seite.liste.ordnerInAuswahl().length > 0
         onTriggered: { for (const p of fenster.seite.liste.ordnerInAuswahl()) fenster.neuerTab(p, null, false) }
     }
     QQC2.Action {
         id: aktionBeenden
-        text: "Beenden"
+        text: qsTr("Beenden")
         icon.source: "image://symbol/log-out"
         shortcut: StandardKey.Quit
         onTriggered: app.beenden()
     }
     QQC2.Action {
         id: aktionUeber
-        text: "Über nexplorer"
+        text: qsTr("Über nexplorer")
         icon.source: "image://symbol/info"
         onTriggered: {
             ueberLader.active = true
@@ -2062,13 +2124,13 @@ QQC2.ApplicationWindow {
     // Neu erstellen: Ordner und die Vorlagen des Systems
     component NeuMenue: Menue {
         id: neu
-        title: "Neu erstellen"
+        title: qsTr("Neu erstellen")
         icon.source: "image://symbol/plus"
         enabled: fenster.schreibbar
         property var vorlagen: []
         onAboutToShow: vorlagen = JSON.parse(fenster.seite.modell.vorlagen())
         Menuepunkt {
-            text: "Ordner …"
+            text: qsTr("Ordner …")
             icon.source: "image://symbol/folder-plus"
             kuerzel: "Strg+Umschalt+N"
             onTriggered: fenster.seite.liste.neuerOrdner()
@@ -2078,7 +2140,7 @@ QQC2.ApplicationWindow {
             model: neu.vorlagen
             delegate: Menuepunkt {
                 required property var modelData
-                text: modelData.name + " …"
+                text: qsTr("%1 …").arg(modelData.name)
                 icon.name: modelData.symbol
                 onTriggered: fenster.seite.liste.neueDatei(modelData)
             }
@@ -2090,10 +2152,10 @@ QQC2.ApplicationWindow {
     // Sortieren nach: die Spalten, absteigend, Ordner zuerst
     component SortierMenue: Menue {
         id: sortieren
-        title: "Sortieren nach"
+        title: qsTr("Sortieren nach")
         icon.source: "image://symbol/arrow-up-down"
         Instantiator {
-            model: ["Name", "Größe", "Datum", "Art"]
+            model: [qsTr("Name"), qsTr("Größe"), qsTr("Datum"), qsTr("Art")]
             delegate: Menuepunkt {
                 required property string modelData
                 required property int index
@@ -2111,7 +2173,7 @@ QQC2.ApplicationWindow {
         }
         Menuetrenner {}
         Menuepunkt {
-            text: "Absteigend"
+            text: qsTr("Absteigend")
             checkable: true
             checked: fenster.seite.modell.absteigend
             onTriggered: {
@@ -2120,7 +2182,7 @@ QQC2.ApplicationWindow {
             }
         }
         Menuepunkt {
-            text: "Ordner zuerst"
+            text: qsTr("Ordner zuerst")
             checkable: true
             checked: fenster.einstellungen.ordnerZuerst
             onTriggered: fenster.einstellungen.ordnerZuerst = checked
@@ -2130,13 +2192,13 @@ QQC2.ApplicationWindow {
     // Gruppieren wie in Dolphin und im Finder; gemerkt wie die Ansicht des Ordners. Im Baum und in den Spalten nicht.
     component GruppierMenue: Menue {
         id: gruppieren
-        title: "Gruppieren nach"
+        title: qsTr("Gruppieren nach")
         icon.source: "image://symbol/group"
         enabled: !fenster.seite.liste.spaltenZeigen && !fenster.seite.liste.baumAn
         readonly property var arten: [
-            ["name", "Name"], ["art", "Art"], ["groesse", "Größe"], ["geaendert", "Geändert"],
-            ["erstellt", "Erstellt"], ["zugriff", "Zuletzt geöffnet"], ["bewertung", "Bewertung"],
-            ["schlagworte", "Schlagworte"], ["kommentar", "Kommentar"]
+            ["name", qsTr("Name")], ["art", qsTr("Art")], ["groesse", qsTr("Größe")], ["geaendert", qsTr("Geändert")],
+            ["erstellt", qsTr("Erstellt")], ["zugriff", qsTr("Zuletzt geöffnet")], ["bewertung", qsTr("Bewertung")],
+            ["schlagworte", qsTr("Schlagworte")], ["kommentar", qsTr("Kommentar")]
         ]
         function waehlen(punkt, schluessel) {
             fenster.seite.liste.gruppeNach = schluessel
@@ -2144,14 +2206,14 @@ QQC2.ApplicationWindow {
         }
         Menuepunkt {
             id: keineGruppen
-            text: "Nicht gruppieren"
+            text: qsTr("Nicht gruppieren")
             checkable: true
             checked: fenster.seite.liste.gruppeNach === ""
             onTriggered: gruppieren.waehlen(keineGruppen, "")
         }
         Menuepunkt {
             id: wieSortiert
-            text: "Wie sortiert"
+            text: qsTr("Wie sortiert")
             checkable: true
             checked: fenster.seite.liste.gruppeNach === "sortierung"
             onTriggered: gruppieren.waehlen(wieSortiert, "sortierung")
@@ -2195,26 +2257,26 @@ QQC2.ApplicationWindow {
                 Layout.preferredHeight: Kirigami.Units.iconSizes.small
             }
             QQC2.Label {
-                text: "Skalierung"
+                text: qsTr("Skalierung")
                 Layout.fillWidth: true
             }
             Symbolknopf {
                 icon.source: "image://symbol/minus"
-                beschriftung: "Kleiner"
+                beschriftung: qsTr("Kleiner")
                 kuerzel: "Strg+-"
                 focusPolicy: Qt.NoFocus
                 onClicked: aktionKleiner.trigger()
             }
             Symbolknopf {
                 icon.source: "image://symbol/rotate-ccw"
-                beschriftung: "Übliche Größe"
+                beschriftung: qsTr("Übliche Größe")
                 kuerzel: "Strg+0"
                 focusPolicy: Qt.NoFocus
                 onClicked: aktionNormalgross.trigger()
             }
             Symbolknopf {
                 icon.source: "image://symbol/plus"
-                beschriftung: "Größer"
+                beschriftung: qsTr("Größer")
                 kuerzel: "Strg++"
                 focusPolicy: Qt.NoFocus
                 onClicked: aktionGroesser.trigger()
@@ -2225,7 +2287,7 @@ QQC2.ApplicationWindow {
     // Schlagworte der Auswahl: Haken, wenn alle es tragen; klicken nimmt es allen oder gibt es allen
     component SchlagwortMenue: Menue {
         id: marken
-        title: "Schlagworte"
+        title: qsTr("Schlagworte")
         icon.source: "image://symbol/tag"
         enabled: fenster.hatAuswahl && !fenster.seite.modell.netz && fenster.schreibbar
         property var zahl: ({})
@@ -2250,7 +2312,7 @@ QQC2.ApplicationWindow {
         }
         Menuetrenner {}
         Menuepunkt {
-            text: "Neues Schlagwort …"
+            text: qsTr("Neues Schlagwort …")
             icon.source: "image://symbol/plus"
             onTriggered: fenster.seite.liste.schlagwortNeu()
         }
@@ -2258,7 +2320,7 @@ QQC2.ApplicationWindow {
 
     component ArbeitsbereichMenue: Menue {
         id: bereichMenue
-        title: "Arbeitsbereiche"
+        title: qsTr("Arbeitsbereiche")
         icon.source: "image://symbol/layout-panel-left"
         Instantiator {
             model: fenster.arbeitsbereiche
@@ -2285,7 +2347,7 @@ QQC2.ApplicationWindow {
     // Alles, was in die Werkzeugleiste kann, in der Reihenfolge der Auswahl beim Anpassen
     function werkzeugKatalog() {
         const k = (kennung, aktion, symbol, gruppe, mehr) => Object.assign(
-            { kennung: kennung, text: aktion.text.replace(/ …$/, ""), symbol: symbol, art: "knopf", aktion: aktion,
+            { kennung: kennung, text: aktion.text.replace(/ ?…$/, ""), symbol: symbol, art: "knopf", aktion: aktion,
               gruppe: gruppe }, mehr || {})
         const ansicht = (aktion, symbol, kuerzel) => ({ text: aktion.text, symbol: symbol, aktion: aktion, kuerzel: kuerzel })
         const menue = (kennung, text, symbol, gruppe, objekt, geht) => ({
@@ -2294,75 +2356,92 @@ QQC2.ApplicationWindow {
         return [
             k("seitenleiste", aktionSeitenleiste, "panel-left", "Gehen", {
                 ohneHaken: true, kuerzel: "F9",
-                beschriftung: () => fenster.leisteZeigen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden" }),
+                beschriftung: () => fenster.leisteZeigen ? qsTr("Seitenleiste ausblenden")
+                                                         : qsTr("Seitenleiste einblenden") }),
             k("infoleiste", aktionInfoleiste, "panel-right", "Ansicht", {
                 ohneHaken: true, kuerzel: "F11",
-                beschriftung: () => fenster.einstellungen.infoleiste ? "Informationsleiste ausblenden" : "Informationsleiste einblenden" }),
-            { kennung: "zurueckvor", text: "Zurück und Vor", symbol: "chevron-left", art: "zurueckvor", gruppe: "Gehen",
+                beschriftung: () => fenster.einstellungen.infoleiste ? qsTr("Informationsleiste ausblenden")
+                                                                     : qsTr("Informationsleiste einblenden") }),
+            { kennung: "zurueckvor", text: qsTr("Zurück und Vor"), symbol: "chevron-left", art: "zurueckvor",
+              gruppe: "Gehen",
               teile: [ansicht(aktionZurueck, "chevron-left", "Alt+Links"), ansicht(aktionVor, "chevron-right", "Alt+Rechts")] },
-            k("hoch", aktionHoch, "arrow-up", "Gehen", { kuerzel: "Alt+Hoch", text: "Nach oben" }),
+            k("hoch", aktionHoch, "arrow-up", "Gehen", { kuerzel: "Alt+Hoch", text: qsTr("Nach oben") }),
             k("startordner", aktionStartseite, "house", "Gehen", { kuerzel: "Alt+Pos1" }),
-            { kennung: "pfad", text: "Pfad", symbol: "text-cursor-input", art: "pfad", gruppe: "Gehen" },
+            { kennung: "pfad", text: qsTr("Pfad"), symbol: "text-cursor-input", art: "pfad", gruppe: "Gehen" },
             k("pfadKopieren", aktionPfadKopieren, "copy", "Gehen"),
             k("neuLaden", aktionNeuLaden, "rotate-cw", "Gehen", { kuerzel: "F5" }),
             k("favorit", aktionFavorit, "star", "Gehen"),
 
-            { kennung: "ansicht", text: "Ansicht", symbol: "layout-grid", art: "ansicht", gruppe: "Ansicht",
+            { kennung: "ansicht", text: qsTr("Ansicht"), symbol: "layout-grid", art: "ansicht", gruppe: "Ansicht",
               teile: [ansicht(aktionSymbole, "layout-grid", "Strg+1"), ansicht(aktionDetails, "rows-3", "Strg+2"),
                       ansicht(aktionBaum, "list-tree", "Strg+4"), ansicht(aktionSpalten, "columns-3", "Strg+5")] },
-            menue("sortieren", "Sortieren", "arrow-up-down", "Ansicht", sortierenOben),
-            k("flach", aktionFlach, "layers", "Ansicht", { kuerzel: "Strg+6", text: "Alle Unterordner" }),
+            menue("sortieren", qsTr("Sortieren"), "arrow-up-down", "Ansicht", sortierenOben),
+            k("flach", aktionFlach, "layers", "Ansicht", { kuerzel: "Strg+6", text: qsTr("Alle Unterordner") }),
             k("teilen", aktionTeilen, "columns-2", "Ansicht", { kuerzel: "F3" }),
             k("tauschen", aktionTauschen, "arrow-left-right", "Ansicht", { kuerzel: "Strg+U" }),
-            k("versteckte", aktionVersteckte, "eye", "Ansicht", { kuerzel: "Strg+H", text: "Versteckte Dateien" }),
-            k("endungen", aktionEndungen, "file-type", "Ansicht", { text: "Dateiendungen" }),
+            k("versteckte", aktionVersteckte, "eye", "Ansicht",
+                { kuerzel: "Strg+H", text: qsTr("Versteckte Dateien") }),
+            k("endungen", aktionEndungen, "file-type", "Ansicht", { text: qsTr("Dateiendungen") }),
             k("fotos", aktionFotos, "file-stack", "Ansicht"),
-            k("vorschauen", aktionVorschauen, "image", "Ansicht", { text: "Vorschaubilder" }),
-            k("filtern", aktionFiltern, "funnel", "Ansicht", { kuerzel: "Strg+I", text: "Filtern" }),
+            k("vorschauen", aktionVorschauen, "image", "Ansicht", { text: qsTr("Vorschaubilder") }),
+            k("filtern", aktionFiltern, "funnel", "Ansicht", { kuerzel: "Strg+I", text: qsTr("Filtern") }),
 
-            menue("neu", "Neu erstellen", "plus", "Bearbeiten", neuOben, () => fenster.schreibbar),
+            menue("neu", qsTr("Neu erstellen"), "plus", "Bearbeiten", neuOben, () => fenster.schreibbar),
             k("neuerOrdner", aktionNeuerOrdner, "folder-plus", "Bearbeiten", { kuerzel: "Strg+Umschalt+N" }),
-            k("intelligent", aktionIntelligent, "folder-search", "Datei", { kuerzel: "Strg+Alt+N", text: "Intelligenter Ordner" }),
+            k("intelligent", aktionIntelligent, "folder-search", "Datei",
+                { kuerzel: "Strg+Alt+N", text: qsTr("Intelligenter Ordner") }),
             k("neueDatei", aktionNeueDatei, "file-plus", "Bearbeiten"),
             k("ausschneiden", aktionAusschneiden, "scissors", "Bearbeiten", { kuerzel: "Strg+X" }),
             k("kopieren", aktionKopieren, "copy", "Bearbeiten", { kuerzel: "Strg+C" }),
             k("einfuegen", aktionEinfuegen, "clipboard-paste", "Bearbeiten", { kuerzel: "Strg+V" }),
-            k("kopierenNach", aktionKopierenNach, "folder-output", "Bearbeiten", { kuerzel: "Strg+Umschalt+C", text: "Kopieren nach" }),
-            k("verschiebenNach", aktionVerschiebenNach, "folder-symlink", "Bearbeiten", { kuerzel: "Strg+Umschalt+X", text: "Verschieben nach" }),
+            k("kopierenNach", aktionKopierenNach, "folder-output", "Bearbeiten",
+                { kuerzel: "Strg+Umschalt+C", text: qsTr("Kopieren nach") }),
+            k("verschiebenNach", aktionVerschiebenNach, "folder-symlink", "Bearbeiten",
+                { kuerzel: "Strg+Umschalt+X", text: qsTr("Verschieben nach") }),
             k("umbenennen", aktionUmbenennen, "pencil", "Bearbeiten", { kuerzel: "F2" }),
             k("duplizieren", aktionDuplizieren, "copy-plus", "Bearbeiten", { kuerzel: "Strg+D" }),
-            k("inNeuenOrdner", aktionInNeuenOrdner, "folder-input", "Bearbeiten", { kuerzel: "Strg+Alt+M", text: "In neuen Ordner" }),
+            k("inNeuenOrdner", aktionInNeuenOrdner, "folder-input", "Bearbeiten",
+                { kuerzel: "Strg+Alt+M", text: qsTr("In neuen Ordner") }),
             k("packen", aktionPacken, "package", "Datei", { kuerzel: "Strg+Umschalt+K" }),
             k("zip", aktionZip, "file-archive", "Datei", { kuerzel: "Strg+Alt+K" }),
             k("entpacken", aktionEntpacken, "package-open", "Datei", { kuerzel: "Strg+Alt+E" }),
-            k("papierkorb", aktionWegwerfen, "trash-2", "Bearbeiten", { kuerzel: "Entf", text: "In den Papierkorb" }),
+            k("papierkorb", aktionWegwerfen, "trash-2", "Bearbeiten",
+                { kuerzel: "Entf", text: qsTr("In den Papierkorb") }),
             k("loeschen", aktionLoeschen, "circle-x", "Bearbeiten", { kuerzel: "Umschalt+Entf" }),
             k("korbLeeren", aktionKorbLeeren, "trash", "Bearbeiten"),
-            k("rueckgaengig", aktionRueckgaengig, "undo-2", "Bearbeiten", { kuerzel: "Strg+Z", text: "Rückgängig" }),
-            k("wiederholen", aktionWiederholen, "redo-2", "Bearbeiten", { kuerzel: "Strg+Umschalt+Z", text: "Wiederholen" }),
-            k("verlauf", aktionVerlauf, "rotate-ccw-clock", "Bearbeiten", { kuerzel: "Strg+Alt+Z", text: "Verlauf" }),
+            k("rueckgaengig", aktionRueckgaengig, "undo-2", "Bearbeiten",
+                { kuerzel: "Strg+Z", text: qsTr("Rückgängig") }),
+            k("wiederholen", aktionWiederholen, "redo-2", "Bearbeiten",
+                { kuerzel: "Strg+Umschalt+Z", text: qsTr("Wiederholen") }),
+            k("verlauf", aktionVerlauf, "rotate-ccw-clock", "Bearbeiten",
+                { kuerzel: "Strg+Alt+Z", text: qsTr("Verlauf") }),
             k("allesAuswaehlen", aktionAllesAuswaehlen, "list-checks", "Bearbeiten", { kuerzel: "Strg+A" }),
 
-            menue("aktion", "Aktionen", "circle-ellipsis", "Datei", null),
-            menue("schlagworte", "Schlagworte", "tag", "Datei", markenOben, () => markenOben.enabled),
-            k("eigenschaften", aktionEigenschaften, "info", "Datei", { kuerzel: "Alt+Eingabe", text: "Eigenschaften" }),
+            menue("aktion", qsTr("Aktionen"), "circle-ellipsis", "Datei", null),
+            menue("schlagworte", qsTr("Schlagworte"), "tag", "Datei", markenOben, () => markenOben.enabled),
+            k("eigenschaften", aktionEigenschaften, "info", "Datei",
+                { kuerzel: "Alt+Eingabe", text: qsTr("Eigenschaften") }),
             k("schnellansicht", aktionSchnellansicht, "scan-eye", "Datei", { kuerzel: "Leertaste" }),
             k("oeffnenMit", aktionOeffnenMit, "app-window", "Datei"),
-            k("terminal", aktionTerminal, "square-terminal", "Datei", { kuerzel: "Umschalt+F4", text: "Terminal" }),
-            k("vergleichen", aktionVergleichen, "git-compare", "Datei", { kuerzel: "Strg+Alt+V", text: "Vergleichen" }),
-            k("statistik", aktionStatistik, "chart-pie", "Datei", { kuerzel: "Strg+Alt+S", text: "Statistik" }),
-            k("aufraeumen", aktionAufraeumen, "brush-cleaning", "Datei", { kuerzel: "Strg+Alt+A", text: "Aufräumen" }),
-            k("auswerfen", aktionAuswerfen, "eject", "Datei", { text: "Auswerfen" }),
+            k("terminal", aktionTerminal, "square-terminal", "Datei",
+                { kuerzel: "Umschalt+F4", text: qsTr("Terminal") }),
+            k("vergleichen", aktionVergleichen, "git-compare", "Datei",
+                { kuerzel: "Strg+Alt+V", text: qsTr("Vergleichen") }),
+            k("statistik", aktionStatistik, "chart-pie", "Datei", { kuerzel: "Strg+Alt+S", text: qsTr("Statistik") }),
+            k("aufraeumen", aktionAufraeumen, "brush-cleaning", "Datei",
+                { kuerzel: "Strg+Alt+A", text: qsTr("Aufräumen") }),
+            k("auswerfen", aktionAuswerfen, "eject", "Datei", { text: qsTr("Auswerfen") }),
             k("netzlaufwerk", aktionNetz, "server", "Datei"),
             k("neuesFenster", aktionNeuesFenster, "app-window", "Datei", { kuerzel: "Strg+N" }),
             k("neuerTab", aktionNeuerTab, "square-plus", "Datei", { kuerzel: "Strg+T" }),
-            k("befehle", aktionPalette, "command", "Datei", { kuerzel: "Strg+Umschalt+P", text: "Befehle" }),
-            k("einstellungen", aktionEinstellungen, "settings", "Datei", { text: "Einstellungen" }),
+            k("befehle", aktionPalette, "command", "Datei", { kuerzel: "Strg+Umschalt+P", text: qsTr("Befehle") }),
+            k("einstellungen", aktionEinstellungen, "settings", "Datei", { text: qsTr("Einstellungen") }),
 
-            { kennung: "suche", text: "Suche", symbol: "search", art: "suche", gruppe: "Platz" },
-            { kennung: "abstand", text: "Abstand", symbol: "space", art: "abstand", gruppe: "Platz", mehrfach: true },
-            { kennung: "dehnbar", text: "Dehnbarer Abstand", symbol: "move-horizontal", art: "dehnbar", gruppe: "Platz",
-              mehrfach: true }
+            { kennung: "suche", text: qsTr("Suche"), symbol: "search", art: "suche", gruppe: "Platz" },
+            { kennung: "abstand", text: qsTr("Abstand"), symbol: "space", art: "abstand", gruppe: "Platz",
+              mehrfach: true },
+            { kennung: "dehnbar", text: qsTr("Dehnbarer Abstand"), symbol: "move-horizontal", art: "dehnbar",
+              gruppe: "Platz", mehrfach: true }
         ].map(e => e.kennung === "aktion"
               ? Object.assign(e, { zeigen: knopf => fenster.seite.liste.menueZeigen(knopf) }) : e)
     }
@@ -2465,7 +2544,7 @@ QQC2.ApplicationWindow {
         }
 
         Menue {
-            title: "&Datei"
+            title: qsTr("&Datei")
             NeuMenue {}
             Menuepunkt { action: aktionNeuesFenster; kuerzel: "Strg+N" }
             Menuepunkt { action: aktionNeuerTab; kuerzel: "Strg+T" }
@@ -2497,7 +2576,7 @@ QQC2.ApplicationWindow {
             Menuepunkt { action: aktionBeenden; kuerzel: "Strg+Q" }
         }
         Menue {
-            title: "&Bearbeiten"
+            title: qsTr("&Bearbeiten")
             Menuepunkt { action: aktionRueckgaengig; kuerzel: "Strg+Z" }
             Menuepunkt { action: aktionWiederholen; kuerzel: "Strg+Umschalt+Z" }
             Menuepunkt { action: aktionVerlauf; kuerzel: "Strg+Alt+Z" }
@@ -2523,7 +2602,7 @@ QQC2.ApplicationWindow {
             Menuepunkt { action: aktionHinueberVerschieben; kuerzel: "Umschalt+F6"; visible: fenster.geteilt }
         }
         Menue {
-            title: "&Ansicht"
+            title: qsTr("&Ansicht")
             Menuepunkt { action: aktionNeuLaden; kuerzel: "F5" }
             Menuetrenner {}
             Menuepunkt { action: aktionSymbole; kuerzel: "Strg+1" }
@@ -2556,7 +2635,7 @@ QQC2.ApplicationWindow {
         }
         Menue {
             id: geheZu
-            title: "&Gehe zu"
+            title: qsTr("&Gehe zu")
             property var favoriten: []
             onAboutToShow: favoriten = JSON.parse(Favoriten.liste())
             Menuepunkt { action: aktionHoch; kuerzel: "Alt+Hoch" }
@@ -2564,12 +2643,12 @@ QQC2.ApplicationWindow {
             Menuepunkt { action: aktionVor; kuerzel: "Alt+Rechts" }
             Menuepunkt { action: aktionStartseite; kuerzel: "Alt+Pos1" }
             Menuepunkt {
-                text: "Netzwerk"
+                text: qsTr("Netzwerk")
                 icon.source: "image://symbol/network"
                 onTriggered: fenster.seite.netzwerkZeigen()
             }
             Menuepunkt {
-                text: "Ort eingeben …"
+                text: qsTr("Ort eingeben …")
                 icon.source: "image://symbol/text-cursor-input"
                 kuerzel: "Strg+L"
                 onTriggered: fenster.pfadBearbeiten()
@@ -2580,7 +2659,7 @@ QQC2.ApplicationWindow {
             ArbeitsbereichMenue {}
             Menue {
                 id: favoritenMenue
-                title: "Favoriten"
+                title: qsTr("Favoriten")
                 icon.source: "image://symbol/star"
                 Instantiator {
                     model: geheZu.favoriten
@@ -2598,17 +2677,17 @@ QQC2.ApplicationWindow {
                 }
             }
             Menuepunkt {
-                text: "Zuletzt geöffnete Dateien"
+                text: qsTr("Zuletzt geöffnete Dateien")
                 icon.source: "image://symbol/file-clock"
                 onTriggered: seitenleiste.zuletztZeigen("zuletzt:dateien")
             }
             Menuepunkt {
-                text: "Zuletzt besuchte Orte"
+                text: qsTr("Zuletzt besuchte Orte")
                 icon.source: "image://symbol/folder-clock"
                 onTriggered: seitenleiste.zuletztZeigen("zuletzt:orte")
             }
             Menuepunkt {
-                text: "Papierkorb"
+                text: qsTr("Papierkorb")
                 icon.source: "image://symbol/trash-2"
                 onTriggered: {
                     fenster.seite.modell.oeffnen("trash:/")
@@ -2617,7 +2696,7 @@ QQC2.ApplicationWindow {
             }
         }
         Menue {
-            title: "E&xtras"
+            title: qsTr("E&xtras")
             Menuepunkt { action: aktionVergleichen; kuerzel: "Strg+Alt+V" }
             Menuepunkt { action: aktionAbgleichen }
             Menuepunkt { action: aktionPdf }
@@ -2628,7 +2707,7 @@ QQC2.ApplicationWindow {
             Menuepunkt { action: aktionSchnellansicht; kuerzel: "Leertaste" }
             Menuepunkt { action: aktionPfadKopieren }
             Menuepunkt {
-                text: "Als intelligenten Ordner sichern …"
+                text: qsTr("Als intelligenten Ordner sichern …")
                 icon.source: "image://symbol/folder-search"
                 enabled: fenster.seite.modell.suche !== "" && !fenster.seite.liste.zuletzt && !fenster.seite.liste.flach
                 onTriggered: fenster.sucheSpeichern()
@@ -2638,7 +2717,7 @@ QQC2.ApplicationWindow {
             Menuepunkt { action: aktionAuswerfen }
         }
         Menue {
-            title: "&Einstellungen"
+            title: qsTr("&Einstellungen")
             Menuepunkt { action: aktionMenueleiste; kuerzel: "Strg+M" }
             Menuepunkt { action: aktionAnpassen }
             Menuepunkt { action: aktionSeitenleiste; kuerzel: "F9" }
@@ -2647,7 +2726,7 @@ QQC2.ApplicationWindow {
             // Wie in Dolphin: ein Farbschema nur für nexplorer, ab Werk wie das System
             Menue {
                 id: farbschemaMenue
-                title: "Farbschema"
+                title: qsTr("Farbschema")
                 icon.source: "image://symbol/palette"
                 property var stand: ({ liste: [], aktiv: "" })
                 onAboutToShow: stand = JSON.parse(Darstellung.farbschemata())
@@ -2659,7 +2738,7 @@ QQC2.ApplicationWindow {
                         required property var modelData
                         required property int index
                         // Die erste Zeile folgt dem System; KDE nennt sie „Standard“
-                        text: modelData.id === "" ? "Wie das System" : modelData.name
+                        text: modelData.id === "" ? qsTr("Wie das System") : modelData.name
                         checkable: true
                         checked: farbschemaMenue.stand.aktiv === modelData.id
                         onTriggered: {
@@ -2674,15 +2753,15 @@ QQC2.ApplicationWindow {
             Menuetrenner {}
             Menuepunkt {
                 action: aktionEinstellungen
-                text: "nexplorer einrichten …"
+                text: qsTr("nexplorer einrichten …")
                 kuerzel: "Strg+Umschalt+,"
             }
         }
         Menue {
-            title: "&Hilfe"
+            title: qsTr("&Hilfe")
             Menuepunkt {
                 action: aktionPalette
-                text: "Befehl suchen …"
+                text: qsTr("Befehl suchen …")
                 kuerzel: "Strg+Umschalt+P"
             }
             Menuetrenner {}
@@ -2931,8 +3010,7 @@ QQC2.ApplicationWindow {
                     Symbolknopf {
                         visible: statuszeile.fehler.length > 0
                         icon.source: "image://symbol/circle-alert"
-                        beschriftung: statuszeile.fehler.length === 1 ? "Fehler ganz lesen"
-                                                                     : statuszeile.fehler.length + " Fehler lesen"
+                        beschriftung: qsTr("Fehler ganz lesen|%Ln Fehler lesen", "", statuszeile.fehler.length)
                         focusPolicy: Qt.NoFocus
                         onClicked: fehlerBlatt.visible ? fehlerBlatt.close() : fehlerBlatt.open()
                     }
@@ -2952,7 +3030,7 @@ QQC2.ApplicationWindow {
                             if (statuszeile.letzterFehler)
                                 return statuszeile.letzterFehler
                             if (fenster.seite.netzwerkOffen)
-                                return "Server im Netz, Geräte und Dienste"
+                                return qsTr("Server im Netz, Geräte und Dienste")
                             if (fenster.seite.liste.auswahlAnzahl > 0) {
                                 const groesse = fenster.seite.liste.auswahlGroesse > 0
                                     ? " (" + Qt.locale().formattedDataSize(fenster.seite.liste.auswahlGroesse, 1) + ")" : ""
@@ -2961,37 +3039,47 @@ QQC2.ApplicationWindow {
                             const o = fenster.seite.modell.ordneranzahl, d = fenster.seite.modell.dateianzahl
                             if (fenster.seite.liste.zuletzt) {
                                 const z = o + d
-                                return fenster.seite.modell.sucht ? "Liest …"
-                                    : fenster.seite.modell.suche === "zuletzt:orte" ? z + (z === 1 ? " Ort" : " Orte") + ", neueste zuerst"
-                                    : z + (z === 1 ? " Datei" : " Dateien") + ", neueste zuerst"
+                                return fenster.seite.modell.sucht ? qsTr("Liest …")
+                                    : fenster.seite.modell.suche === "zuletzt:orte"
+                                    ? qsTr("1 Ort, neueste zuerst|%Ln Orte, neueste zuerst", "", z)
+                                    : qsTr("1 Datei, neueste zuerst|%Ln Dateien, neueste zuerst", "", z)
                             }
+                            // „im Persönlichen Ordner“, „in /usr“, „in 3 Ordnern“
+                            const wo = !fenster.seite.liste.flach && fenster.seite.orte.length > 1
+                                ? qsTr("in %1 Ordnern").arg(fenster.seite.orte.length)
+                                : fenster.seite.liste.imOrt(fenster.seite.modell.ordner)
                             if (fenster.seite.liste.flach) {
                                 if (fenster.seite.modell.sucht)
-                                    return "Liest alle Unterordner …"
+                                    return qsTr("Liest alle Unterordner …")
                                 return (fenster.seite.modell.abgeschnitten
-                                        ? "Nur " + d.toLocaleString(Qt.locale(), "f", 0) + " Dateien gezeigt, es gibt mehr,"
-                                        : d === 1 ? "1 Datei" : d.toLocaleString(Qt.locale(), "f", 0) + " Dateien")
-                                    + " " + fenster.seite.liste.imOrt(fenster.seite.modell.ordner) + " und allen Ordnern darin"
+                                        ? qsTr("Nur 1 Datei gezeigt, es gibt mehr, %1 und allen Ordnern darin"
+                                          + "|Nur %Ln Dateien gezeigt, es gibt mehr, %1 und allen Ordnern darin", "", d)
+                                        : qsTr("1 Datei %1 und allen Ordnern darin"
+                                          + "|%Ln Dateien %1 und allen Ordnern darin", "", d))
+                                    .arg(wo)
                             }
                             if (fenster.seite.modell.suche) {
                                 if (fenster.seite.modell.sucht)
-                                    return "Sucht …"
+                                    return qsTr("Sucht …")
                                 const n = o + d
-                                return (n === 0 ? "Keine Treffer" : n === 1 ? "1 Treffer" : n + " Treffer")
-                                    + (fenster.seite.modell.abgeschnitten ? " (die besten, es gibt mehr)" : "")
-                                    + " " + (fenster.seite.orte.length > 1 ? "in " + fenster.seite.orte.length + " Ordnern"
-                                             : fenster.seite.liste.imOrt(fenster.seite.modell.ordner)) + " und allen Ordnern darin"
+                                return (n === 0 ? qsTr("Keine Treffer %1 und allen Ordnern darin")
+                                        : fenster.seite.modell.abgeschnitten
+                                        ? qsTr("1 Treffer (die besten, es gibt mehr) %1 und allen Ordnern darin"
+                                          + "|%Ln Treffer (die besten, es gibt mehr) %1 und allen Ordnern darin", "", n)
+                                        : qsTr("1 Treffer %1 und allen Ordnern darin"
+                                          + "|%Ln Treffer %1 und allen Ordnern darin", "", n))
+                                    .arg(wo)
                             }
                             if (fenster.seite.modell.papierkorb)
-                                return (o + d) === 0 ? "Der Papierkorb ist leer"
-                                    : (o + d) + ((o + d) === 1 ? " Element" : " Elemente") + " im Papierkorb"
-                            return o + (o === 1 ? " Ordner, " : " Ordner, ") + d + (d === 1 ? " Datei" : " Dateien")
+                                return o + d === 0 ? qsTr("Der Papierkorb ist leer")
+                                    : qsTr("1 Element im Papierkorb|%Ln Elemente im Papierkorb", "", o + d)
+                            return qsTr("1 Ordner|%Ln Ordner", "", o) + ", " + qsTr("1 Datei|%Ln Dateien", "", d)
                         }
                     }
                     Symbolknopf {
                         visible: statuszeile.fehler.length > 0
                         icon.source: "image://symbol/x"
-                        beschriftung: "Fehler schließen"
+                        beschriftung: qsTr("Fehler schließen")
                         focusPolicy: Qt.NoFocus
                         onClicked: statuszeile.fehlerSchliessen()
                     }
@@ -3001,7 +3089,7 @@ QQC2.ApplicationWindow {
                         spacing: Kirigami.Units.smallSpacing
                         Layout.rightMargin: Kirigami.Units.largeSpacing
                         opacity: 0.7
-                        QQC2.ToolTip.text: "Git-Zweig dieses Ordners"
+                        QQC2.ToolTip.text: qsTr("Git-Zweig dieses Ordners")
                         QQC2.ToolTip.visible: zweigMaus.containsMouse
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         Symbol {
@@ -3024,7 +3112,7 @@ QQC2.ApplicationWindow {
                         visible: fenster.seite.modell.git_fraglich !== "" && !fenster.seite.netzwerkOffen
                         icon.source: "image://symbol/git-branch"
                         mitText: true
-                        beschriftung: "Git-Zeichen aus"
+                        beschriftung: qsTr("Git-Zeichen aus")
                         onClicked: gitVertrauen.fragen(fenster.seite.modell)
                     }
                     Auftragsanzeige {

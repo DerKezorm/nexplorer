@@ -55,26 +55,26 @@ Frage {
            : schritt === "entsperren" ? "lock" : amEnde ? "circle-x" : "smartphone"
     titel: {
         switch (schritt) {
-        case "paket": return "Es fehlt noch ein Programm"
-        case "einstecken": return "Bitte " + art + " einmal abziehen und wieder einstecken"
-        case "weg": return art + " wieder einstecken"
-        case "entsperren": return "Entsperre das " + art
-        case "vertrauen": return "Tippe auf dem " + art + " auf „Vertrauen“"
-        case "abgelehnt": return "Das " + art + " hat abgelehnt"
-        case "keinZugriff": return "Kein Zugriff auf das " + art
+        case "paket": return qsTr("Es fehlt noch ein Programm")
+        case "einstecken": return qsTr("Bitte %1 einmal abziehen und wieder einstecken").arg(art)
+        case "weg": return qsTr("%1 wieder einstecken").arg(art)
+        case "entsperren": return qsTr("Entsperre das %1").arg(art)
+        case "vertrauen": return qsTr("Tippe auf dem %1 auf „Vertrauen“").arg(art)
+        case "abgelehnt": return qsTr("Das %1 hat abgelehnt").arg(art)
+        case "keinZugriff": return qsTr("Kein Zugriff auf das %1").arg(art)
         }
-        return "Verbindet mit „" + (geraet.name || art) + "“ …"
+        return qsTr("Verbindet mit „%1“ …").arg(geraet.name || art)
     }
     text: {
         switch (schritt) {
-        case "paket": return "Für iPhone und iPad braucht nexplorer das Paket „" + zugang.paket
-                             + "“. Installiere es mit deiner Softwareverwaltung."
-        case "einstecken": return "Der Rechner sieht das " + art + ", bekommt aber keine Verbindung."
-        case "weg": return "Es ist nicht mehr angeschlossen."
-        case "entsperren": return "Gib dort deinen Code ein und lass den Bildschirm an."
-        case "vertrauen": return "Dort steht die Frage „Diesem Computer vertrauen?“. Gib danach deinen Code ein."
-        case "abgelehnt": return "Dort wurde „Nicht vertrauen“ gewählt. Bei „Noch einmal“ fragt es wieder."
-        case "keinZugriff": return "Zieh es ab, steck es wieder ein und versuch es noch einmal."
+        case "paket": return qsTr("Für iPhone und iPad braucht nexplorer das Paket „%1“. Installiere es mit deiner "
+                                  + "Softwareverwaltung.").arg(zugang.paket)
+        case "einstecken": return qsTr("Der Rechner sieht das %1, bekommt aber keine Verbindung.").arg(art)
+        case "weg": return qsTr("Es ist nicht mehr angeschlossen.")
+        case "entsperren": return qsTr("Gib dort deinen Code ein und lass den Bildschirm an.")
+        case "vertrauen": return qsTr("Dort steht die Frage „Diesem Computer vertrauen?“. Gib danach deinen Code ein.")
+        case "abgelehnt": return qsTr("Dort wurde „Nicht vertrauen“ gewählt. Bei „Noch einmal“ fragt es wieder.")
+        case "keinZugriff": return qsTr("Zieh es ab, steck es wieder ein und versuch es noch einmal.")
         }
         return ""
     }
@@ -82,13 +82,13 @@ Frage {
 
     Kirigami.Action {
         id: nochmal
-        text: "Noch einmal"
+        text: qsTr("Noch einmal")
         icon.source: "image://symbol/refresh-cw"
         onTriggered: zugang.verbinden(frage.geraet.geraet)
     }
     Kirigami.Action {
         id: abbrechen
-        text: "Abbrechen"
+        text: qsTr("Abbrechen")
         icon.source: "image://symbol/x"
         onTriggered: frage.close()
     }
@@ -104,7 +104,7 @@ Frage {
         }
         QQC2.Label {
             Layout.fillWidth: true
-            text: frage.schritt === "verbindet" ? "Einen Augenblick" : "Danach geht es von selbst weiter"
+            text: frage.schritt === "verbindet" ? qsTr("Einen Augenblick") : qsTr("Danach geht es von selbst weiter")
             opacity: 0.7
         }
     }

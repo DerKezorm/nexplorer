@@ -11,6 +11,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use nex_core::archivpasswort::Geheim;
 use nex_core::geraete::{self, Geraet, Zu};
+use nex_core::{sprache, t};
 use serde_json::json;
 
 use crate::netzwerk::schluessel;
@@ -128,7 +129,7 @@ fn entsperren(g: &Geraet, eingegeben: Option<(Geheim, bool)>) -> Result<Option<S
         return match geraete::entsperren(&g.geraet, &passwort) {
             Ok(o) => {
                 if merken {
-                    let name = if g.name.is_empty() { "Verschlüsseltes Laufwerk" } else { &g.name };
+                    let name = if g.name.is_empty() { t!("Verschlüsseltes Laufwerk") } else { &g.name };
                     passwort.lesen(|p| schluessel::merken(&bund, name, p));
                 }
                 Ok(ort(o))
@@ -292,7 +293,7 @@ impl qobject::Geraete {
             let ergebnis = tun(&geraet, &alle);
             // Belegt: gleich nachsehen, wer (noch mit der alten Liste, da steht der Ort drin)
             let nutzer = match &ergebnis {
-                Err(text) if text == geraete::BELEGT => Some(nutzer_json(&geraete::orte_von(&geraet, &alle))),
+                Err(text) if text == sprache::t(geraete::BELEGT) => Some(nutzer_json(&geraete::orte_von(&geraet, &alle))),
                 _ => None,
             };
             let neu = geraete::lesen();
@@ -330,7 +331,8 @@ impl qobject::Geraete {
         self.arbeiten(
             geraet,
             move |g, alle| {
-                let zu = alle.iter().find(|x| x.geraet == g && x.verschlossen).ok_or("Das Gerät ist nicht mehr da.")?;
+                let zu = alle.iter().find(|x| x.geraet == g && x.verschlossen);
+                let zu = zu.ok_or(t!("Das Gerät ist nicht mehr da."))?;
                 // Was als Passwort gar nicht geht, passt auch nicht
                 entsperren(zu, Some((passwort.ok_or(FALSCH)?, merken)))
             },
@@ -352,7 +354,7 @@ impl qobject::Geraete {
         self.arbeiten(
             geraet,
             |g, alle| {
-                let gefunden = alle.iter().find(|x| x.geraet == g).ok_or("Das Gerät ist nicht mehr da.")?;
+                let gefunden = alle.iter().find(|x| x.geraet == g).ok_or(t!("Das Gerät ist nicht mehr da."))?;
                 geraete::aushaengen(gefunden).map(|_| None)
             },
             |s, g, _| s.ausgehaengt(QString::from(g.as_str()), false),
@@ -376,7 +378,7 @@ impl qobject::Geraete {
             geraet,
             |g, alle| {
                 let Some(gefunden) = alle.iter().find(|x| x.geraet == g) else {
-                    return Err("Das Gerät ist nicht mehr da.".into());
+                    return Err(t!("Das Gerät ist nicht mehr da.").into());
                 };
                 geraete::auswerfen(gefunden, alle).map(|_| None)
             },

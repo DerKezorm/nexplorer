@@ -20,7 +20,7 @@ Dialogfenster {
 
     signal nochmal(var geraet, bool auswerfen)
 
-    title: (geraet.name ? "„" + geraet.name + "“" : "Das Gerät") + " wird noch benutzt"
+    title: geraet.name ? qsTr("„%1“ wird noch benutzt").arg(geraet.name) : qsTr("Das Gerät wird noch benutzt")
     preferredWidth: Kirigami.Units.gridUnit * 30
 
     function zeigen(g, aus, liste, h) {
@@ -51,7 +51,7 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: dialog.auswerfen ? "Noch einmal auswerfen" : "Noch einmal aushängen"
+            text: dialog.auswerfen ? qsTr("Noch einmal auswerfen") : qsTr("Noch einmal aushängen")
             icon.source: "image://symbol/" + (dialog.auswerfen ? "eject" : "circle-stop")
             onTriggered: {
                 dialog.close()
@@ -59,7 +59,7 @@ Dialogfenster {
             }
         },
         Kirigami.Action {
-            text: "Schließen"
+            text: qsTr("Schließen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -74,11 +74,13 @@ Dialogfenster {
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: dialog.nutzer.length === 0
-                  ? "Gerade hält kein Programm dieses Kontos mehr etwas darauf fest. Versuch es noch einmal; bleibt es "
-                    + "dabei, benutzt es ein Dienst des Systems oder ein anderes Konto."
+                  ? qsTr("Gerade hält kein Programm dieses Kontos mehr etwas darauf fest. Versuch es noch einmal; "
+                         + "bleibt es dabei, benutzt es ein Dienst des Systems oder ein anderes Konto.")
                   : dialog.nutzer.length === 1
-                  ? "Dieses Programm hat darauf noch etwas offen. Schließ dort, was zum Gerät gehört, oder beende es."
-                  : "Diese Programme haben darauf noch etwas offen. Schließ dort, was zum Gerät gehört, oder beende sie."
+                  ? qsTr("Dieses Programm hat darauf noch etwas offen. Schließ dort, was zum Gerät gehört, "
+                         + "oder beende es.")
+                  : qsTr("Diese Programme haben darauf noch etwas offen. Schließ dort, was zum Gerät gehört, "
+                         + "oder beende sie.")
         }
 
         Kirigami.InlineMessage {
@@ -110,7 +112,8 @@ Dialogfenster {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
-                            text: zeile.modelData.selbst ? "nexplorer (dieses Programm)" : zeile.modelData.programm
+                            text: zeile.modelData.selbst ? qsTr("nexplorer (dieses Programm)")
+                                                          : zeile.modelData.programm
                         }
                         QQC2.Label {
                             Layout.fillWidth: true
@@ -123,9 +126,12 @@ Dialogfenster {
                             text: {
                                 const was = zeile.modelData.was.map(p => dialog.kurz(p))
                                 const zeigen = was.slice(0, 3).join("\n")
-                                return (zeile.modelData.arbeitetDort ? "arbeitet im Ordner · " : "")
-                                       + "Prozess " + zeile.modelData.pid + "\n" + zeigen
-                                       + (was.length > 3 ? "\nund " + (was.length - 3) + " weitere" : "")
+                                const pid = zeile.modelData.pid
+                                return (zeile.modelData.arbeitetDort ? qsTr("arbeitet im Ordner · Prozess %1").arg(pid)
+                                                                     : qsTr("Prozess %1").arg(pid))
+                                       + "\n" + zeigen
+                                       + (was.length <= 3 ? ""
+                                          : "\n" + qsTr("und 1 weitere|und %Ln weitere", "", was.length - 3))
                             }
                         }
                     }
@@ -134,8 +140,9 @@ Dialogfenster {
                         visible: !zeile.modelData.selbst
                         Layout.alignment: Qt.AlignTop
                         icon.source: "image://symbol/circle-x"
-                        beschriftung: "Beenden"
-                        QQC2.ToolTip.text: "Bittet das Programm, sich zu beenden. Was darin nicht gesichert ist, kann verloren gehen."
+                        beschriftung: qsTr("Beenden")
+                        QQC2.ToolTip.text: qsTr("Bittet das Programm, sich zu beenden. Was darin nicht gesichert ist, "
+                                                + "kann verloren gehen.")
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         onClicked: {
@@ -153,8 +160,8 @@ Dialogfenster {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
-            text: "nexplorer selbst hält etwas offen: eine Vorschau oder ein laufender Auftrag. Schließ die Vorschau "
-                  + "oder warte, bis der Auftrag fertig ist."
+            text: qsTr("nexplorer selbst hält etwas offen: eine Vorschau oder ein laufender Auftrag. Schließ die "
+                       + "Vorschau oder warte, bis der Auftrag fertig ist.")
         }
     }
 }

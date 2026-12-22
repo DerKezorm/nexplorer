@@ -30,7 +30,7 @@ Dialogfenster {
     signal erledigt()
     signal regelnZeigen(string ordner)
 
-    title: "Vorschläge für „" + ordner.slice(ordner.lastIndexOf("/") + 1) + "“"
+    title: qsTr("Vorschläge für „%1“").arg(ordner.slice(ordner.lastIndexOf("/") + 1))
     preferredWidth: Kirigami.Units.gridUnit * 42
     padding: Kirigami.Units.largeSpacing
 
@@ -99,7 +99,7 @@ Dialogfenster {
     QD.FolderDialog {
         id: ordnerwahl
         property int zeile: -1
-        title: "Wohin mit der Datei?"
+        title: qsTr("Wohin mit der Datei?")
         onAccepted: {
             const p = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, "")).replace(/(.)\/$/, "$1")
             if (p && zeile >= 0 && zeile < zeilen.count)
@@ -109,7 +109,7 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Regeln …"
+            text: qsTr("Regeln …")
             icon.source: "image://symbol/list-filter"
             onTriggered: {
                 dialog.close()
@@ -117,14 +117,14 @@ Dialogfenster {
             }
         },
         Kirigami.Action {
-            text: dialog.gewaehlt === 0 ? (dialog.vorschlaege.length === 1 ? "Ablehnen" : "Alle ablehnen") : dialog.gewaehlt === 1 ? "Für 1 Datei ausführen"
-                : "Für " + dialog.gewaehlt + " Dateien ausführen"
+            text: dialog.gewaehlt > 0 ? qsTr("Für 1 Datei ausführen|Für %Ln Dateien ausführen", "", dialog.gewaehlt)
+                : dialog.vorschlaege.length === 1 ? qsTr("Ablehnen") : qsTr("Alle ablehnen")
             icon.source: "image://symbol/check"
             enabled: dialog.vorschlaege.length > 0
             onTriggered: dialog.ausfuehren()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -135,7 +135,7 @@ Dialogfenster {
 
         QQC2.CheckBox {
             visible: dialog.moeglich > 1
-            text: "Alle"
+            text: qsTr("Alle")
             Layout.leftMargin: Kirigami.Units.largeSpacing * 1.5
             checkState: dialog.gewaehlt === 0 ? Qt.Unchecked : dialog.gewaehlt === dialog.moeglich ? Qt.Checked : Qt.PartiallyChecked
             nextCheckState: () => dialog.gewaehlt === dialog.moeglich ? Qt.Unchecked : Qt.Checked
@@ -238,8 +238,9 @@ Dialogfenster {
                                 elide: Text.ElideMiddle
                                 textFormat: Text.PlainText
                                 color: zeile.v.problem ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
-                                text: zeile.v.problem || (zeile.v.papierkorb ? "In den Papierkorb" : zeile.hier ? zeile.neuerName
-                                      : zeile.ziel ? zeile.ort : "Schlagwort " + zeile.v.schlagworte.join(", "))
+                                text: zeile.v.problem || (zeile.v.papierkorb ? qsTr("In den Papierkorb")
+                                      : zeile.hier ? zeile.neuerName : zeile.ziel ? zeile.ort
+                                      : qsTr("Schlagwort %1").arg(zeile.v.schlagworte.join(", ")))
                             }
                             QQC2.Label {
                                 Layout.fillWidth: true
@@ -253,12 +254,12 @@ Dialogfenster {
                                         return ""
                                     const t = []
                                     if (!zeile.hier && zeile.neuerName !== zeile.name)
-                                        t.push("als „" + zeile.neuerName + "“")
+                                        t.push(qsTr("als „%1“").arg(zeile.neuerName))
                                     // Mit einem anderen Ordner stimmt der Hinweis nicht mehr
                                     if (zeile.v.hinweis && zeile.ziel === zeile.v.ziel)
                                         t.push(zeile.v.hinweis)
                                     if (zeile.v.schlagworte.length > 0)
-                                        t.push("Schlagwort " + zeile.v.schlagworte.join(", "))
+                                        t.push(qsTr("Schlagwort %1").arg(zeile.v.schlagworte.join(", ")))
                                     return t.join(" · ")
                                 }
                             }
@@ -267,7 +268,7 @@ Dialogfenster {
                             visible: !zeile.v.papierkorb && zeile.ziel !== ""
                             focusPolicy: Qt.NoFocus
                             icon.source: "image://symbol/folder-pen"
-                            beschriftung: "Anderer Zielordner …"
+                            beschriftung: qsTr("Anderer Zielordner …")
                             onClicked: {
                                 ordnerwahl.zeile = zeile.index
                                 ordnerwahl.currentFolder = "file://" + dialog.ordner.split("/").map(encodeURIComponent).join("/")
@@ -283,7 +284,8 @@ Dialogfenster {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             opacity: 0.7
-            text: "Was du abwählst, schlägt nexplorer für diese Datei nicht wieder vor. Strg+Z nimmt alles in einem Schritt zurück."
+            text: qsTr("Was du abwählst, schlägt nexplorer für diese Datei nicht wieder vor. Strg+Z nimmt alles in "
+                + "einem Schritt zurück.")
         }
     }
 }

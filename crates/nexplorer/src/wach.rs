@@ -14,6 +14,7 @@ use std::sync::{LazyLock, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use nex_core::{t, tf, tn};
 use zbus::Variant;
 
 /// So lange muss etwas arbeiten, bevor die Sperre kommt
@@ -98,8 +99,9 @@ impl Energie {
         let ergebnis = zbus::block_on(async {
             if halten {
                 let v = verbinden().await?;
+                let wofuer = ("nexplorer", t!("Dateien werden übertragen"));
                 let antwort = v
-                    .call_method(Some(Self::DIENST), Self::PFAD, Some(Self::DIENST), "Inhibit", &("nexplorer", "Dateien werden übertragen"))
+                    .call_method(Some(Self::DIENST), Self::PFAD, Some(Self::DIENST), "Inhibit", &wofuer)
                     .await?;
                 let marke: u32 = antwort.body().deserialize()?;
                 self.gehalten = Some((v, marke));
@@ -127,20 +129,20 @@ fn wortlaut(fertig: &[Fertig]) -> (String, String) {
     const ZEILEN: usize = 4;
     let schief = fertig.iter().filter(|f| !f.fehler.is_empty()).count();
     let kopf = match (fertig.len(), schief) {
-        (1, 0) => "Fertig".to_string(),
-        (1, _) => "Fertig, aber nicht alles ging".to_string(),
-        (n, 0) => format!("{n} Aufträge fertig"),
-        (n, _) => format!("{n} Aufträge fertig, nicht alles ging"),
+        (1, 0) => t!("Fertig").to_string(),
+        (1, _) => t!("Fertig, aber nicht alles ging").to_string(),
+        (n, 0) => tn!(n, "1 Auftrag fertig|{n} Aufträge fertig"),
+        (n, _) => tn!(n, "1 Auftrag fertig, nicht alles ging|{n} Aufträge fertig, nicht alles ging"),
     };
     let mut zeilen: Vec<String> = fertig.iter().take(ZEILEN).map(|f| f.titel.clone()).collect();
     if fertig.len() > ZEILEN {
-        zeilen.push(format!("und {} weitere", fertig.len() - ZEILEN));
+        zeilen.push(tf!("und {} weitere", fertig.len() - ZEILEN));
     }
     if let [Fertig { fehler, .. }] = fertig {
         match fehler.as_slice() {
             [] => {}
             [f] => zeilen.push(f.clone()),
-            [f, rest @ ..] => zeilen.push(format!("{f} (und {} weitere)", rest.len())),
+            [fehler, rest @ ..] => zeilen.push(tf!("{fehler} (und {} weitere)", fehler, rest.len())),
         }
     }
     // Der Text darf Auszeichnung enthalten; Dateinamen sind keine

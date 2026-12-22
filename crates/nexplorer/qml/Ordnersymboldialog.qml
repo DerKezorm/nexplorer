@@ -34,24 +34,21 @@ Dialogfenster {
         symbolwahl.zuruecksetzen()
     }
 
-    readonly property string wen: {
-        if (pfade.length !== 1)
-            return pfade.length + " Ordner"
-        const teile = pfade[0].split("/")
-        return "„" + teile[teile.length - 1] + "“"
-    }
+    // Der Name des Ordners, leer bei mehreren
+    readonly property string ordnername: pfade.length === 1 ? pfade[0].split("/").pop() : ""
 
-    title: "Symbol für " + wen
+    title: pfade.length === 1 ? qsTr("Symbol für „%1“").arg(ordnername)
+                              : qsTr("Symbol für 1 Ordner|Symbol für %Ln Ordner", "", pfade.length)
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.NoButton
     customFooterActions: [
         Kirigami.Action {
-            text: "Eigenes Bild …"
+            text: qsTr("Eigenes Bild …")
             icon.source: "image://symbol/image"
             onTriggered: bildWahl.open()
         },
         Kirigami.Action {
-            text: "Wie üblich"
+            text: qsTr("Wie üblich")
             icon.source: "image://symbol/undo-2"
             enabled: dialog.hatEigenes
             onTriggered: {
@@ -60,12 +57,12 @@ Dialogfenster {
             }
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         },
         Kirigami.Action {
-            text: "Übernehmen"
+            text: qsTr("Übernehmen")
             icon.source: "image://symbol/check"
             onTriggered: {
                 dialog.modell.ordnerbildSetzen(dialog.pfade, dialog.symbol, dialog.farbe, dialog.symbolfarbe)
@@ -75,9 +72,10 @@ Dialogfenster {
     ]
 
     readonly property var farben: [
-        ["#da4453", "Rot"], ["#f67400", "Orange"], ["#f4b400", "Gelb"], ["#27ae60", "Grün"], ["#1abc9c", "Türkis"],
-        ["#3daee9", "Blau"], ["#2c62c4", "Dunkelblau"], ["#9b59b6", "Lila"], ["#e84393", "Pink"], ["#8d6e63", "Braun"],
-        ["#95a5a6", "Grau"], ["#4d4d4d", "Dunkelgrau"]]
+        ["#da4453", qsTr("Rot")], ["#f67400", qsTr("Orange")], ["#f4b400", qsTr("Gelb")], ["#27ae60", qsTr("Grün")],
+        ["#1abc9c", qsTr("Türkis")], ["#3daee9", qsTr("Blau")], ["#2c62c4", qsTr("Dunkelblau")],
+        ["#9b59b6", qsTr("Lila")], ["#e84393", qsTr("Pink")], ["#8d6e63", qsTr("Braun")], ["#95a5a6", qsTr("Grau")],
+        ["#4d4d4d", qsTr("Dunkelgrau")]]
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
@@ -101,19 +99,19 @@ Dialogfenster {
                 rowSpacing: Kirigami.Units.largeSpacing
 
                 QQC2.Label {
-                    text: "Ordner"
+                    text: qsTr("Ordner")
                     Layout.alignment: Qt.AlignTop
                 }
                 Farbreihe {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 25
-                    titel: "Farbe des Ordners"
-                    farben: [[dialog.themafarbe, "Wie die anderen Ordner"]].concat(dialog.farben)
+                    titel: qsTr("Farbe des Ordners")
+                    farben: [[dialog.themafarbe, qsTr("Wie die anderen Ordner")]].concat(dialog.farben)
                     farbe: dialog.farbe
                     onGewaehlt: f => dialog.farbe = f
                 }
 
                 QQC2.Label {
-                    text: "Symbol"
+                    text: qsTr("Symbol")
                     Layout.alignment: Qt.AlignTop
                 }
                 RowLayout {
@@ -138,14 +136,14 @@ Dialogfenster {
                         }
                         HoverHandler { id: passendZeiger; cursorShape: Qt.PointingHandCursor }
                         QQC2.ToolTip.visible: passendZeiger.hovered
-                        QQC2.ToolTip.text: "Passend zum Ordner"
+                        QQC2.ToolTip.text: qsTr("Passend zum Ordner")
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         TapHandler { onTapped: dialog.symbolfarbe = "" }
                     }
                     Farbreihe {
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 23
-                        titel: "Farbe des Symbols"
-                        farben: [["#ffffff", "Weiß"], ["#232629", "Schwarz"]].concat(dialog.farben)
+                        titel: qsTr("Farbe des Symbols")
+                        farben: [["#ffffff", qsTr("Weiß")], ["#232629", qsTr("Schwarz")]].concat(dialog.farben)
                         farbe: dialog.symbolfarbe
                         onGewaehlt: f => dialog.symbolfarbe = f
                     }
@@ -164,8 +162,9 @@ Dialogfenster {
 
     QD.FileDialog {
         id: bildWahl
-        title: "Bild für " + dialog.wen
-        nameFilters: ["Bilder (*.png *.svg *.svgz *.jpg *.jpeg *.webp *.ico)"]
+        title: dialog.pfade.length === 1 ? qsTr("Bild für „%1“").arg(dialog.ordnername)
+                                         : qsTr("Bild für 1 Ordner|Bild für %Ln Ordner", "", dialog.pfade.length)
+        nameFilters: [qsTr("Bilder (*.png *.svg *.svgz *.jpg *.jpeg *.webp *.ico)")]
         onAccepted: {
             const u = selectedFile.toString()
             if (u.startsWith("file://")) {

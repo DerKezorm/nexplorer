@@ -22,7 +22,7 @@ Symbolknopf {
     readonly property bool geht: hier.startsWith("/") && dialog.seite.modell.archiv === "" && !dialog.seite.netzwerkOffen
 
     function ortsname(ordner) {
-        return ordner === dialog.seite.modell.heim ? "Persönlicher Ordner" : ordner.split("/").pop() || "/"
+        return ordner === dialog.seite.modell.heim ? qsTr("Persönlicher Ordner") : ordner.split("/").pop() || "/"
     }
     function setzen(ordner) {
         const f = Dateiwahl.festSetzen(programm, sichert, ordner)
@@ -31,15 +31,18 @@ Symbolknopf {
             return
         }
         fest = ordner
-        dialog.melden(ordner ? name + " beginnt beim " + (sichert ? "Speichern" : "Öffnen") + " ab jetzt immer in „" + ortsname(ordner) + "“."
-                             : name + " beginnt wieder dort, wo du zuletzt warst.", true)
+        dialog.melden(!ordner ? qsTr("%1 beginnt wieder dort, wo du zuletzt warst.").arg(name)
+                      : Sprache.fuellen(sichert ? qsTr("%1 beginnt beim Speichern ab jetzt immer in „%2“.")
+                                                : qsTr("%1 beginnt beim Öffnen ab jetzt immer in „%2“."),
+                                        [name, ortsname(ordner)]), true)
     }
 
     visible: programm !== ""
     icon.source: "image://symbol/pin"
     // Solange das Menü offen ist, läge der Hinweis darüber
     QQC2.ToolTip.visible: hovered && !menue.visible
-    beschriftung: fest ? name + " beginnt immer in „" + ortsname(fest) + "“" : "Hier beginnen …"
+    beschriftung: fest ? Sprache.fuellen(qsTr("%1 beginnt immer in „%2“"), [name, ortsname(fest)])
+                       : qsTr("Hier beginnen …")
     focusPolicy: Qt.TabFocus
     checked: fest !== "" || menue.visible
     onClicked: menue.popup(knopf, 0, knopf.height)
@@ -47,7 +50,8 @@ Symbolknopf {
     Menue {
         id: menue
         Menuepunkt {
-            text: "Für " + knopf.name + " immer hier beginnen" + (knopf.sichert ? " (Speichern)" : " (Öffnen)")
+            text: (knopf.sichert ? qsTr("Für %1 immer hier beginnen (Speichern)")
+                                  : qsTr("Für %1 immer hier beginnen (Öffnen)")).arg(knopf.name)
             checkable: true
             enabled: knopf.geht || checked
             checked: knopf.fest !== "" && knopf.fest === knopf.hier
@@ -62,13 +66,13 @@ Symbolknopf {
         }
         Menuepunkt {
             visible: knopf.fest !== "" && knopf.fest !== knopf.hier
-            text: "Zu „" + knopf.ortsname(knopf.fest) + "“ gehen"
+            text: qsTr("Zu „%1“ gehen").arg(knopf.ortsname(knopf.fest))
             icon.source: "image://symbol/folder-open"
             onTriggered: knopf.dialog.seite.modell.oeffnen(knopf.fest)
         }
         Menuepunkt {
             visible: knopf.fest !== "" && knopf.fest !== knopf.hier
-            text: "Nicht mehr immer in „" + knopf.ortsname(knopf.fest) + "“ beginnen"
+            text: qsTr("Nicht mehr immer in „%1“ beginnen").arg(knopf.ortsname(knopf.fest))
             icon.source: "image://symbol/pin-off"
             onTriggered: knopf.setzen("")
         }

@@ -31,6 +31,7 @@ mod ordnerregeln;
 mod suchliste;
 mod metadaten;
 mod pruefsummen;
+mod sprache;
 mod statistik;
 mod fassungen;
 mod pdf;
@@ -39,9 +40,10 @@ mod ueber;
 mod wach;
 
 use cxx_qt_lib::{QQmlApplicationEngine, QString, QUrl};
-use cxx_qt_lib_extras::QApplication;
+use nex_core::t;
 
 fn main() {
+    nex_core::sprache::einrichten();
     // Als Helfer über pkexec (root): nur Ordner auflisten, keine Oberfläche
     if std::env::args().nth(1).as_deref() == Some(nex_core::admin::SCHALTER) {
         let ok = nex_core::admin::helfer(std::io::stdin().lock(), std::io::stdout().lock()).is_ok();
@@ -59,8 +61,10 @@ fn main() {
         _ => None,
     } {
         match nex_core::portalwahl::umschalten(an) {
-            Ok(()) if an => println!("nexplorer ist jetzt der Dialog zum Öffnen und Speichern in anderen Programmen."),
-            Ok(()) => println!("Andere Programme bekommen wieder den Dialog des Desktops."),
+            Ok(()) if an => {
+                println!("{}", t!("nexplorer ist jetzt der Dialog zum Öffnen und Speichern in anderen Programmen."))
+            }
+            Ok(()) => println!("{}", t!("Andere Programme bekommen wieder den Dialog des Desktops.")),
             Err(e) => {
                 eprintln!("nexplorer: {e}");
                 std::process::exit(1);
@@ -75,8 +79,11 @@ fn main() {
         _ => None,
     } {
         match nex_core::dateiverwaltung::umschalten(an) {
-            Ok(()) if an => println!("Ordner öffnen sich jetzt in nexplorer, auch „Im Ordner anzeigen“ aus anderen Programmen."),
-            Ok(()) => println!("Ordner öffnen sich wieder in der Dateiverwaltung von vorher."),
+            Ok(()) if an => println!(
+                "{}",
+                t!("Ordner öffnen sich jetzt in nexplorer, auch „Im Ordner anzeigen“ aus anderen Programmen.")
+            ),
+            Ok(()) => println!("{}", t!("Ordner öffnen sich wieder in der Dateiverwaltung von vorher.")),
             Err(e) => {
                 eprintln!("nexplorer: {e}");
                 std::process::exit(1);
@@ -89,8 +96,8 @@ fn main() {
         return;
     }
     nex_core::speicher::einrichten();
+    let mut app = sprache::anwendung();
     std::thread::spawn(|| nex_core::archivordner::geheimes_wegraeumen(false));
-    let mut app = QApplication::new();
     if let Some(mut app) = app.as_mut() {
         app.as_mut().set_application_name(&QString::from("nexplorer"));
         app.as_mut().set_application_version(&QString::from(env!("CARGO_PKG_VERSION")));

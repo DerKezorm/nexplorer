@@ -25,7 +25,7 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::{QByteArray, QHash, QHashPair_i32_QByteArray, QList, QModelIndex, QString, QStringList, QVariant};
 use nex_core::dateiop::{self, Art, Bericht, Entscheidung, Fragen, Gescheitert, Konflikt, Phase, Stand, Steuerung};
-use nex_core::{archiv, archivordner, teile};
+use nex_core::{archiv, archivordner, merk, sprache, t, teile, tf, tn};
 use nex_core::papierkorb::{self, ImPapierkorb};
 use nex_core::rueckgaengig::{Eintrag, Journal, Schritt};
 use nex_core::{ordnersymbol, schlagworte, suche};
@@ -271,7 +271,7 @@ impl Fertig {
 impl Drop for Fertig {
     fn drop(&mut self) {
         if let Some(f) = self.0.take() {
-            f(Err("Abgebrochen.".into()));
+            f(Err(t!("Abgebrochen.").into()));
         }
     }
 }
@@ -308,8 +308,8 @@ fn name(p: &Path) -> String {
 
 fn elemente(n: usize, erster: Option<&PathBuf>) -> String {
     match (n, erster) {
-        (1, Some(p)) => format!("„{}“", name(p)),
-        (n, _) => format!("{n} Elemente"),
+        (1, Some(p)) => tf!("„{}“", name(p)),
+        (n, _) => tn!(n, "1 Element|{n} Elemente"),
     }
 }
 
@@ -318,77 +318,93 @@ impl Arbeit {
     fn titel(&self) -> String {
         match self {
             Arbeit::Uebertragen { quellen, ziel, art } => {
-                let tun = if *art == Art::Kopieren { "kopieren" } else { "verschieben" };
-                format!("{} nach „{}“ {tun}", elemente(quellen.len(), quellen.first()), name(ziel))
+                let was = elemente(quellen.len(), quellen.first());
+                match art {
+                    Art::Kopieren => tf!("{was} nach „{}“ kopieren", was, name(ziel)),
+                    Art::Verschieben => tf!("{was} nach „{}“ verschieben", was, name(ziel)),
+                }
             }
             Arbeit::NochEinmal { posten, art } => {
-                let tun = if *art == Art::Kopieren { "kopieren" } else { "verschieben" };
-                format!("{} noch einmal {tun}", elemente(posten.len(), posten.first().map(|p| &p.quelle)))
+                let was = elemente(posten.len(), posten.first().map(|p| &p.quelle));
+                match art {
+                    Art::Kopieren => tf!("{was} noch einmal kopieren", was),
+                    Art::Verschieben => tf!("{was} noch einmal verschieben", was),
+                }
             }
-            Arbeit::Umbenennen { pfad, name: neu } => format!("„{}“ in „{neu}“ umbenennen", name(pfad)),
+            Arbeit::Umbenennen { pfad, name: neu } => tf!("„{}“ in „{neu}“ umbenennen", name(pfad), neu),
             Arbeit::Bilder { quellen, .. } => {
                 let n = quellen.len();
-                if n == 1 { format!("„{}“ umwandeln", name(&quellen[0])) } else { format!("{n} Bilder umwandeln") }
+                match quellen.as_slice() {
+                    [eins] => tf!("„{}“ umwandeln", name(eins)),
+                    _ => tn!(n, "1 Bild umwandeln|{n} Bilder umwandeln"),
+                }
             }
-            Arbeit::Drehen { quellen, .. } => format!("{} drehen", elemente(quellen.len(), quellen.first())),
-            Arbeit::Pdf { ziel, .. } => format!("„{}“ speichern", name(ziel)),
+            Arbeit::Drehen { quellen, .. } => tf!("{} drehen", elemente(quellen.len(), quellen.first())),
+            Arbeit::Pdf { ziel, .. } => tf!("„{}“ speichern", name(ziel)),
             Arbeit::Angleichen { nach, posten, .. } => {
-                format!("{} beim Abgleichen nach „{}“ kopieren", elemente(posten.len(), posten.first().map(|p| &p.pfad)), name(nach))
+                let was = elemente(posten.len(), posten.first().map(|p| &p.pfad));
+                tf!("{was} beim Abgleichen nach „{}“ kopieren", was, name(nach))
             }
             Arbeit::Importieren { ziel, posten, .. } => {
-                let was = if posten.len() == 1 { "1 Datei".to_string() } else { format!("{} Dateien", posten.len()) };
-                format!("{was} nach „{}“ importieren", name(ziel))
+                let ziel = name(ziel);
+                tn!(posten.len(), "1 Datei nach „{ziel}“ importieren|{n} Dateien nach „{ziel}“ importieren", ziel)
             }
             Arbeit::Serie(paare) => {
                 let erste = paare.first().map(|(v, _)| v.clone());
-                format!("{} umbenennen", elemente(paare.len(), erste.as_ref()))
+                tf!("{} umbenennen", elemente(paare.len(), erste.as_ref()))
             }
             Arbeit::Fotonamen(gruppen) => {
                 let erste = gruppen.first().and_then(|g| g.first()).map(|(v, _)| v.clone());
-                format!("{} umbenennen", elemente(gruppen.len(), erste.as_ref()))
+                tf!("{} umbenennen", elemente(gruppen.len(), erste.as_ref()))
             }
-            Arbeit::Regeln { ordner, .. } => format!("„{}“ nach Regeln aufräumen", name(ordner)),
-            Arbeit::NeuerOrdner { name, .. } | Arbeit::NeueDatei { name, .. } | Arbeit::AusAblage { name, .. } => format!("„{name}“ anlegen"),
+            Arbeit::Regeln { ordner, .. } => tf!("„{}“ nach Regeln aufräumen", name(ordner)),
+            Arbeit::NeuerOrdner { name, .. } | Arbeit::NeueDatei { name, .. } | Arbeit::AusAblage { name, .. } => {
+                tf!("„{name}“ anlegen", name)
+            }
             Arbeit::Verknuepfen { quellen, ziel } => {
-                format!("{} in „{}“ verknüpfen", elemente(quellen.len(), quellen.first()), name(ziel))
+                tf!("{} in „{}“ verknüpfen", elemente(quellen.len(), quellen.first()), name(ziel))
             }
             Arbeit::InNeuenOrdner { quellen, name, .. } => {
-                format!("{} in den neuen Ordner „{name}“ verschieben", elemente(quellen.len(), quellen.first()))
+                tf!("{} in den neuen Ordner „{name}“ verschieben", elemente(quellen.len(), quellen.first()), name)
             }
-            Arbeit::Wegwerfen(p) => format!("{} in den Papierkorb legen", elemente(p.len(), p.first())),
-            Arbeit::Loeschen(p) => format!("{} endgültig löschen", elemente(p.len(), p.first())),
-            Arbeit::Netzkorb(p) => format!("{} zurücklegen", elemente(p.len(), p.first())),
+            Arbeit::Wegwerfen(p) => tf!("{} in den Papierkorb legen", elemente(p.len(), p.first())),
+            Arbeit::Loeschen(p) => tf!("{} endgültig löschen", elemente(p.len(), p.first())),
+            Arbeit::Netzkorb(p) => tf!("{} zurücklegen", elemente(p.len(), p.first())),
             Arbeit::Korb { eintraege, zurueck } => {
                 let n = eintraege.len();
-                let was = if n == 1 { format!("„{}“", eintraege[0].name.to_string_lossy()) } else { format!("{n} Elemente") };
+                let was = if n == 1 { tf!("„{}“", eintraege[0].name.to_string_lossy()) } else { elemente(n, None) };
                 if *zurueck {
-                    format!("{was} zurücklegen")
+                    tf!("{} zurücklegen", was)
                 } else {
-                    format!("{was} endgültig löschen")
+                    tf!("{} endgültig löschen", was)
                 }
             }
-            Arbeit::KorbLeeren => "Papierkorb leeren".into(),
-            Arbeit::Umkehren { eintrag, rueckgaengig: true } => format!("Rückgängig: {}", eintrag.text),
-            Arbeit::Umkehren { eintrag, rueckgaengig: false } => format!("Wiederholen: {}", eintrag.text),
+            Arbeit::KorbLeeren => t!("Papierkorb leeren").into(),
+            Arbeit::Umkehren { eintrag, rueckgaengig: true } => tf!("Rückgängig: {}", eintrag.text),
+            Arbeit::Umkehren { eintrag, rueckgaengig: false } => tf!("Wiederholen: {}", eintrag.text),
             Arbeit::Schlagwort { pfade, name, dazu: true } => {
-                format!("{} das Schlagwort „{name}“ geben", elemente(pfade.len(), pfade.first()))
+                tf!("{} das Schlagwort „{name}“ geben", elemente(pfade.len(), pfade.first()), name)
             }
             Arbeit::Schlagwort { pfade, name, dazu: false } => {
-                format!("{} das Schlagwort „{name}“ nehmen", elemente(pfade.len(), pfade.first()))
+                tf!("{} das Schlagwort „{name}“ nehmen", elemente(pfade.len(), pfade.first()), name)
             }
-            Arbeit::SchlagwortUeberall { alt, neu: Some(neu) } => format!("Schlagwort „{alt}“ in „{neu}“ umbenennen"),
-            Arbeit::SchlagwortUeberall { alt, neu: None } => format!("Schlagwort „{alt}“ überall entfernen"),
-            Arbeit::Ordnersymbol { ordner, .. } => format!("Symbol von {} ändern", elemente(ordner.len(), ordner.first())),
-            Arbeit::Rechte { pfade, .. } => format!("Rechte von {} ändern", elemente(pfade.len(), pfade.first())),
-            Arbeit::Packen { quellen, name, .. } => format!("{} zu „{name}“ komprimieren", elemente(quellen.len(), quellen.first())),
+            Arbeit::SchlagwortUeberall { alt, neu: Some(neu) } => {
+                tf!("Schlagwort „{alt}“ in „{neu}“ umbenennen", alt, neu)
+            }
+            Arbeit::SchlagwortUeberall { alt, neu: None } => tf!("Schlagwort „{alt}“ überall entfernen", alt),
+            Arbeit::Ordnersymbol { ordner, .. } => tf!("Symbol von {} ändern", elemente(ordner.len(), ordner.first())),
+            Arbeit::Rechte { pfade, .. } => tf!("Rechte von {} ändern", elemente(pfade.len(), pfade.first())),
+            Arbeit::Packen { quellen, name, .. } => {
+                tf!("{} zu „{name}“ komprimieren", elemente(quellen.len(), quellen.first()), name)
+            }
             Arbeit::Entpacken { archive, ordner } => {
-                format!("{} nach „{}“ entpacken", elemente(archive.len(), archive.first()), name(ordner))
+                tf!("{} nach „{}“ entpacken", elemente(archive.len(), archive.first()), name(ordner))
             }
             Arbeit::Herausholen { quellen, ziel: Some(ziel) } => {
-                format!("{} aus dem Archiv nach „{}“ kopieren", elemente(quellen.len(), quellen.first()), name(ziel))
+                tf!("{} aus dem Archiv nach „{}“ kopieren", elemente(quellen.len(), quellen.first()), name(ziel))
             }
             Arbeit::Herausholen { quellen, ziel: None } => {
-                format!("{} aus dem Archiv holen", elemente(quellen.len(), quellen.first()))
+                tf!("{} aus dem Archiv holen", elemente(quellen.len(), quellen.first()))
             }
         }
     }
@@ -440,7 +456,8 @@ impl Arbeit {
 
     fn ausfuehren(mut self, steuerung: &Steuerung, melden: &mut dyn FnMut(&Stand), fragen: &mut Fragen) -> (Bericht, Fuers) {
         if crate::apfel::verboten(&mut self) {
-            return (Bericht { fehler: vec![nex_core::apfel::NUR_LESEN.into()], ..Default::default() }, Fuers::Nichts);
+            let fehler = vec![sprache::t(nex_core::apfel::NUR_LESEN).into()];
+            return (Bericht { fehler, ..Default::default() }, Fuers::Nichts);
         }
         match self {
             Arbeit::Uebertragen { quellen, ziel, art } => {
@@ -483,7 +500,7 @@ impl Arbeit {
                 fertig.melden(match (b.ziele.first(), b.fehler.first()) {
                     (Some(p), _) => Ok(p.clone()),
                     (None, Some(f)) => Err(f.clone()),
-                    (None, None) => Err("Abgebrochen.".into()),
+                    (None, None) => Err(t!("Abgebrochen.").into()),
                 });
                 (b, fuers)
             }
@@ -497,10 +514,14 @@ impl Arbeit {
                 let merkdatei = nex_core::fotoimport::merkdatei();
                 let (b, geholt) = nex_core::fotoimport::ausfuehren(&wurzel, &ziel, &posten, merkdatei.as_deref(), steuerung, melden);
                 fertig.melden(match b.fehler.as_slice() {
-                    [] if b.abgebrochen => Err(format!("Abgebrochen, {} von {} Dateien sind da.", geholt.kopien.len(), posten.len())),
+                    [] if b.abgebrochen => {
+                        let da = sprache::zahl(geholt.kopien.len() as u64);
+                        let alle = sprache::zahl(posten.len() as u64);
+                        Err(tf!("Abgebrochen, {} von {} Dateien sind da.", da, alle))
+                    }
                     [] => Ok(ziel),
                     [fehler] => Err(fehler.clone()),
-                    [fehler, rest @ ..] => Err(format!("{fehler} (und {} weitere)", rest.len())),
+                    [fehler, rest @ ..] => Err(tf!("{fehler} (und {} weitere)", fehler, rest.len())),
                 });
                 let fuers = if geholt.kopien.is_empty() { Fuers::Nichts } else { Fuers::Neu(Schritt::Importiert(geholt)) };
                 (b, fuers)
@@ -528,7 +549,7 @@ impl Arbeit {
             Arbeit::Regeln { ordner, vorschlaege } => {
                 let e = nex_core::ordnerregeln::ausfuehren(&vorschlaege, None, steuerung, melden);
                 crate::ordnerregeln::merken(&ordner.to_string_lossy(), e.erledigt);
-                let text = format!("Aufräumen von „{}“", name(&ordner));
+                let text = tf!("Aufräumen von „{}“", name(&ordner));
                 (e.bericht, e.schritt.map_or(Fuers::Nichts, |s| Fuers::NeuAls(text, s)))
             }
             Arbeit::NeuerOrdner { ordner, name } => {
@@ -674,7 +695,7 @@ fn papierkorb_arbeit(eintraege: &[ImPapierkorb], zurueck: bool) -> Bericht {
                 bericht.ziele.extend(ziel);
             }
             Err(f) if f.kind() == std::io::ErrorKind::AlreadyExists => bericht.fehler.push(f.to_string()),
-            Err(f) => bericht.fehler.push(format!("„{}“: {}", e.name.to_string_lossy(), dateiop::fehlertext(&f))),
+            Err(f) => bericht.fehler.push(tf!("„{}“: {}", e.name.to_string_lossy(), dateiop::fehlertext(&f))),
         }
     }
     bericht
@@ -683,15 +704,15 @@ fn papierkorb_arbeit(eintraege: &[ImPapierkorb], zurueck: bool) -> Bericht {
 /// Ein Satz für die Statuszeile: was geklappt hat, ob abgebrochen wurde, und der erste Fehler.
 fn berichtstext(b: &Bericht, erfolg: String) -> String {
     let ok = if b.erledigt > 0 || b.nicht_ersetzt > 0 { erfolg } else { String::new() };
-    let halt = if b.abgebrochen { "Abgebrochen." } else { "" };
+    let halt = if b.abgebrochen { t!("Abgebrochen.") } else { "" };
     let fehler = match b.fehler.as_slice() {
         [] => String::new(),
-        [f] => format!("Fehler: {f}"),
-        [f, rest @ ..] => format!("Fehler: {f} (und {} weitere)", rest.len()),
+        [f] => tf!("Fehler: {f}", f),
+        [f, rest @ ..] => tf!("Fehler: {f} (und {} weitere)", f, rest.len()),
     };
     let text = [halt, ok.as_str(), fehler.as_str()].iter().filter(|t| !t.is_empty()).copied().collect::<Vec<_>>().join(" ");
     if text.is_empty() {
-        "Nichts zu tun.".into()
+        t!("Nichts zu tun.").into()
     } else {
         text
     }
@@ -1023,7 +1044,8 @@ fn fragen_und_warten(kennung: i32, fenster: i32, titel: &str, steuerung: &Steuer
 
 /// Was vom Auftrag für den Erfolgssatz nötig ist
 enum Probe {
-    Wort(&'static str),
+    /// „1 Element kopiert.|{n} Elemente kopiert.“, vorgemerkt mit `merk!`
+    Zahl(&'static str),
     Titel,
     /// Ein fester Satz, wenn etwas geklappt hat
     Satz(String),
@@ -1040,24 +1062,46 @@ enum Probe {
 impl Probe {
     fn von(arbeit: &Arbeit) -> Probe {
         match arbeit {
-            Arbeit::Uebertragen { art: Art::Kopieren, .. } | Arbeit::NochEinmal { art: Art::Kopieren, .. } => Probe::Wort("kopiert"),
-            Arbeit::Uebertragen { art: Art::Verschieben, .. } | Arbeit::NochEinmal { art: Art::Verschieben, .. } => Probe::Wort("verschoben"),
-            Arbeit::Umbenennen { .. } | Arbeit::Serie(_) | Arbeit::Fotonamen(_) => Probe::Wort("umbenannt"),
-            Arbeit::Bilder { .. } => Probe::Wort("umgewandelt"),
-            Arbeit::Drehen { .. } => Probe::Wort("gedreht"),
-            Arbeit::Pdf { .. } => Probe::Wort("gespeichert"),
-            Arbeit::Regeln { .. } => Probe::Wort("nach deinen Regeln aufgeräumt"),
-            Arbeit::Angleichen { .. } => Probe::Wort("abgeglichen"),
-            Arbeit::Importieren { .. } => Probe::Wort("importiert"),
-            Arbeit::NeuerOrdner { .. } | Arbeit::NeueDatei { .. } => Probe::Wort("angelegt"),
-            Arbeit::AusAblage { .. } => Probe::Angelegt,
-            Arbeit::Verknuepfen { .. } => Probe::Wort("verknüpft"),
-            Arbeit::InNeuenOrdner { quellen, name, .. } => {
-                Probe::Satz(format!("{} in den neuen Ordner „{name}“ verschoben.", elemente(quellen.len(), quellen.first())))
+            Arbeit::Uebertragen { art: Art::Kopieren, .. }
+            | Arbeit::NochEinmal { art: Art::Kopieren, .. } => {
+                Probe::Zahl(merk!("1 Element kopiert.|{n} Elemente kopiert."))
             }
-            Arbeit::Wegwerfen(_) => Probe::Wort("in den Papierkorb gelegt"),
-            Arbeit::Loeschen(_) | Arbeit::KorbLeeren | Arbeit::Korb { zurueck: false, .. } => Probe::Wort("endgültig gelöscht"),
-            Arbeit::Korb { zurueck: true, .. } | Arbeit::Netzkorb(_) => Probe::Wort("zurückgelegt"),
+            Arbeit::Uebertragen { art: Art::Verschieben, .. }
+            | Arbeit::NochEinmal { art: Art::Verschieben, .. } => {
+                Probe::Zahl(merk!("1 Element verschoben.|{n} Elemente verschoben."))
+            }
+            Arbeit::Umbenennen { .. } | Arbeit::Serie(_) | Arbeit::Fotonamen(_) => {
+                Probe::Zahl(merk!("1 Element umbenannt.|{n} Elemente umbenannt."))
+            }
+            Arbeit::Bilder { .. } => Probe::Zahl(merk!("1 Element umgewandelt.|{n} Elemente umgewandelt.")),
+            Arbeit::Drehen { .. } => Probe::Zahl(merk!("1 Element gedreht.|{n} Elemente gedreht.")),
+            Arbeit::Pdf { .. } => Probe::Zahl(merk!("1 Element gespeichert.|{n} Elemente gespeichert.")),
+            Arbeit::Regeln { .. } => {
+                Probe::Zahl(merk!(
+                    "1 Element nach deinen Regeln aufgeräumt.|\
+                     {n} Elemente nach deinen Regeln aufgeräumt."
+                ))
+            }
+            Arbeit::Angleichen { .. } => Probe::Zahl(merk!("1 Element abgeglichen.|{n} Elemente abgeglichen.")),
+            Arbeit::Importieren { .. } => Probe::Zahl(merk!("1 Element importiert.|{n} Elemente importiert.")),
+            Arbeit::NeuerOrdner { .. } | Arbeit::NeueDatei { .. } => {
+                Probe::Zahl(merk!("1 Element angelegt.|{n} Elemente angelegt."))
+            }
+            Arbeit::AusAblage { .. } => Probe::Angelegt,
+            Arbeit::Verknuepfen { .. } => Probe::Zahl(merk!("1 Element verknüpft.|{n} Elemente verknüpft.")),
+            Arbeit::InNeuenOrdner { quellen, name, .. } => {
+                let was = elemente(quellen.len(), quellen.first());
+                Probe::Satz(tf!("{} in den neuen Ordner „{name}“ verschoben.", was, name))
+            }
+            Arbeit::Wegwerfen(_) => {
+                Probe::Zahl(merk!("1 Element in den Papierkorb gelegt.|{n} Elemente in den Papierkorb gelegt."))
+            }
+            Arbeit::Loeschen(_) | Arbeit::KorbLeeren | Arbeit::Korb { zurueck: false, .. } => {
+                Probe::Zahl(merk!("1 Element endgültig gelöscht.|{n} Elemente endgültig gelöscht."))
+            }
+            Arbeit::Korb { zurueck: true, .. } | Arbeit::Netzkorb(_) => {
+                Probe::Zahl(merk!("1 Element zurückgelegt.|{n} Elemente zurückgelegt."))
+            }
             Arbeit::Umkehren { .. } => Probe::Titel,
             Arbeit::Schlagwort { name, dazu, .. } => {
                 Probe::Schlagwort { name: name.clone(), dazu: *dazu, neu: None, ueberall: false }
@@ -1067,17 +1111,25 @@ impl Probe {
             }
             Arbeit::Rechte { pfade, wunsch } => {
                 let wer = elemente(pfade.len(), pfade.first());
-                Probe::Satz(if wunsch.darin { format!("Rechte von {wer} und allem darin geändert.") } else { format!("Rechte von {wer} geändert.") })
+                Probe::Satz(if wunsch.darin {
+                    tf!("Rechte von {wer} und allem darin geändert.", wer)
+                } else {
+                    tf!("Rechte von {wer} geändert.", wer)
+                })
             }
             Arbeit::Packen { .. } => Probe::Gepackt,
             Arbeit::Entpacken { .. } => Probe::Entpackt,
-            Arbeit::Herausholen { ziel: Some(_), .. } => Probe::Wort("aus dem Archiv kopiert"),
-            Arbeit::Herausholen { ziel: None, .. } => Probe::Wort("in die Zwischenablage gelegt"),
+            Arbeit::Herausholen { ziel: Some(_), .. } => {
+                Probe::Zahl(merk!("1 Element aus dem Archiv kopiert.|{n} Elemente aus dem Archiv kopiert."))
+            }
+            Arbeit::Herausholen { ziel: None, .. } => {
+                Probe::Zahl(merk!("1 Element in die Zwischenablage gelegt.|{n} Elemente in die Zwischenablage gelegt."))
+            }
             Arbeit::Ordnersymbol { ordner, symbol } => {
                 let wer = elemente(ordner.len(), ordner.first());
                 Probe::Satz(match symbol {
-                    Some(_) => format!("{wer}: neues Symbol."),
-                    None => format!("{wer}: wieder das übliche Symbol."),
+                    Some(_) => tf!("{wer}: neues Symbol.", wer),
+                    None => tf!("{wer}: wieder das übliche Symbol.", wer),
                 })
             }
         }
@@ -1085,41 +1137,53 @@ impl Probe {
 
     fn satz(&self, b: &Bericht, titel: &str) -> String {
         match self {
-            Probe::Wort(wort) => {
-                let n = b.erledigt;
-                let mut satz = match n {
+            Probe::Zahl(quelle) => {
+                let n = b.erledigt as u64;
+                let satz = match n {
                     0 => String::new(),
-                    1 => format!("1 Element {wort}."),
-                    n => format!("{n} Elemente {wort}."),
+                    n => sprache::fuellen(sprache::tn(quelle, n), &[("n", &sprache::zahl(n))]),
                 };
-                if b.nicht_ersetzt > 0 {
-                    let vorhanden = if b.nicht_ersetzt == 1 { "1 vorhandenes" } else { "vorhandene" };
-                    let zahl = if b.nicht_ersetzt == 1 { String::new() } else { format!("{} ", b.nicht_ersetzt) };
-                    satz = format!("{satz} {zahl}{vorhanden} übersprungen.").trim().to_string();
+                if b.nicht_ersetzt == 0 {
+                    return satz;
                 }
-                satz
+                let rest = tn!(b.nicht_ersetzt, "1 vorhandenes übersprungen.|{n} vorhandene übersprungen.");
+                format!("{satz} {rest}").trim().to_string()
             }
             Probe::Titel => format!("{titel}."),
             Probe::Satz(satz) => if b.erledigt > 0 { satz.clone() } else { String::new() },
-            Probe::Angelegt => b.ziele.first().map_or(String::new(), |a| format!("„{}“ angelegt.", name(a))),
-            Probe::Gepackt => b.ziele.first().map_or(String::new(), |a| format!("„{}“ erstellt.", name(a))),
+            Probe::Angelegt => b.ziele.first().map_or(String::new(), |a| tf!("„{}“ angelegt.", name(a))),
+            Probe::Gepackt => b.ziele.first().map_or(String::new(), |a| tf!("„{}“ erstellt.", name(a))),
             Probe::Entpackt => match b.ziele.as_slice() {
                 [] => String::new(),
-                [eins] => format!("Entpackt nach „{}“.", name(eins)),
-                viele => format!("{} Archive entpackt.", viele.len()),
+                [eins] => tf!("Entpackt nach „{}“.", name(eins)),
+                viele => tn!(viele.len(), "1 Archiv entpackt.|{n} Archive entpackt."),
             },
             Probe::Schlagwort { name, dazu, neu, ueberall } => {
                 let n = b.erledigt;
-                let wo = match n {
-                    0 => return String::new(),
-                    1 if !ueberall => String::new(),
-                    1 => " an 1 Element".into(),
-                    n => format!(" an {n} Elementen"),
-                };
                 match (neu, dazu) {
-                    (Some(neu), _) => format!("Schlagwort „{name}“{wo} in „{neu}“ umbenannt."),
-                    (None, true) => format!("Schlagwort „{name}“{wo} vergeben."),
-                    (None, false) => format!("Schlagwort „{name}“{wo} entfernt."),
+                    _ if n == 0 => String::new(),
+                    (Some(neu), _) => tn!(
+                        n,
+                        "Schlagwort „{name}“ an 1 Element in „{neu}“ umbenannt.|\
+                         Schlagwort „{name}“ an {n} Elementen in „{neu}“ umbenannt.",
+                        name,
+                        neu
+                    ),
+                    (None, true) => tn!(
+                        n,
+                        "Schlagwort „{name}“ vergeben.|Schlagwort „{name}“ an {n} Elementen vergeben.",
+                        name
+                    ),
+                    (None, false) if *ueberall => tn!(
+                        n,
+                        "Schlagwort „{name}“ an 1 Element entfernt.|Schlagwort „{name}“ an {n} Elementen entfernt.",
+                        name
+                    ),
+                    (None, false) => tn!(
+                        n,
+                        "Schlagwort „{name}“ entfernt.|Schlagwort „{name}“ an {n} Elementen entfernt.",
+                        name
+                    ),
                 }
             }
         }

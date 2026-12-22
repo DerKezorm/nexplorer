@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
+use nex_core::{t, tf, tn};
 use serde_json::{json, Value};
 
 use crate::netzwerk::schluessel;
@@ -132,7 +133,7 @@ fn zugang_lesen() -> Value {
 }
 
 fn zugang_schreiben(wert: &Value) -> Result<(), String> {
-    let datei = speicherort().ok_or("Kein Ordner für Einstellungen gefunden.")?;
+    let datei = speicherort().ok_or(t!("Kein Ordner für Einstellungen gefunden."))?;
     if let Some(ordner) = datei.parent() {
         std::fs::create_dir_all(ordner).map_err(|e| e.to_string())?;
     }
@@ -154,28 +155,34 @@ fn merken(adresse: &str, konto: &str, schluessel_text: &str) -> Result<(), Strin
         schluessel::vergessen(&schluessel_name(alt));
     }
     if !schluessel::merken(&schluessel_name(adresse), "nexpaper", schluessel_text) {
-        return Err("Der Schlüsselbund des Systems nimmt den Schlüssel nicht an (secret-tool).".into());
+        return Err(t!("Der Schlüsselbund des Systems nimmt den Schlüssel nicht an (secret-tool).").into());
     }
     zugang_schreiben(&json!({ "adresse": adresse, "konto": konto, "tresor": 0 }))
 }
 
 fn fehlertext(f: &Fehler) -> String {
     let text = match f.code.as_str() {
-        "network" => "nexpaper ist nicht erreichbar.",
-        "no_key" => "nexpaper hat keinen Schlüssel geschickt.",
-        "not_nextrans" => "Unter dieser Adresse antwortet kein nexpaper.",
-        "unsupported_type" => "nexpaper nimmt nur PDF, Bilder und E-Rechnungen (XML).",
-        "too_large" => "zu groß für nexpaper.",
-        "storage_limit_reached" => "der Platz des Kontos ist voll.",
-        "upload_limit" => "zu viele Dateien in dieser Stunde. Versuch es später noch einmal.",
-        "unreadable" => "lässt sich nicht lesen.",
-        "not_found" => "Den gewählten Tresor gibt es nicht mehr. Wähl unter Einstellungen › Verbindungen einen anderen.",
-        "forbidden" => "In diesen Tresor darfst du nichts legen. Wähl unter Einstellungen › Verbindungen einen anderen.",
-        _ if f.status == 415 => "nexpaper nimmt nur PDF, Bilder und E-Rechnungen (XML).",
-        _ if f.status == 413 => "zu groß für nexpaper.",
-        _ if f.status == 401 => "nexpaper kennt dieses Gerät nicht mehr. Verbinde es unter Einstellungen › Verbindungen neu.",
-        _ if f.status > 0 => return format!("nexpaper antwortet mit {}.", f.status),
-        _ => "Das hat nicht geklappt.",
+        "network" => t!("nexpaper ist nicht erreichbar."),
+        "no_key" => t!("nexpaper hat keinen Schlüssel geschickt."),
+        "not_nextrans" => t!("Unter dieser Adresse antwortet kein nexpaper."),
+        "unsupported_type" => t!("nexpaper nimmt nur PDF, Bilder und E-Rechnungen (XML)."),
+        "too_large" => t!("zu groß für nexpaper."),
+        "storage_limit_reached" => t!("der Platz des Kontos ist voll."),
+        "upload_limit" => t!("zu viele Dateien in dieser Stunde. Versuch es später noch einmal."),
+        "unreadable" => t!("lässt sich nicht lesen."),
+        "not_found" => {
+            t!("Den gewählten Tresor gibt es nicht mehr. Wähl unter Einstellungen › Verbindungen einen anderen.")
+        }
+        "forbidden" => {
+            t!("In diesen Tresor darfst du nichts legen. Wähl unter Einstellungen › Verbindungen einen anderen.")
+        }
+        _ if f.status == 415 => t!("nexpaper nimmt nur PDF, Bilder und E-Rechnungen (XML)."),
+        _ if f.status == 413 => t!("zu groß für nexpaper."),
+        _ if f.status == 401 => {
+            t!("nexpaper kennt dieses Gerät nicht mehr. Verbinde es unter Einstellungen › Verbindungen neu.")
+        }
+        _ if f.status > 0 => return tf!("nexpaper antwortet mit {}.", f.status),
+        _ => t!("Das hat nicht geklappt."),
     };
     text.to_string()
 }
@@ -248,7 +255,7 @@ fn alles_senden(s: &Server, pfade: &[PathBuf], tresor: i32, gesendet: &AtomicU64
     let (mut da, mut doppelt, mut fehler) = (Vec::new(), 0, Vec::new());
     for p in pfade {
         if abbruch.load(Ordering::Relaxed) {
-            fehler.push("Abgebrochen.".to_string());
+            fehler.push(t!("Abgebrochen.").to_string());
             break;
         }
         let ergebnis = if p.is_dir() || !passt(p) { Err(Fehler::von("unsupported_type")) } else { datei_senden(s, p, tresor, gesendet, abbruch) };
@@ -258,31 +265,36 @@ fn alles_senden(s: &Server, pfade: &[PathBuf], tresor: i32, gesendet: &AtomicU64
                 doppelt += usize::from(schon);
             }
             Err(f) if f.code == "abgebrochen" => {
-                fehler.push("Abgebrochen.".to_string());
+                fehler.push(t!("Abgebrochen.").to_string());
                 break;
             }
             Err(f) if hoffnungslos(&f) => {
                 fehler.push(fehlertext(&f));
                 break;
             }
-            Err(f) => fehler.push(format!("„{}“: {}", name(p), fehlertext(&f))),
+            Err(f) => fehler.push(tf!("„{}“: {}", name(p), fehlertext(&f))),
         }
     }
     let mut text = match da.as_slice() {
         [] => String::new(),
-        [eine] => format!("„{eine}“ liegt jetzt im Eingang von nexpaper."),
-        viele => format!("{} Dateien liegen jetzt im Eingang von nexpaper.", viele.len()),
+        [eine] => tf!("„{eine}“ liegt jetzt im Eingang von nexpaper.", eine),
+        viele => tn!(
+            viele.len(),
+            "1 Datei liegt jetzt im Eingang von nexpaper.|{n} Dateien liegen jetzt im Eingang von nexpaper."
+        ),
     };
-    match doppelt {
-        0 => {}
-        _ if da.len() == 1 => text.push_str(" Dieselbe Datei gab es dort schon."),
-        1 => text.push_str(" Eine davon gab es dort schon."),
-        n => text.push_str(&format!(" {n} davon gab es dort schon.")),
+    if doppelt > 0 {
+        text.push(' ');
+        text.push_str(&if da.len() == 1 {
+            t!("Dieselbe Datei gab es dort schon.").to_string()
+        } else {
+            tn!(doppelt, "Eine davon gab es dort schon.|{n} davon gab es dort schon.")
+        });
     }
     let mehr = fehler.len().saturating_sub(3);
     fehler.truncate(3);
     if mehr > 0 {
-        fehler.push(format!("Und {mehr} weitere."));
+        fehler.push(tf!("Und {mehr} weitere.", mehr));
     }
     (text, fehler.join(" "))
 }
@@ -296,9 +308,9 @@ fn tresore_lesen(s: &Server) -> Result<Vec<Value>, Fehler> {
 
 fn hallo(adresse: &str) -> Result<(), String> {
     if adresse.is_empty() {
-        return Err("Trag die Adresse von nexpaper ein.".to_string());
+        return Err(t!("Trag die Adresse von nexpaper ein.").to_string());
     }
-    let kein = || Err("Unter dieser Adresse antwortet kein nexpaper.".to_string());
+    let kein = || Err(t!("Unter dieser Adresse antwortet kein nexpaper.").to_string());
     match nextrans::antwort(nextrans::agent().get(format!("{adresse}/api/app/1/hello")).header("X-Nex-App", nextrans::nex_app()).call()) {
         Ok(a) if a.json["app"] == "nexpaper" => Ok(()),
         Ok(_) => kein(),
@@ -336,16 +348,18 @@ impl qobject::Nexpaper {
     pub fn rueckmeldung(mut self: Pin<&mut Self>, adresse: &QString) {
         let adresse = adresse.to_string();
         let Some((server, state, verifier)) = self.as_mut().rust_mut().anmeldung.take() else {
-            self.verbindung(qs("Diese Anmeldung hat nexplorer nicht begonnen. Klick unter Einstellungen › Verbindungen \
-                                noch einmal auf „Verbinden“."));
+            self.verbindung(qs(t!(
+                "Diese Anmeldung hat nexplorer nicht begonnen. Klick unter Einstellungen › Verbindungen \
+                 noch einmal auf „Verbinden“."
+            )));
             return;
         };
         if nextrans::parameter(&adresse, "state").as_deref() != Some(state.as_str()) {
-            self.verbindung(qs("Die Rückmeldung passt nicht zur Anmeldung. Versuch es noch einmal."));
+            self.verbindung(qs(t!("Die Rückmeldung passt nicht zur Anmeldung. Versuch es noch einmal.")));
             return;
         }
         let Some(code) = nextrans::parameter(&adresse, "code").filter(|_| nextrans::parameter(&adresse, "error").is_none()) else {
-            self.verbindung(qs("Im Browser abgebrochen."));
+            self.verbindung(qs(t!("Im Browser abgebrochen.")));
             return;
         };
         let faden = self.qt_thread();
@@ -404,7 +418,8 @@ impl qobject::Nexpaper {
 
     pub fn senden(mut self: Pin<&mut Self>, pfade: &QString) {
         if *self.laeuft() {
-            self.fertig(QString::default(), qs("Nach nexpaper läuft schon eine Übertragung. Warte, bis sie fertig ist."));
+            let text = t!("Nach nexpaper läuft schon eine Übertragung. Warte, bis sie fertig ist.");
+            self.fertig(QString::default(), qs(text));
             return;
         }
         let pfade = nextrans::pfade_lesen(pfade);
@@ -430,11 +445,11 @@ impl qobject::Nexpaper {
         thread::spawn(move || {
             let seit = std::time::Instant::now();
             let (text, fehler) = match server() {
-                None => (String::new(), "Nicht mit nexpaper verbunden.".to_string()),
+                None => (String::new(), t!("Nicht mit nexpaper verbunden.").to_string()),
                 Some(s) => alles_senden(&s, &pfade, tresor, &gesendet, &abbruch),
             };
             zu_ende.store(true, Ordering::Relaxed);
-            nextrans::bescheid_geben("Hochladen zu nexpaper", &fehler, seit);
+            nextrans::bescheid_geben(t!("Hochladen zu nexpaper"), &fehler, seit);
             let _ = faden.queue(move |mut n: Pin<&mut qobject::Nexpaper>| {
                 n.as_mut().set_laeuft(false);
                 wach::halten(wach::Wer::Nexpaper, false);

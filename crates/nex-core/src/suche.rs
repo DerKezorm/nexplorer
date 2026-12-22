@@ -12,7 +12,8 @@
 //! `endung:pdf,docx`, `bewertung:>=3` (Sterne), `name:Rechnung` (enthält), `anfang:IMG` (beginnt mit), `-#Arbeit`
 //! (ohne dieses Schlagwort), `in:/ein/ordner` (mehrere erlaubt: dort statt im geöffneten Ordner suchen) und
 //! `modus:oder` (eine Regel genügt statt aller; die Wörter gelten immer). Das steht wie jedes Wort im Suchtext, so
-//! lassen sie sich speichern wie jede Suche.
+//! lassen sie sich speichern wie jede Suche. Jedes Wort davon geht auch auf Englisch (`type:images`, `modified:7d`,
+//! `size:>100mb`, `mode:any`), gleich in welcher Sprache nexplorer läuft; geschrieben wird es immer auf Deutsch.
 //!
 //! `inhalt:Wort` (auch `inhalt:"zwei Wörter"`, alle müssen vorkommen) sucht im Text der Dateien statt im Namen; was
 //! dafür gelesen wird, steht in `inhalt.rs`. Erst wenn alle anderen Regeln passen, wird eine Datei geöffnet, und auf
@@ -99,6 +100,39 @@ pub enum Vorab {
     Offen,
 }
 
+/// Das Merkmal einer Regel, wie es gespeichert wird, zu seinem (gefalteten) deutschen oder englischen Wort
+pub(crate) fn merkmal(wort: &str) -> &str {
+    match wort {
+        "kind" | "type" => "art",
+        "geandert" | "modified" | "changed" => "geaendert",
+        "created" => "erstellt",
+        "geoffnet" | "zugriff" | "opened" | "accessed" => "geoeffnet",
+        "ext" | "extension" => "endung",
+        "grosse" | "size" => "groesse",
+        "rating" => "bewertung",
+        "content" => "inhalt",
+        "beginnt" | "starts" | "begins" => "anfang",
+        w => w,
+    }
+}
+
+/// Die Einheit einer Zeitspanne, wie sie gespeichert wird: Stunden, Tage, Wochen, Monate (30 Tage), Jahre
+pub(crate) fn zeiteinheit(wort: &str) -> Option<&'static str> {
+    Some(match wort {
+        "h" | "std" | "stunde" | "stunden" | "hour" | "hours" => "h",
+        "t" | "tag" | "tage" | "tagen" | "d" | "day" | "days" => "t",
+        "w" | "wo" | "woche" | "wochen" | "week" | "weeks" => "w",
+        "m" | "mon" | "monat" | "monate" | "monaten" | "month" | "months" => "m",
+        "j" | "jahr" | "jahre" | "jahren" | "y" | "year" | "years" => "j",
+        _ => return None,
+    })
+}
+
+/// Sagt dieses Wort, dass eine Regel genügt?
+pub(crate) fn eine_genuegt(teil: &str) -> bool {
+    matches!(falten(teil).as_str(), "modus:oder" | "modus:any" | "mode:oder" | "mode:or" | "mode:any")
+}
+
 /// Arten für `art:`, nach der Endung (wie Finders „Art“). Mehrere `art:` heißen „eine davon“.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Art {
@@ -149,15 +183,17 @@ impl Art {
     pub(crate) fn von(wort: &str) -> Option<Art> {
         // Auch Einzahl und Englisch: „bild“, „image“, „folder“
         let w = match wort {
-            "bild" | "foto" | "fotos" | "images" | "image" => "bilder",
-            "video" | "film" | "filme" | "movies" => "videos",
-            "lied" | "lieder" | "audio" | "music" | "ton" => "musik",
-            "dokument" | "documents" | "document" | "docs" => "dokumente",
-            "tabelle" | "spreadsheets" => "tabellen",
-            "praesentation" | "prasentation" | "prasentationen" | "folien" | "slides" => "praesentationen",
-            "archiv" | "zip" => "archive",
-            "datei" | "files" | "file" => "dateien",
-            "folder" | "folders" => "ordner",
+            "bild" | "foto" | "fotos" | "image" | "images" | "photo" | "photos" | "picture" | "pictures" => "bilder",
+            "video" | "film" | "filme" | "films" | "movie" | "movies" => "videos",
+            "lied" | "lieder" | "ton" | "audio" | "music" | "song" | "songs" | "sound" | "sounds" => "musik",
+            "dokument" | "document" | "documents" | "doc" | "docs" => "dokumente",
+            "pdfs" => "pdf",
+            "tabelle" | "table" | "tables" | "spreadsheet" | "spreadsheets" | "sheet" | "sheets" => "tabellen",
+            "praesentation" | "prasentation" | "prasentationen" | "folie" | "folien" | "presentation" | "presentations"
+            | "slide" | "slides" | "slideshow" | "slideshows" => "praesentationen",
+            "archiv" | "archives" | "zip" => "archive",
+            "datei" | "file" | "files" => "dateien",
+            "folder" | "folders" | "directory" | "directories" => "ordner",
             w => w,
         };
         Art::ALLE.iter().find(|(_, n)| *n == w).map(|(a, _)| *a)
@@ -272,13 +308,12 @@ impl Zeitraum {
                 let stelle = w.find(|c: char| !c.is_ascii_digit())?;
                 let zahl: u64 = w[..stelle].parse().ok().filter(|&z| z > 0)?;
                 let tag = 86_400;
-                let einheit = match &w[stelle..] {
-                    "h" | "std" => 3_600,
-                    "t" | "d" | "tag" | "tage" => tag,
-                    "w" | "wo" | "wochen" => 7 * tag,
-                    "m" | "mon" | "monate" => 30 * tag,
-                    "j" | "y" | "jahr" | "jahre" => 365 * tag,
-                    _ => return None,
+                let einheit = match zeiteinheit(&w[stelle..])? {
+                    "h" => 3_600,
+                    "t" => tag,
+                    "w" => 7 * tag,
+                    "m" => 30 * tag,
+                    _ => 365 * tag,
                 };
                 Wann::Sekunden(zahl.saturating_mul(einheit))
             }
@@ -352,8 +387,8 @@ impl Kriterien {
         let gefaltet = falten(teil);
         let Some((schluessel, wert)) = gefaltet.split_once(':') else { return false };
         let wert = wert.trim();
-        match schluessel {
-            "art" | "kind" => match Art::von(wert) {
+        match merkmal(schluessel) {
+            "art" => match Art::von(wert) {
                 Some(a) => {
                     if !self.arten.contains(&a) {
                         self.arten.push(a);
@@ -362,10 +397,10 @@ impl Kriterien {
                 }
                 None => false,
             },
-            "geaendert" | "geandert" | "modified" => Zeitraum::von(wert).map(|z| self.geaendert = Some(z)).is_some(),
-            "erstellt" | "created" => Zeitraum::von(wert).map(|z| self.erstellt = Some(z)).is_some(),
-            "geoeffnet" | "geoffnet" | "opened" | "zugriff" => Zeitraum::von(wert).map(|z| self.geoeffnet = Some(z)).is_some(),
-            "endung" | "ext" | "extension" => {
+            "geaendert" => Zeitraum::von(wert).map(|z| self.geaendert = Some(z)).is_some(),
+            "erstellt" => Zeitraum::von(wert).map(|z| self.erstellt = Some(z)).is_some(),
+            "geoeffnet" => Zeitraum::von(wert).map(|z| self.geoeffnet = Some(z)).is_some(),
+            "endung" => {
                 let neu: Vec<String> = wert
                     .split([',', ';', ' '])
                     .map(|e| e.trim().trim_start_matches('.').to_string())
@@ -381,7 +416,7 @@ impl Kriterien {
                 }
                 true
             }
-            "bewertung" | "rating" => {
+            "bewertung" => {
                 let (art, zahl) = if let Some(r) = wert.strip_prefix(">=") {
                     ('>', r)
                 } else if let Some(r) = wert.strip_prefix("<=") {
@@ -417,17 +452,17 @@ impl Kriterien {
                 self.namen.push(wert.to_string());
                 true
             }
-            "inhalt" | "content" if !wert.is_empty() => {
+            "inhalt" if !wert.is_empty() => {
                 // Ungefaltet: „Müller“ soll auch „Mueller“ finden (inhalt.rs)
                 let roh = teil.split_once(':').map_or("", |(_, w)| w.trim());
                 self.inhalt.push(roh.to_lowercase());
                 true
             }
-            "anfang" | "beginnt" | "starts" if !wert.is_empty() => {
+            "anfang" if !wert.is_empty() => {
                 self.anfaenge.push(wert.to_string());
                 true
             }
-            "groesse" | "grosse" | "size" => {
+            "groesse" => {
                 let (mehr, rest) = match wert.strip_prefix('<') {
                     Some(r) => (false, r),
                     None => (true, wert.strip_prefix('>').unwrap_or(wert)),
@@ -573,7 +608,7 @@ impl Anfrage {
                 }
                 continue;
             }
-            if matches!(falten(&teil).as_str(), "modus:oder" | "mode:any") {
+            if eine_genuegt(&teil) {
                 irgendeine = true;
                 continue;
             }

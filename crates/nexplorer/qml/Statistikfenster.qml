@@ -19,19 +19,21 @@ QQC2.ApplicationWindow {
     signal oeffnen(string ordner)
 
     readonly property var daten: statistik.ergebnis ? JSON.parse(statistik.ergebnis) : null
-    readonly property var artNamen: ["Bilder", "Videos", "Musik", "Dokumente", "Archive", "Code", "Andere"]
+    readonly property var artNamen: [qsTr("Bilder"), qsTr("Videos"), qsTr("Musik"), qsTr("Dokumente"), qsTr("Archive"),
+        qsTr("Code"), qsTr("Andere")]
     readonly property var artSymbole: ["image", "film", "music", "file-text", "file-archive", "file-code", "file"]
     // Feste Farben, die hell wie dunkel zu unterscheiden sind; „Andere“ grau
     readonly property var artFarben: ["#e5a50a", "#e5484d", "#9b5de5", "#3e8ed0", "#a1785c", "#12a594",
                                       Qt.alpha(Kirigami.Theme.textColor, 0.35)]
-    readonly property var alterNamen: ["Letzte 7 Tage", "Letzte 30 Tage", "Letztes Jahr", "Letzte 5 Jahre", "Älter"]
+    readonly property var alterNamen: [qsTr("Letzte 7 Tage"), qsTr("Letzte 30 Tage"), qsTr("Letztes Jahr"),
+        qsTr("Letzte 5 Jahre"), qsTr("Älter")]
 
     width: Kirigami.Units.gridUnit * 46
     height: Kirigami.Units.gridUnit * 44
     minimumWidth: Kirigami.Units.gridUnit * 30
     minimumHeight: Kirigami.Units.gridUnit * 20
     color: Kirigami.Theme.backgroundColor
-    title: "Statistik: " + name(statistik.ordner)
+    title: qsTr("Statistik: %1").arg(name(statistik.ordner))
 
     function name(p) {
         return p ? (p.split("/").pop() || "/") : ""
@@ -42,18 +44,15 @@ QQC2.ApplicationWindow {
     function groesse(b) {
         return Qt.locale().formattedDataSize(b, 1)
     }
-    function zahl(n) {
-        return Number(n).toLocaleString(Qt.locale(), "f", 0)
-    }
     function anteil(b) {
         const g = daten ? daten.bytes : 0
         if (!g)
             return ""
         const p = b * 100 / g
-        return p > 0 && p < 1 ? "< 1 %" : Math.round(p) + " %"
+        return p > 0 && p < 1 ? qsTr("< 1 %") : qsTr("%1 %").arg(Math.round(p))
     }
     function dateienText(n) {
-        return n === 1 ? "1 Datei" : zahl(n) + " Dateien"
+        return qsTr("1 Datei|%Ln Dateien", "", n)
     }
 
     function erheben(ordner) {
@@ -99,7 +98,7 @@ QQC2.ApplicationWindow {
             Symbolknopf {
                 visible: fenster.stapel.length > 0
                 icon.source: "image://symbol/chevron-left"
-                beschriftung: "Zurück"
+                beschriftung: qsTr("Zurück")
                 kuerzel: "Alt+Links"
                 mitText: true
                 onClicked: fenster.zurueck()
@@ -119,12 +118,12 @@ QQC2.ApplicationWindow {
             }
             Symbolknopf {
                 icon.source: "image://symbol/folder-open"
-                beschriftung: "Im Hauptfenster öffnen"
+                beschriftung: qsTr("Im Hauptfenster öffnen")
                 onClicked: fenster.oeffnen(statistik.ordner)
             }
             Symbolknopf {
                 icon.source: "image://symbol/refresh-cw"
-                beschriftung: "Neu zählen"
+                beschriftung: qsTr("Neu zählen")
                 kuerzel: "F5"
                 onClicked: statistik.starten(statistik.ordner)
             }
@@ -142,13 +141,14 @@ QQC2.ApplicationWindow {
         }
         QQC2.Label {
             Layout.alignment: Qt.AlignHCenter
-            text: statistik.dateien > 0 ? fenster.dateienText(statistik.dateien) + ", " + fenster.groesse(statistik.bytes) + " …"
-                                        : "Zähle …"
+            text: statistik.dateien > 0
+                ? qsTr("%1, %2 …").arg(fenster.dateienText(statistik.dateien)).arg(fenster.groesse(statistik.bytes))
+                : qsTr("Zähle …")
             font.features: { "tnum": 1 }
         }
         QQC2.Button {
             Layout.alignment: Qt.AlignHCenter
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             onClicked: statistik.abbrechen()
         }
     }
@@ -158,7 +158,7 @@ QQC2.ApplicationWindow {
         width: parent.width - Kirigami.Units.gridUnit * 4
         visible: !statistik.laeuft && statistik.fehler !== ""
         icon.source: "image://symbol/circle-alert"
-        text: "Keine Statistik"
+        text: qsTr("Keine Statistik")
         explanation: Darstellung.klartext(statistik.fehler)
     }
 
@@ -189,8 +189,8 @@ QQC2.ApplicationWindow {
                     font.weight: Font.DemiBold
                 }
                 QQC2.Label {
-                    text: !spalte.d ? "" : fenster.dateienText(spalte.d.dateien) + " in "
-                        + (spalte.d.ordner === 1 ? "1 Ordner" : fenster.zahl(spalte.d.ordner) + " Ordnern")
+                    text: !spalte.d ? "" : qsTr("%1 in %2").arg(fenster.dateienText(spalte.d.dateien))
+                        .arg(qsTr("1 Ordner|%Ln Ordnern", "", spalte.d.ordner))
                     opacity: 0.7
                 }
                 QQC2.Label {
@@ -205,10 +205,12 @@ QQC2.ApplicationWindow {
                             return ""
                         const teile = []
                         if (d.unlesbar)
-                            teile.push(d.unlesbar === 1 ? "1 Element war nicht lesbar" : fenster.zahl(d.unlesbar) + " Elemente waren nicht lesbar")
+                            teile.push(qsTr("1 Element war nicht lesbar|%Ln Elemente waren nicht lesbar", "",
+                                            d.unlesbar))
                         if (d.uebersprungen)
-                            teile.push(d.uebersprungen === 1 ? "1 Netzfreigabe oder Systembereich nicht mitgezählt"
-                                                             : fenster.zahl(d.uebersprungen) + " Netzfreigaben oder Systembereiche nicht mitgezählt")
+                            teile.push(qsTr("1 Netzfreigabe oder Systembereich nicht mitgezählt|"
+                                            + "%Ln Netzfreigaben oder Systembereiche nicht mitgezählt", "",
+                                            d.uebersprungen))
                         return teile.join(" · ")
                     }
                 }
@@ -277,7 +279,7 @@ QQC2.ApplicationWindow {
 
             // Was am meisten Platz braucht
             Abschnitt {
-                titel: "Am größten darin"
+                titel: qsTr("Am größten darin")
                 visible: spalte.d && spalte.d.inhalt.length > 0
                 Repeater {
                     model: spalte.d ? spalte.d.inhalt.slice(0, 20) : []
@@ -287,7 +289,7 @@ QQC2.ApplicationWindow {
                         name: modelData[0]
                         bytes: modelData[2]
                         nebenbei: modelData[1] ? fenster.dateienText(modelData[3]) : ""
-                        hinweis: modelData[1] ? "Statistik dieses Ordners" : "Im Ordner zeigen"
+                        hinweis: modelData[1] ? qsTr("Statistik dieses Ordners") : qsTr("Im Ordner zeigen")
                         onGewaehlt: {
                             const pfad = statistik.ordner.replace(/\/$/, "") + "/" + modelData[0]
                             if (modelData[1])
@@ -299,14 +301,14 @@ QQC2.ApplicationWindow {
                 }
                 QQC2.Label {
                     visible: spalte.d && spalte.d.inhalt.length > 20
-                    text: spalte.d ? "und " + fenster.zahl(spalte.d.inhalt.length - 20) + " weitere" : ""
+                    text: visible ? qsTr("und 1 weitere|und %Ln weitere", "", spalte.d.inhalt.length - 20) : ""
                     opacity: 0.7
                 }
             }
 
             // Die größten Dateien, auch tief darin
             Abschnitt {
-                titel: "Größte Dateien"
+                titel: qsTr("Größte Dateien")
                 visible: spalte.d && spalte.d.groesste.length > 0
                 Repeater {
                     model: spalte.d ? spalte.d.groesste.slice(0, 15) : []
@@ -318,7 +320,7 @@ QQC2.ApplicationWindow {
                         nebenbei: rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : ""
                         bytes: modelData[1]
                         bezug: spalte.d.groesste[0][1]
-                        hinweis: "Im Ordner zeigen"
+                        hinweis: qsTr("Im Ordner zeigen")
                         onGewaehlt: fenster.zeigen(modelData[0])
                     }
                 }
@@ -331,7 +333,7 @@ QQC2.ApplicationWindow {
                 columnSpacing: 0
                 rowSpacing: Kirigami.Units.gridUnit
                 Abschnitt {
-                    titel: "Zuletzt geändert"
+                    titel: qsTr("Zuletzt geändert")
                     Layout.preferredWidth: 1
                     Layout.alignment: Qt.AlignTop
                     visible: spalte.d && spalte.d.dateien > 0
@@ -349,7 +351,7 @@ QQC2.ApplicationWindow {
                     }
                 }
                 Abschnitt {
-                    titel: "Nach Endung"
+                    titel: qsTr("Nach Endung")
                     Layout.preferredWidth: 1
                     Layout.alignment: Qt.AlignTop
                     visible: spalte.d && spalte.d.endungen.length > 0
@@ -357,7 +359,7 @@ QQC2.ApplicationWindow {
                         model: spalte.d ? spalte.d.endungen : []
                         delegate: Balkenzeile {
                             required property var modelData
-                            name: modelData[0] ? "." + modelData[0] : "ohne Endung"
+                            name: modelData[0] ? "." + modelData[0] : qsTr("ohne Endung")
                             bytes: modelData[1]
                             bezug: spalte.d.bytes
                             nebenbei: fenster.dateienText(modelData[2])

@@ -27,7 +27,8 @@ QQC2.ScrollView {
 
     readonly property var quellen: JSON.parse(Netzwerk.quellen())
     readonly property var aepfel: Geraete.stand < 0 ? [] : JSON.parse(Geraete.liste()).filter(g => g.apfel)
-    readonly property string keinApfel: "Kein iPhone oder iPad gefunden. Entsperr es, steck es neu ein und tippe darauf auf „Vertrauen“."
+    readonly property string keinApfel: qsTr("Kein iPhone oder iPad gefunden. Entsperr es, steck es neu ein und tippe "
+                                             + "darauf auf „Vertrauen“.")
     onAepfelChanged: if (aepfel.length > 0 && fehler === keinApfel) fehler = ""
 
     function auffrischen() {
@@ -128,7 +129,7 @@ QQC2.ScrollView {
                 QQC2.Label {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
-                    text: kachel.laeuft ? "Öffnet … (Klick bricht ab)" : kachel.zeile
+                    text: kachel.laeuft ? qsTr("Öffnet … (Klick bricht ab)") : kachel.zeile
                     elide: Text.ElideRight
                     maximumLineCount: 2
                     wrapMode: Text.Wrap
@@ -159,11 +160,11 @@ QQC2.ScrollView {
             Kirigami.Heading {
                 Layout.fillWidth: true
                 level: 2
-                text: "Netzwerk"
+                text: qsTr("Netzwerk")
             }
             Symbolknopf {
                 icon.source: "image://symbol/refresh-cw"
-                beschriftung: "Neu suchen"
+                beschriftung: qsTr("Neu suchen")
                 enabled: !Netzwerk.sucht
                 onClicked: ansicht.auffrischen()
             }
@@ -183,7 +184,7 @@ QQC2.ScrollView {
         // ── Im Netz gefunden ──
         QQC2.Label {
             Layout.leftMargin: Kirigami.Units.largeSpacing * 2
-            text: "Im Netz gefunden"
+            text: qsTr("Im Netz gefunden")
             font.weight: Font.DemiBold
             opacity: 0.7
         }
@@ -193,9 +194,9 @@ QQC2.ScrollView {
             visible: ansicht.funde.length === 0
             wrapMode: Text.Wrap
             opacity: 0.7
-            text: !ansicht.gesucht || Netzwerk.sucht ? "Sucht im Netz …"
-                : "Kein Server hat sich gemeldet (gesucht wird über Avahi nach SMB, SFTP und WebDAV). Mit + bei "
-                  + "„Netzwerk“ in der Seitenleiste lässt sich einer von Hand eintragen."
+            text: !ansicht.gesucht || Netzwerk.sucht ? qsTr("Sucht im Netz …")
+                : qsTr("Kein Server hat sich gemeldet (gesucht wird über Avahi nach SMB, SFTP und WebDAV). Mit + bei "
+                       + "„Netzwerk“ in der Seitenleiste lässt sich einer von Hand eintragen.")
         }
         Flow {
             Layout.fillWidth: true
@@ -219,7 +220,7 @@ QQC2.ScrollView {
         QQC2.Label {
             Layout.leftMargin: Kirigami.Units.largeSpacing * 2
             Layout.topMargin: Kirigami.Units.largeSpacing
-            text: "Geräte und Dienste"
+            text: qsTr("Geräte und Dienste")
             font.weight: Font.DemiBold
             opacity: 0.7
         }
@@ -246,15 +247,15 @@ QQC2.ScrollView {
                     required property var modelData
                     symbol: modelData.apfel === "iPad" ? "tablet" : "smartphone"
                     titel: modelData.name
-                    zeile: modelData.apfel + " am USB-Kabel"
+                    zeile: qsTr("%1 am USB-Kabel").arg(modelData.apfel)
                     onClicked: ansicht.geraetOeffnen(modelData)
                 }
             }
             Kachel {
                 visible: ansicht.aepfel.length === 0
                 symbol: "smartphone"
-                titel: "Apple-Geräte"
-                zeile: "iPhone und iPad am USB-Kabel"
+                titel: qsTr("Apple-Geräte")
+                zeile: qsTr("iPhone und iPad am USB-Kabel")
                 onClicked: ansicht.fehler = ansicht.keinApfel
             }
             Repeater {
@@ -276,7 +277,7 @@ QQC2.ScrollView {
             visible: ansicht.quellen.length === 0
             wrapMode: Text.Wrap
             opacity: 0.7
-            text: "Für freigegebene Ordner im Netz fehlt das Paket „kio-extras“."
+            text: qsTr("Für freigegebene Ordner im Netz fehlt das Paket „kio-extras“.")
         }
         Item { Layout.fillHeight: true }
     }

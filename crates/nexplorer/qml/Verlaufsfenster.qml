@@ -34,7 +34,8 @@ QQC2.ApplicationWindow {
         const d = new Date(ms), heute = new Date()
         const mitternacht = t => new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime()
         const tage = Math.round((mitternacht(heute) - mitternacht(d)) / 86400000)
-        return tage === 0 ? "Heute" : tage === 1 ? "Gestern" : Qt.locale().toString(d, "dddd, d. MMMM yyyy")
+        return tage === 0 ? qsTr("Heute") : tage === 1 ? qsTr("Gestern")
+            : Qt.locale().toString(d, qsTr("dddd, d. MMMM yyyy"))
     }
     function ordnerVon(p) {
         return p.slice(0, p.lastIndexOf("/")) || "/"
@@ -43,9 +44,9 @@ QQC2.ApplicationWindow {
     function wohin(e) {
         const orte = seite => {
             const alle = e.dateien.map(d => d[seite]).filter(p => p).map(ordnerVon)
-            return alle.length === 0 ? "" : alle.every(o => o === alle[0]) ? kurz(alle[0]) : "mehrere Ordner"
+            return alle.length === 0 ? "" : alle.every(o => o === alle[0]) ? kurz(alle[0]) : qsTr("mehrere Ordner")
         }
-        const von = orte(0), nach = e.papierkorb ? "Papierkorb" : orte(1)
+        const von = orte(0), nach = e.papierkorb ? qsTr("Papierkorb") : orte(1)
         return von && nach && von !== nach ? von + " → " + nach : nach || von
     }
     function zeigen(pfad) {
@@ -74,7 +75,7 @@ QQC2.ApplicationWindow {
     minimumWidth: Kirigami.Units.gridUnit * 24
     minimumHeight: Kirigami.Units.gridUnit * 14
     color: Kirigami.Theme.backgroundColor
-    title: "Verlauf"
+    title: qsTr("Verlauf")
 
     function kurz(p) {
         return heim && (p === heim || p.startsWith(heim + "/")) ? "~" + p.slice(heim.length) : p
@@ -83,9 +84,9 @@ QQC2.ApplicationWindow {
     function wann(ms) {
         const sekunden = (Date.now() - ms) / 1000
         if (sekunden < 60)
-            return "gerade eben"
+            return qsTr("gerade eben")
         if (sekunden < 3600)
-            return "vor " + Math.round(sekunden / 60) + " Min."
+            return qsTr("vor 1 Min.|vor %Ln Min.", "", Math.round(sekunden / 60))
         return Qt.locale().toString(new Date(ms), "HH:mm")
     }
 
@@ -165,7 +166,7 @@ QQC2.ApplicationWindow {
                     Symbolknopf {
                         mitText: true
                         icon.source: "image://symbol/" + (abschnitt.rueckgaengig ? "undo-2" : "redo-2")
-                        beschriftung: abschnitt.rueckgaengig ? "Rückgängig" : "Wiederholen"
+                        beschriftung: abschnitt.rueckgaengig ? qsTr("Rückgängig") : qsTr("Wiederholen")
                         onClicked: fenster.umkehren(zeile.modelData, abschnitt.rueckgaengig, zeile.index === 0)
                     }
                 }
@@ -178,7 +179,7 @@ QQC2.ApplicationWindow {
         Segmente {
             id: reiter
             anchors { fill: parent; margins: Kirigami.Units.largeSpacing }
-            namen: ["Rückgängig machen", "Protokoll"]
+            namen: [qsTr("Rückgängig machen"), qsTr("Protokoll")]
             onCurrentIndexChanged: {
                 if (currentIndex === 1) {
                     fenster.protokollLesen()
@@ -198,7 +199,7 @@ QQC2.ApplicationWindow {
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.largeSpacing
             Layout.rightMargin: Kirigami.Units.largeSpacing
-            placeholderText: "Datei, Ordner oder Aktion suchen …"
+            placeholderText: qsTr("Datei, Ordner oder Aktion suchen …")
             onTextChanged: lesenGleich.restart()
         }
         Kirigami.InlineMessage {
@@ -207,10 +208,10 @@ QQC2.ApplicationWindow {
             Layout.rightMargin: Kirigami.Units.largeSpacing
             visible: fenster.leerenFragen
             type: Kirigami.MessageType.Warning
-            text: "Das ganze Protokoll löschen? Deine Dateien betrifft das nicht."
+            text: qsTr("Das ganze Protokoll löschen? Deine Dateien betrifft das nicht.")
             actions: [
                 Kirigami.Action {
-                    text: "Protokoll löschen"
+                    text: qsTr("Protokoll löschen")
                     onTriggered: {
                         Auftragsliste.protokollLeeren()
                         fenster.leerenFragen = false
@@ -218,7 +219,7 @@ QQC2.ApplicationWindow {
                     }
                 },
                 Kirigami.Action {
-                    text: "Abbrechen"
+                    text: qsTr("Abbrechen")
                     onTriggered: fenster.leerenFragen = false
                 }
             ]
@@ -276,8 +277,10 @@ QQC2.ApplicationWindow {
                                     font: Kirigami.Theme.smallFont
                                     opacity: 0.7
                                     textFormat: Text.PlainText
-                                    text: [fenster.wohin(eintrag.modelData), eintrag.modelData.abgebrochen ? "abgebrochen" : "",
-                                           eintrag.modelData.fehler === 1 ? "1 Fehler" : eintrag.modelData.fehler > 1 ? eintrag.modelData.fehler + " Fehler" : ""]
+                                    text: [fenster.wohin(eintrag.modelData),
+                                           eintrag.modelData.abgebrochen ? qsTr("abgebrochen") : "",
+                                           eintrag.modelData.fehler > 0
+                                           ? qsTr("1 Fehler|%Ln Fehler", "", eintrag.modelData.fehler) : ""]
                                           .filter(t => t).join(" · ")
                                 }
                             }
@@ -312,7 +315,7 @@ QQC2.ApplicationWindow {
                             }
                             Symbolknopf {
                                 icon.source: "image://symbol/folder-open"
-                                beschriftung: "Im Ordner zeigen"
+                                beschriftung: qsTr("Im Ordner zeigen")
                                 onClicked: fenster.zeigen(dateizeile.pfad)
                             }
                         }
@@ -323,7 +326,8 @@ QQC2.ApplicationWindow {
                         Layout.bottomMargin: Kirigami.Units.smallSpacing
                         font: Kirigami.Theme.smallFont
                         opacity: 0.7
-                        text: "und " + (eintrag.modelData.anzahl - eintrag.modelData.dateien.length) + " weitere"
+                        text: visible ? qsTr("und 1 weitere|und %Ln weitere", "",
+                                             eintrag.modelData.anzahl - eintrag.modelData.dateien.length) : ""
                     }
                 }
                 Kirigami.PlaceholderMessage {
@@ -331,8 +335,9 @@ QQC2.ApplicationWindow {
                     width: parent.width - 4 * Kirigami.Units.gridUnit
                     visible: protokollListe.count === 0
                     icon.source: "image://symbol/file-clock"
-                    text: protokollSuche.text !== "" ? "Nichts gefunden" : "Noch nichts aufgeschrieben"
-                    explanation: fenster.einstellungen.protokoll ? "" : "Das Protokoll ist in den Einstellungen unter „Allgemein“ ausgeschaltet."
+                    text: protokollSuche.text !== "" ? qsTr("Nichts gefunden") : qsTr("Noch nichts aufgeschrieben")
+                    explanation: fenster.einstellungen.protokoll ? "" : qsTr("Das Protokoll ist in den Einstellungen "
+                        + "unter „Allgemein“ ausgeschaltet.")
                 }
             }
         }
@@ -345,12 +350,12 @@ QQC2.ApplicationWindow {
                 wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
-                text: "Nur zum Nachsehen, nur auf diesem Rechner. Nach 90 Tagen fällt ein Eintrag weg."
-                      + (protokollListe.count === 500 ? " Gezeigt sind die neuesten 500." : "")
+                text: qsTr("Nur zum Nachsehen, nur auf diesem Rechner. Nach 90 Tagen fällt ein Eintrag weg.")
+                      + (protokollListe.count === 500 ? " " + qsTr("Gezeigt sind die neuesten 500.") : "")
             }
             Symbolknopf {
                 icon.source: "image://symbol/trash-2"
-                beschriftung: "Protokoll löschen …"
+                beschriftung: qsTr("Protokoll löschen …")
                 enabled: protokollListe.count > 0
                 onClicked: fenster.leerenFragen = true
             }
@@ -374,16 +379,16 @@ QQC2.ApplicationWindow {
                 visible: fenster.frage !== null
                 type: Kirigami.MessageType.Warning
                 text: Darstellung.klartext(fenster.frage
-                      ? "Nach " + fenster.frage.text
-                        + (fenster.frage.spaeter.length === 1 ? " hat ein späterer Schritt"
-                                                              : " haben " + fenster.frage.spaeter.length + " spätere Schritte")
-                        + " dieselben Dateien berührt: "
-                        + fenster.frage.spaeter.join(", ")
-                        + ". Rückgängig macht nur, was noch geht, und überschreibt nichts."
+                      ? Sprache.fuellen(qsTr("Nach %1 hat ein späterer Schritt dieselben Dateien berührt: %2.|"
+                                             + "Nach %1 haben %Ln spätere Schritte dieselben Dateien berührt: %2.", "",
+                                             fenster.frage.spaeter.length),
+                                        [fenster.frage.text, fenster.frage.spaeter.join(", ")])
+                        + " " + qsTr("Rückgängig macht nur, was noch geht, und überschreibt nichts.")
                       : "")
                 actions: [
                     Kirigami.Action {
-                        text: fenster.frage && fenster.frage.rueckgaengig ? "Trotzdem rückgängig" : "Trotzdem wiederholen"
+                        text: fenster.frage && fenster.frage.rueckgaengig ? qsTr("Trotzdem rückgängig")
+                                                                          : qsTr("Trotzdem wiederholen")
                         onTriggered: {
                             const f = fenster.frage
                             fenster.frage = null
@@ -391,19 +396,19 @@ QQC2.ApplicationWindow {
                         }
                     },
                     Kirigami.Action {
-                        text: "Abbrechen"
+                        text: qsTr("Abbrechen")
                         onTriggered: fenster.frage = null
                     }
                 ]
             }
 
             Abschnitt {
-                titel: "Lässt sich rückgängig machen"
+                titel: qsTr("Lässt sich rückgängig machen")
                 eintraege: fenster.daten.rueck
                 rueckgaengig: true
             }
             Abschnitt {
-                titel: "Zurückgenommen"
+                titel: qsTr("Zurückgenommen")
                 eintraege: fenster.daten.vor
                 rueckgaengig: false
             }
@@ -413,9 +418,9 @@ QQC2.ApplicationWindow {
                 Layout.topMargin: Kirigami.Units.gridUnit * 4
                 visible: fenster.daten.rueck.length === 0 && fenster.daten.vor.length === 0
                 icon.source: "image://symbol/rotate-ccw-clock"
-                text: "Noch nichts geschehen"
-                explanation: "Kopieren, Verschieben, Umbenennen, Wegwerfen und alles andere, was sich zurücknehmen lässt, "
-                             + "steht hier, solange nexplorer läuft."
+                text: qsTr("Noch nichts geschehen")
+                explanation: qsTr("Kopieren, Verschieben, Umbenennen, Wegwerfen und alles andere, was sich "
+                    + "zurücknehmen lässt, steht hier, solange nexplorer läuft.")
             }
 
             QQC2.Label {
@@ -425,7 +430,8 @@ QQC2.ApplicationWindow {
                 wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
-                text: "Die letzten 100 Schritte dieser Sitzung. Endgültig Gelöschtes kommt nicht wieder und steht nur im Protokoll."
+                text: qsTr("Die letzten 100 Schritte dieser Sitzung. Endgültig Gelöschtes kommt nicht wieder und "
+                    + "steht nur im Protokoll.")
             }
         }
     }

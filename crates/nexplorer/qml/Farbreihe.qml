@@ -13,7 +13,7 @@ Flow {
     // [[#rrggbb, Name], …]
     property var farben: []
     property string farbe: ""
-    property string titel: "Farbe"
+    property string titel: qsTr("Farbe")
     signal gewaehlt(string farbe)
 
     spacing: Kirigami.Units.smallSpacing
@@ -63,11 +63,11 @@ Flow {
     Kreis {
         visible: reihe.eigene
         ton: reihe.eigene ? reihe.farbe : "#000000"
-        tipp: "Eigene Farbe"
+        tipp: qsTr("Eigene Farbe")
     }
     Symbolknopf {
         icon.source: "image://symbol/palette"
-        beschriftung: "Eigene Farbe …"
+        beschriftung: qsTr("Eigene Farbe …")
         onClicked: {
             wahl.selectedColor = reihe.farbe || "#3daee9"
             wahl.open()

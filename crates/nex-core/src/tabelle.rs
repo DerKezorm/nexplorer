@@ -7,6 +7,7 @@ use std::process::Command;
 
 use crate::begrenzt;
 use crate::inhalt::entitaeten;
+use crate::{sprache, t, tf};
 
 pub const ZEILEN: usize = 1000;
 pub const SPALTEN: usize = 60;
@@ -230,18 +231,14 @@ fn datum(tage: i64) -> String {
     let m = (5 * im_jahr + 2) / 153;
     let tag = im_jahr - (153 * m + 2) / 5 + 1;
     let monat = if m < 10 { m + 3 } else { m - 9 };
-    format!("{tag:02}.{monat:02}.{}", j + aera * 400 + i64::from(monat <= 2))
+    let jahr = j + aera * 400 + i64::from(monat <= 2);
+    let (tag, monat) = (format!("{tag:02}"), format!("{monat:02}"));
+    tf!("{tag}.{monat}.{jahr}", tag, monat, jahr)
 }
 
-fn tausender(ziffern: &str) -> String {
-    let mut aus = String::new();
-    for (i, z) in ziffern.chars().enumerate() {
-        if i > 0 && (ziffern.len() - i).is_multiple_of(3) {
-            aus.push('.');
-        }
-        aus.push(z);
-    }
-    aus
+/// „-1234.5“ mit dem Komma der Sprache
+fn mit_komma(text: &str) -> String {
+    text.replace('.', sprache::dezimal(0.0, 1).trim_matches('0'))
 }
 
 fn zahl(roh: &str, f: Format, ab_1904: bool) -> String {
@@ -261,16 +258,17 @@ fn zahl(roh: &str, f: Format, ab_1904: bool) -> String {
     let wert = if f.prozent { wert * 100.0 } else { wert };
     let text = match f.stellen {
         Some(n) => format!("{wert:.n$}"),
-        None if wert != 0.0 && !(1e-9..1e15).contains(&wert.abs()) => return roh.replace('.', ","),
+        None if wert != 0.0 && !(1e-9..1e15).contains(&wert.abs()) => return mit_komma(roh),
         // 0.30000000000000004 ist 0,3
         None => format!("{wert:.9}").trim_end_matches('0').trim_end_matches('.').to_string(),
     };
     let (minus, text) = text.strip_prefix('-').map_or(("", text.as_str()), |t| ("-", t));
     let (ganz, nach) = text.split_once('.').unwrap_or((text, ""));
     // Ohne eigenes Format keine Tausenderpunkte: Es kann eine Jahreszahl oder Kundennummer sein
-    let ganz = if f.stellen.is_some() && (f.euro || !nach.is_empty()) { tausender(ganz) } else { ganz.to_string() };
-    let komma = if nach.is_empty() { "" } else { "," };
-    format!("{minus}{ganz}{komma}{nach}{}", if f.prozent { " %" } else if f.euro { " €" } else { "" })
+    let punkte = f.stellen.is_some() && (f.euro || !nach.is_empty());
+    let ganz = ganz.parse::<u64>().ok().filter(|_| punkte).map_or_else(|| ganz.to_string(), sprache::zahl);
+    let nach = if nach.is_empty() { String::new() } else { mit_komma(&format!(".{nach}")) };
+    format!("{minus}{ganz}{nach}{}", if f.prozent { " %" } else if f.euro { " €" } else { "" })
 }
 
 /// Alle Texte, auf die Zellen verweisen
@@ -337,7 +335,7 @@ fn blatt(xml: &str, texte: &[String], formate: &[Format], ab_1904: bool) -> (Vec
             ("c", true) => {
                 let text = match art.as_str() {
                     "s" => wert.trim().parse::<usize>().ok().and_then(|i| texte.get(i)).cloned().unwrap_or_default(),
-                    "b" => if wert.trim() == "1" { "WAHR".into() } else { "FALSCH".into() },
+                    "b" => if wert.trim() == "1" { t!("WAHR").into() } else { t!("FALSCH").into() },
                     "" | "n" => if wert.trim().is_empty() { String::new() } else { zahl(&wert, format, ab_1904) },
                     _ => einzeilig(&wert),
                 };

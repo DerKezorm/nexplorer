@@ -15,7 +15,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QString, QStringList};
 use nex_core::aufraeumen::{self, Auswahl, Ergebnis, Rahmen};
 use nex_core::duplikate::{self, Behalten, Kandidat};
-use nex_core::{adresse, netz};
+use nex_core::{adresse, netz, t};
 use serde_json::{json, Value};
 
 /// So viele Gruppen von Duplikaten gehen höchstens an die Oberfläche (die mit dem meisten verschwendeten Platz)
@@ -231,7 +231,7 @@ impl qobject::Aufraeumen {
         if self.laeuft {
             self.as_mut().set_laeuft(false);
             if self.ergebnis.is_empty() {
-                self.as_mut().set_fehler(QString::from("Abgebrochen."));
+                self.as_mut().set_fehler(QString::from(t!("Abgebrochen.")));
             }
         }
         self.duplikate_abbrechen();
@@ -282,7 +282,7 @@ impl qobject::Aufraeumen {
         }
         if self.duplikate_laeuft {
             self.as_mut().set_duplikate_laeuft(false);
-            self.as_mut().set_duplikate_fehler(QString::from("Abgebrochen."));
+            self.as_mut().set_duplikate_fehler(QString::from(t!("Abgebrochen.")));
         }
     }
 

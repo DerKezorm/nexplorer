@@ -22,6 +22,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::dateiop::{entfernen, fehlertext, gleicher_inhalt, umbenennen_sicher, Melder};
 use crate::verbindung::{nicht_da, stoerung, Unbestaetigt};
+use crate::{t, tf};
 
 /// Stücke für copy_file_range: groß genug für Tempo, klein genug, dass Pause und Abbruch sofort greifen
 const STUECK: u64 = 8 << 20;
@@ -283,7 +284,7 @@ fn eines_klaeren(melder: &mut Melder, u: &Unbestaetigt) -> io::Result<()> {
     if let Some(fertig) = u.ordner {
         match fs::symlink_metadata(&u.ziel) {
             Ok(d) if d.is_dir() => return Ok(()),
-            Ok(_) => return Err(satz("am Ziel liegt dort jetzt etwas anderes")),
+            Ok(_) => return Err(satz(t!("am Ziel liegt dort jetzt etwas anderes"))),
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(e) => return Err(e),
         }
@@ -309,7 +310,7 @@ fn eines_klaeren(melder: &mut Melder, u: &Unbestaetigt) -> io::Result<()> {
         // jemand geändert hat
         let zeit = fs::symlink_metadata(&u.quelle)?.mtime();
         if !d.is_file() || (d.len() > 0 && (d.mtime() - zeit).abs() > 2) {
-            return Err(satz("liegt am Ziel anders, als es kopiert wurde"));
+            return Err(satz(t!("liegt am Ziel anders, als es kopiert wurde")));
         }
     }
     if dorthin.symlink_metadata().is_ok() {
@@ -423,7 +424,7 @@ fn satz(text: &str) -> io::Error {
 
 /// Beim nächsten Versuch kann es gehen
 fn halb_gelesen() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, "ließ sich nicht ganz lesen")
+    io::Error::new(io::ErrorKind::InvalidData, t!("ließ sich nicht ganz lesen"))
 }
 
 /// Ein Eintrag, von dem noch nichts am Ziel liegt; nur ein Abbruch beendet alles
@@ -434,8 +435,8 @@ fn nur_dieser(e: io::Error) -> Fehlschlag {
 /// Fehler beim Anlegen, die sonst niemand versteht
 fn anlegen_fehler(e: io::Error) -> io::Error {
     match e.raw_os_error() {
-        Some(libc::EEXIST) => satz("gibt es am Ziel schon (vielleicht nur anders groß geschrieben)"),
-        Some(libc::EINVAL | libc::EILSEQ) => satz("diesen Namen nimmt das Laufwerk nicht an"),
+        Some(libc::EEXIST) => satz(t!("gibt es am Ziel schon (vielleicht nur anders groß geschrieben)")),
+        Some(libc::EINVAL | libc::EILSEQ) => satz(t!("diesen Namen nimmt das Laufwerk nicht an")),
         _ => e,
     }
 }
@@ -483,7 +484,7 @@ impl Kopierer<'_, '_> {
         } else if typ.is_file() {
             self.datei(quelle, ziel)
         } else {
-            Err(satz("Gerätedateien, Sockets und FIFOs kopiert nexplorer nicht"))
+            Err(satz(t!("Gerätedateien, Sockets und FIFOs kopiert nexplorer nicht")))
         };
         match ergebnis {
             Ok(knoten) => {
@@ -529,7 +530,9 @@ impl Kopierer<'_, '_> {
             Ok(())
         });
         angelegt.map_err(|e| match e.raw_os_error() {
-            Some(libc::EPERM | libc::EOPNOTSUPP | libc::ENOSYS) => satz("Dieses Laufwerk kann keine Verknüpfungen speichern"),
+            Some(libc::EPERM | libc::EOPNOTSUPP | libc::ENOSYS) => {
+                satz(t!("Dieses Laufwerk kann keine Verknüpfungen speichern"))
+            }
             _ => anlegen_fehler(e),
         })?;
         self.melder.stand.dateien += 1;
@@ -544,7 +547,7 @@ impl Kopierer<'_, '_> {
 
     fn ordner(&mut self, quelle: &Path, ziel: &Path, daten: &fs::Metadata) -> Result<Knoten, Fehlschlag> {
         if self.eigen == Some((daten.dev(), daten.ino())) {
-            return Err(Fehlschlag::Dieser(satz("ein Ordner kann nicht in sich selbst landen")));
+            return Err(Fehlschlag::Dieser(satz(t!("ein Ordner kann nicht in sich selbst landen"))));
         }
         // Erst nachsehen, ob er sich lesen lässt: sonst entstünde ein leerer Ordner, der wie eine Kopie aussieht
         // Gleich ganz: Fällt das Laufwerk später weg, endete die Liste sonst mittendrin
@@ -592,7 +595,7 @@ impl Kopierer<'_, '_> {
                     }
                 }
                 Err(Fehlschlag::Dieser(f)) => {
-                    self.fehler.push(format!("„{}“: {}", kurz(&pfad, self.oben), fehlertext(&f)));
+                    self.fehler.push(tf!("„{}“: {}", kurz(&pfad, self.oben), fehlertext(&f)));
                     if lohnt_noch_einmal(&f) {
                         self.gescheitert.push(pfad);
                     }
@@ -602,12 +605,12 @@ impl Kopierer<'_, '_> {
             }
         }
         if let Some(f) = unvollstaendig {
-            self.fehler.push(format!("„{}“ ließ sich nicht ganz lesen: {}", kurz(quelle, self.oben), fehlertext(&f)));
+            self.fehler.push(tf!("„{}“ ließ sich nicht ganz lesen: {}", kurz(quelle, self.oben), fehlertext(&f)));
         }
         // Der Inhalt ist da: Scheitern nur noch Zeit oder Rechte, bleibt die Kopie und das steht dabei
         if let Err(e) = self.wiederholt(quelle, Some(ziel), |_| ordner_abschluss(quelle, ziel, daten)) {
             match self.einordnen(e, ziel) {
-                Fehlschlag::Dieser(e) => self.fehler.push(format!(
+                Fehlschlag::Dieser(e) => self.fehler.push(tf!(
                     "„{}“ ist kopiert, Änderungszeit oder Rechte des Ordners ließen sich aber nicht übernehmen: {}",
                     kurz(quelle, self.oben),
                     fehlertext(&e)
@@ -986,8 +989,8 @@ pub(crate) fn nachpruefen(quelle: &Path, ziel: &Path, aus: &File, melder: &mut M
         let m = lesen_voll(&mut b, &mut pb)?;
         if n != m || pa[..n] != pb[..m] {
             let name = quelle.file_name().unwrap_or_default().to_string_lossy();
-            return Err(io::Error::new(io::ErrorKind::InvalidData, format!(
-                "Die Kopie von „{name}“ stimmt nicht mit dem Original überein (beim Nachprüfen zurückgelesen)."
+            return Err(io::Error::new(io::ErrorKind::InvalidData, tf!(
+                "Die Kopie von „{name}“ stimmt nicht mit dem Original überein (beim Nachprüfen zurückgelesen).", name
             )));
         }
         if n == 0 {
@@ -1096,9 +1099,9 @@ fn nicht_angekommen(q: &Path, z: &Path, merkmal: &Merkmal, melder: &mut Melder) 
     loop {
         match fs::symlink_metadata(z) {
             Ok(d) if d.is_symlink() || d.len() == merkmal.groesse => return None,
-            Ok(_) => return Some("am Ziel ist es nicht ganz angekommen".into()),
+            Ok(_) => return Some(t!("am Ziel ist es nicht ganz angekommen").into()),
             Err(e) if nochmal(melder, &e, None, Some(z)).unwrap_or(false) => {}
-            Err(_) => return Some("am Ziel ist es nicht angekommen".into()),
+            Err(_) => return Some(t!("am Ziel ist es nicht angekommen").into()),
         }
     }
 }
@@ -1129,7 +1132,7 @@ fn weg(
     let ergebnis = match knoten {
         Knoten::Blatt { merkmal, eben, .. } => loop {
             if let Some(grund) = nicht_angekommen(q, z, merkmal, melder) {
-                aus.fehler.push(format!("„{}“ bleibt am alten Ort: {grund}", kurz(q, oben)));
+                aus.fehler.push(tf!("„{}“ bleibt am alten Ort: {grund}", kurz(q, oben), grund));
                 return false;
             }
             // Erst der Inhalt, dann das Merkmal, dann gleich löschen: So bleibt dazwischen kaum Zeit
@@ -1137,7 +1140,7 @@ fn weg(
             let r = match stoerung("loeschen", q, 0).and_then(|()| fs::symlink_metadata(q)) {
                 Err(e) => Err(e),
                 Ok(d) if !gleich || !merkmal.noch_so(&wieder_eingehaengt(Merkmal::von(&d), merkmal, melder), genau) => {
-                    aus.fehler.push(format!(
+                    aus.fehler.push(tf!(
                         "„{}“ wurde währenddessen geändert und bleibt am alten Ort (am Ziel liegt der Stand davor).",
                         kurz(q, oben)
                     ));
@@ -1178,7 +1181,7 @@ fn weg(
                     } else {
                         for name in fs::read_dir(q).into_iter().flatten().flatten().map(|e| e.file_name()) {
                             if !geblieben.contains(&&name) {
-                                aus.fehler.push(format!(
+                                aus.fehler.push(tf!(
                                     "„{}“ kam währenddessen dazu und bleibt am alten Ort.",
                                     kurz(&q.join(&name), oben)
                                 ));
@@ -1193,7 +1196,11 @@ fn weg(
     match ergebnis {
         Ok(()) => true,
         Err(e) => {
-            aus.fehler.push(format!("„{}“ ist kopiert, ließ sich am alten Ort aber nicht löschen: {}", kurz(q, oben), fehlertext(&e)));
+            aus.fehler.push(tf!(
+                "„{}“ ist kopiert, ließ sich am alten Ort aber nicht löschen: {}",
+                kurz(q, oben),
+                fehlertext(&e)
+            ));
             false
         }
     }

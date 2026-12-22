@@ -11,9 +11,9 @@ Passwortfrage {
     property string geraet: ""
     property string name: ""
 
-    titel: name ? "„" + name + "“ entsperren" : "Laufwerk entsperren"
-    text: "Der Inhalt ist verschlüsselt. Beim Auswerfen sperrt nexplorer das Laufwerk wieder."
-    weiter: "Entsperren"
+    titel: name ? qsTr("„%1“ entsperren").arg(name) : qsTr("Laufwerk entsperren")
+    text: qsTr("Der Inhalt ist verschlüsselt. Beim Auswerfen sperrt nexplorer das Laufwerk wieder.")
+    weiter: qsTr("Entsperren")
     merkbar: Geraete.kannMerken()
 
     readonly property Connections ereignisse: Connections {

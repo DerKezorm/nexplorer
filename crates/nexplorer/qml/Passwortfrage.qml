@@ -10,8 +10,8 @@ Frage {
     id: frage
 
     property bool falsch: false
-    property string falschText: "Das Passwort stimmt nicht. Versuch es noch einmal."
-    property string weiter: "Öffnen"
+    property string falschText: qsTr("Das Passwort stimmt nicht. Versuch es noch einmal.")
+    property string weiter: qsTr("Öffnen")
     // Warum sich das Eingegebene nicht nehmen lässt (leer: geht)
     property string hindernis: ""
     // Mit Haken „Im Schlüsselbund merken“
@@ -60,8 +60,8 @@ Frage {
         id: feld
         Layout.fillWidth: true
         readOnly: frage.wartet
-        placeholderText: "Passwort"
-        Accessible.name: "Passwort"
+        placeholderText: qsTr("Passwort")
+        Accessible.name: qsTr("Passwort")
         onAccepted: frage.abschicken()
         onTextEdited: frage.falsch = false
     }
@@ -76,7 +76,7 @@ Frage {
     QQC2.CheckBox {
         id: haken
         visible: frage.merkbar
-        text: "Im Schlüsselbund merken"
+        text: qsTr("Im Schlüsselbund merken")
         // Eingabe schickt auch von hier ab
         Keys.onReturnPressed: frage.abschicken()
         Keys.onEnterPressed: frage.abschicken()
@@ -84,12 +84,12 @@ Frage {
 
     knoepfe: [
         Kirigami.Action {
-            text: frage.wartet ? "Prüft …" : frage.weiter
+            text: frage.wartet ? qsTr("Prüft …") : frage.weiter
             enabled: feld.text !== "" && !frage.wartet && frage.hindernis === ""
             onTriggered: frage.abschicken()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             onTriggered: frage.close()
         }
     ]

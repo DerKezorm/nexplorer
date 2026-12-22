@@ -17,6 +17,7 @@ use serde_json::Value;
 
 use crate::eintrag::{Art, Eintrag};
 use crate::suche::Anfrage;
+use crate::{t, tf, tk, tn};
 
 /// Wie ein Ort in einer Schublade beginnt
 pub const WURZEL: &str = "nextrans:";
@@ -168,7 +169,7 @@ impl Schublade {
 
     /// Ein Name, auch für eine Schublade ohne
     pub fn anzeigename(&self) -> String {
-        if self.name.trim().is_empty() { format!("Schublade {}", self.nummer) } else { self.name.clone() }
+        if self.name.trim().is_empty() { tf!("Schublade {}", self.nummer) } else { self.name.clone() }
     }
 
     /// Für die Seitenleiste (QML)
@@ -203,25 +204,22 @@ pub fn schubladen_lesen(antwort: &Value) -> Vec<Schublade> {
 pub fn ablauf_text(s: &Schublade, jetzt: SystemTime) -> String {
     let Some(ablauf) = s.ablauf else {
         return match s.tage_je_datei {
-            Some(1) => "Dateien bleiben einen Tag".to_string(),
-            Some(t) => format!("Dateien bleiben {t} Tage"),
-            None => "bleibt".to_string(),
+            Some(t) => tn!(t, "Dateien bleiben einen Tag|Dateien bleiben {n} Tage"),
+            None => tk!("Schublade", "bleibt").to_string(),
         };
     };
-    let Ok(rest) = ablauf.duration_since(jetzt) else { return "abgelaufen".to_string() };
+    let Ok(rest) = ablauf.duration_since(jetzt) else { return t!("abgelaufen").to_string() };
     // Gerundet, nicht abgeschnitten: Wer eben um 7 Tage verlängert hat, liest „7 Tagen“, nicht „6 Tagen“
     let s = rest.as_secs();
     let stunden = (s + 1800) / 3600;
     let tage = (s + 43_200) / 86_400;
     match s {
         0..3600 => match s / 60 {
-            0 | 1 => "läuft gleich ab".to_string(),
-            m => format!("läuft in {m} Minuten ab"),
+            0 | 1 => t!("läuft gleich ab").to_string(),
+            n => tf!("läuft in {n} Minuten ab", n),
         },
-        _ if stunden <= 1 => "läuft in einer Stunde ab".to_string(),
-        _ if stunden < 24 => format!("läuft in {stunden} Stunden ab"),
-        _ if tage <= 1 => "läuft in einem Tag ab".to_string(),
-        _ => format!("läuft in {tage} Tagen ab"),
+        _ if stunden < 24 => tn!(stunden, "läuft in einer Stunde ab|läuft in {n} Stunden ab"),
+        _ => tn!(tage, "läuft in einem Tag ab|läuft in {n} Tagen ab"),
     }
 }
 
@@ -357,7 +355,7 @@ impl Inhalt {
 
     /// Was im Ordner `weg` der Schublade `nummer` liegt, wie `eintrag::ordner_lesen`
     pub fn ordner_lesen(&self, nummer: i64, weg: &[String]) -> Result<Vec<Eintrag>, String> {
-        let eltern = self.ordner(weg).ok_or_else(|| format!("„{}“ gibt es in der Schublade nicht (mehr).", weg.join("/")))?;
+        let eltern = self.ordner(weg).ok_or_else(|| tf!("„{}“ gibt es in der Schublade nicht (mehr).", weg.join("/")))?;
         let oben = pfad(nummer, weg);
         Ok(self.kinder(eltern).map(|p| als_eintrag(p, oben.join(&p.name))).collect())
     }
@@ -383,7 +381,7 @@ impl Inhalt {
 
     /// Sucht unter dem Ordner `weg` wie die Suche sonst nach Namen, Art, Größe und Zeit; die besten zuerst
     pub fn suchen(&self, nummer: i64, weg: &[String], anfrage: &Anfrage, versteckte: bool, grenze: usize) -> Result<Vec<Eintrag>, String> {
-        let eltern = self.ordner(weg).ok_or_else(|| format!("„{}“ gibt es in der Schublade nicht (mehr).", weg.join("/")))?;
+        let eltern = self.ordner(weg).ok_or_else(|| tf!("„{}“ gibt es in der Schublade nicht (mehr).", weg.join("/")))?;
         let oben = pfad(nummer, weg);
         let mut funde: Vec<(u32, usize, Vec<String>, &Posten)> = self
             .darunter(eltern)
@@ -463,7 +461,7 @@ pub fn als_eintrag(p: &Posten, pfad: PathBuf) -> Eintrag {
 pub fn sicherer_name(name: &str) -> String {
     let n: String = name.chars().map(|z| if z == '/' || z == '\0' { '_' } else { z }).collect();
     match n.trim() {
-        "" | "." | ".." => "Datei".to_string(),
+        "" | "." | ".." => t!("Datei").to_string(),
         _ => n,
     }
 }

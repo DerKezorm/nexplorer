@@ -72,6 +72,7 @@ pub mod schnellansicht;
 pub mod serienname;
 pub mod sortierung;
 pub mod speicher;
+pub mod sprache;
 pub mod statistik;
 pub mod suche;
 pub mod suchregeln;

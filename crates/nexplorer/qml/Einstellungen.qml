@@ -5,6 +5,9 @@ import QtCore
 Settings {
     category: "Allgemein"
 
+    // Sprache der Oberfläche als Kürzel („de“, „en“), leer wie das System; gelesen beim Start (nex-core sprache.rs)
+    property string sprache: ""
+
     // Mit einem Klick öffnen statt mit Doppelklick
     property bool einfacherKlick: false
     // Womit ein neues Fenster ohne Ordnerangabe beginnt; „sitzung“ heißt beim Start alle Bereiche und Tabs wie beim

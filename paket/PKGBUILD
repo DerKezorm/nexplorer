@@ -5,7 +5,7 @@
 pkgname=nexplorer
 pkgver=r0
 pkgrel=1
-pkgdesc='Dateiverwaltung für KDE Plasma: schnell, mit Schnellansicht, Rückgängig für alles und Netzlaufwerken'
+pkgdesc='File manager for KDE Plasma: fast, with quick look, undo for everything and network drives'
 arch=(x86_64)
 url='https://github.com/DerKezorm/nexplorer'
 license=(GPL-3.0-or-later)
@@ -32,20 +32,20 @@ depends=(
     libimobiledevice                       # iPhone und iPad koppeln (idevicepair)
 )
 optdepends=(
-    'kdeconnect: Handys aus KDE Connect unter Netzwerk'
-    'avahi: Server im Netz finden'
-    'sqlite: Ordner von Synology Drive unter Cloud in der Seitenleiste'
-    'qt6-imageformats: Bilder umwandeln nach und aus WebP und TIFF'
-    'exiv2: beim Umwandeln von Bildern Aufnahmedatum, Ort und Kamera übernehmen'
-    'libsecret: Passwörter von Netzlaufwerken und verschlüsselten Laufwerken und den Schlüssel von nextrans im Schlüsselbund merken'
-    'ffmpeg: Details von Musik und Videos in den Eigenschaften'
-    'purpose: Teilen (KDE Connect, Nextcloud, E-Mail, Imgur …)'
-    'plasma-workspace: Als Hintergrundbild festlegen'
-    'kconfig: Hintergrundbild des Sperrbildschirms (kwriteconfig6)'
-    'konsole: Terminal hier öffnen'
-    'tesseract: Texterkennung in Bildern und Scans für die Suche im Inhalt'
-    'tesseract-data-deu: Texterkennung auf Deutsch'
-    'tesseract-data-eng: Texterkennung auf Englisch'
+    'kdeconnect: phones from KDE Connect under Network'
+    'avahi: find servers on the network'
+    'sqlite: folders of Synology Drive under Cloud in the sidebar'
+    'qt6-imageformats: convert images from and to WebP and TIFF'
+    'exiv2: keep date, place and camera when converting images'
+    'libsecret: remember passwords of network drives and encrypted drives and the nextrans key in the keyring'
+    'ffmpeg: details of music and videos in the properties'
+    'purpose: sharing (KDE Connect, Nextcloud, email, Imgur …)'
+    'plasma-workspace: set as wallpaper'
+    'kconfig: wallpaper of the lock screen (kwriteconfig6)'
+    'konsole: open terminal here'
+    'tesseract: read text in images and scans for the search inside files'
+    'tesseract-data-deu: text recognition in German'
+    'tesseract-data-eng: text recognition in English'
 )
 makedepends=(git rust cmake extra-cmake-modules)
 options=(!debug !lto)

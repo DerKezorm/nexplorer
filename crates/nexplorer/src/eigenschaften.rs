@@ -13,6 +13,7 @@ use cxx_qt_lib::{QString, QStringList};
 use nex_core::eigenschaften::{self, Umfang};
 use nex_core::netz;
 use nex_core::orte;
+use nex_core::{t, tf, tn};
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -168,7 +169,7 @@ impl qobject::Eigenschaften {
         let titel = if einzeln {
             erster.file_name().map_or_else(|| erster.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())
         } else {
-            format!("{} Elemente", pfade.len())
+            tn!(pfade.len(), "1 Element|{n} Elemente")
         };
         let mime = crate::ordnermodell::qobject::nex_mime(&qs(&erster.to_string_lossy()), ist_ordner).to_string();
         let mut teile = mime.split('\n');
@@ -257,7 +258,7 @@ impl qobject::Eigenschaften {
                         if m.starts_with("image/") {
                             let a = crate::ordnermodell::qobject::nex_abmessungen(&qs(&pfad.to_string_lossy())).to_string();
                             if let Some((b, h)) = a.split_once(' ') {
-                                z.insert(0, ("Abmessungen".into(), format!("{b} × {h} Pixel")));
+                                z.insert(0, (t!("Abmessungen").into(), tf!("{b} × {h} Pixel", b, h)));
                             }
                         }
                         z

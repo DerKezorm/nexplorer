@@ -3,6 +3,7 @@
 //! Bibliothek oder ein Hilfsprogramm dazu, fällt es dort auf.
 
 use cxx_qt_lib::QString;
+use nex_core::{merk, sprache, tf};
 use serde_json::json;
 
 #[cxx_qt::bridge]
@@ -53,32 +54,37 @@ const fn t(name: &'static str, zweck: &'static str, lizenz: &'static str, adress
 
 /// Womit die Oberfläche gebaut ist, und was sonst vom System eingebunden wird
 const OBERFLAECHE: &[Teil] = &[
-    t("Qt 6", "Fenster, Bedienung, Videos und PDFs", "LGPL-3.0", "https://www.qt.io"),
-    t("Kirigami", "Bausteine im Stil von KDE", "LGPL", "https://develop.kde.org/frameworks/kirigami/"),
-    t("KDE Frameworks", "Farbschemata und Fenster", "LGPL", "https://develop.kde.org/products/frameworks/"),
-    t("KSyntaxHighlighting", "Farbiger Quelltext", "MIT", "https://invent.kde.org/frameworks/syntax-highlighting"),
-    t("Lucide", "Symbole", "ISC", "https://lucide.dev"),
-    t("libarchive", "Archive öffnen und packen", "BSD-2-Clause", "https://libarchive.org"),
+    t("Qt 6", merk!("Fenster, Bedienung, Videos und PDFs"), "LGPL-3.0", "https://www.qt.io"),
+    t("Kirigami", merk!("Bausteine im Stil von KDE"), "LGPL", "https://develop.kde.org/frameworks/kirigami/"),
+    t("KDE Frameworks", merk!("Farbschemata und Fenster"), "LGPL", "https://develop.kde.org/products/frameworks/"),
+    t(
+        "KSyntaxHighlighting",
+        merk!("Farbiger Quelltext"),
+        "MIT",
+        "https://invent.kde.org/frameworks/syntax-highlighting",
+    ),
+    t("Lucide", merk!("Symbole"), "ISC", "https://lucide.dev"),
+    t("libarchive", merk!("Archive öffnen und packen"), "BSD-2-Clause", "https://libarchive.org"),
 ];
 
 /// Die Rust-Bibliotheken aus den beiden Cargo.toml, mit ihrer Lizenz wie dort angegeben
 const BIBLIOTHEKEN: &[Teil] = &[
-    t("cxx", "Brücke zwischen Rust und C++", "MIT OR Apache-2.0", "https://github.com/dtolnay/cxx"),
-    t("cxx-qt", "Brücke zwischen Rust und Qt", "MIT OR Apache-2.0", "https://github.com/KDAB/cxx-qt"),
-    t("cxx-qt-lib", "Datentypen von Qt", "MIT OR Apache-2.0", "https://github.com/KDAB/cxx-qt"),
-    t("cxx-qt-lib-extras", "Anwendungsrahmen von Qt", "MIT OR Apache-2.0", "https://github.com/KDAB/cxx-qt"),
-    t("dirs", "Ordner des Benutzers", "MIT OR Apache-2.0", "https://codeberg.org/dirs/dirs-rs"),
-    t("kamadak-exif", "Aufnahmedaten von Fotos", "BSD-2-Clause", "https://github.com/kamadak/exif-rs"),
-    t("libc", "Aufrufe an Linux", "MIT OR Apache-2.0", "https://github.com/rust-lang/libc"),
-    t("notify", "Ordner beobachten", "CC0-1.0", "https://github.com/notify-rs/notify"),
-    t("percent-encoding", "Sonderzeichen in Adressen", "MIT OR Apache-2.0", "https://github.com/servo/rust-url"),
-    t("regex", "Muster in Suche und Filter", "MIT OR Apache-2.0", "https://github.com/rust-lang/regex"),
-    t("serde", "Einstellungen lesen und schreiben", "MIT OR Apache-2.0", "https://github.com/serde-rs/serde"),
-    t("serde_json", "Einstellungen als JSON", "MIT OR Apache-2.0", "https://github.com/serde-rs/json"),
-    t("sha2", "Prüfsummen", "MIT OR Apache-2.0", "https://github.com/RustCrypto/hashes"),
-    t("ureq", "Verbindung zu nextrans und nexpaper", "MIT OR Apache-2.0", "https://github.com/algesten/ureq"),
-    t("url", "Adressen", "MIT OR Apache-2.0", "https://github.com/servo/rust-url"),
-    t("zbus", "Gespräch mit dem Desktop", "MIT", "https://github.com/z-galaxy/zbus"),
+    t("cxx", merk!("Brücke zwischen Rust und C++"), "MIT OR Apache-2.0", "https://github.com/dtolnay/cxx"),
+    t("cxx-qt", merk!("Brücke zwischen Rust und Qt"), "MIT OR Apache-2.0", "https://github.com/KDAB/cxx-qt"),
+    t("cxx-qt-lib", merk!("Datentypen von Qt"), "MIT OR Apache-2.0", "https://github.com/KDAB/cxx-qt"),
+    t("cxx-qt-lib-extras", merk!("Anwendungsrahmen von Qt"), "MIT OR Apache-2.0", "https://github.com/KDAB/cxx-qt"),
+    t("dirs", merk!("Ordner des Benutzers"), "MIT OR Apache-2.0", "https://codeberg.org/dirs/dirs-rs"),
+    t("kamadak-exif", merk!("Aufnahmedaten von Fotos"), "BSD-2-Clause", "https://github.com/kamadak/exif-rs"),
+    t("libc", merk!("Aufrufe an Linux"), "MIT OR Apache-2.0", "https://github.com/rust-lang/libc"),
+    t("notify", merk!("Ordner beobachten"), "CC0-1.0", "https://github.com/notify-rs/notify"),
+    t("percent-encoding", merk!("Sonderzeichen in Adressen"), "MIT OR Apache-2.0", "https://github.com/servo/rust-url"),
+    t("regex", merk!("Muster in Suche und Filter"), "MIT OR Apache-2.0", "https://github.com/rust-lang/regex"),
+    t("serde", merk!("Einstellungen lesen und schreiben"), "MIT OR Apache-2.0", "https://github.com/serde-rs/serde"),
+    t("serde_json", merk!("Einstellungen als JSON"), "MIT OR Apache-2.0", "https://github.com/serde-rs/json"),
+    t("sha2", merk!("Prüfsummen"), "MIT OR Apache-2.0", "https://github.com/RustCrypto/hashes"),
+    t("ureq", merk!("Verbindung zu nextrans und nexpaper"), "MIT OR Apache-2.0", "https://github.com/algesten/ureq"),
+    t("url", merk!("Adressen"), "MIT OR Apache-2.0", "https://github.com/servo/rust-url"),
+    t("zbus", merk!("Gespräch mit dem Desktop"), "MIT", "https://github.com/z-galaxy/zbus"),
 ];
 
 /// Lizenzen, die nur über Bibliotheken der Bibliotheken dazukommen
@@ -87,31 +93,31 @@ const WEITERE: &[&str] = &["BSD-3-Clause", "CDLA-Permissive-2.0", "ISC", "MIT-0"
 /// Eigenständige Programme, die nexplorer aufruft oder über Qt nutzt; nichts davon steckt in nexplorer selbst.
 /// Vorn die Namen der Pakete, die dazugehören.
 const PROGRAMME: &[(&[&str], Teil)] = &[
-    (&["7zip"], t("7-Zip", "Archive mit Passwort", "LGPL-2.1", "https://www.7-zip.org")),
-    (&["kio-fuse", "kio-extras"], t("KIO FUSE", "Netzlaufwerke, iPhone und iPad", "GPL-3.0, LGPL-2.0", "https://invent.kde.org/system/kio-fuse")),
-    (&["usbmuxd", "libimobiledevice"], t("libimobiledevice", "iPhone und iPad am Kabel", "LGPL-2.1, GPL", "https://libimobiledevice.org")),
-    (&["udisks2"], t("UDisks", "Sticks und Karten einhängen", "GPL-2.0, LGPL-2.0", "https://www.freedesktop.org/wiki/Software/udisks/")),
-    (&["polkit"], t("polkit", "Geschützte Ordner", "LGPL-2.0", "https://github.com/polkit-org/polkit")),
-    (&["kimageformats", "libheif"], t("libheif", "Fotos vom iPhone", "LGPL-3.0", "https://github.com/strukturag/libheif")),
-    (&["ffmpegthumbnailer"], t("ffmpegthumbnailer", "Vorschaubilder von Videos", "GPL-2.0", "https://github.com/dirkvdb/ffmpegthumbnailer")),
-    (&["poppler"], t("Poppler", "PDFs: Vorschau und Suche", "GPL", "https://poppler.freedesktop.org")),
-    (&["qpdf"], t("qpdf", "PDF-Seiten bearbeiten", "Apache-2.0", "https://github.com/qpdf/qpdf")),
-    (&["bubblewrap"], t("bubblewrap", "Vorschauen abgeschottet erzeugen", "LGPL-2.1", "https://github.com/containers/bubblewrap")),
-    (&["ffmpeg"], t("FFmpeg", "Angaben zu Musik und Videos", "GPL-3.0", "https://ffmpeg.org")),
-    (&["exiv2"], t("Exiv2", "Aufnahmedaten mitnehmen", "GPL-2.0", "https://exiv2.org")),
-    (&["tesseract", "tesseract-data-deu", "tesseract-data-eng"], t("Tesseract", "Text in Bildern finden", "Apache-2.0", "https://github.com/tesseract-ocr/tesseract")),
-    (&["kdeconnect"], t("KDE Connect", "Handys im Netz", "GPL-2.0", "https://kdeconnect.kde.org")),
-    (&["purpose"], t("Purpose", "Teilen", "LGPL", "https://invent.kde.org/frameworks/purpose")),
-    (&["avahi"], t("Avahi", "Server im Netz finden", "LGPL-2.1", "https://github.com/avahi/avahi")),
-    (&["libsecret"], t("libsecret", "Passwörter im Schlüsselbund", "LGPL-2.1", "https://gnome.pages.gitlab.gnome.org/libsecret/")),
-    (&["sqlite"], t("SQLite", "Ordner von Synology Drive", "gemeinfrei", "https://www.sqlite.org")),
+    (&["7zip"], t("7-Zip", merk!("Archive mit Passwort"), "LGPL-2.1", "https://www.7-zip.org")),
+    (&["kio-fuse", "kio-extras"], t("KIO FUSE", merk!("Netzlaufwerke, iPhone und iPad"), "GPL-3.0, LGPL-2.0", "https://invent.kde.org/system/kio-fuse")),
+    (&["usbmuxd", "libimobiledevice"], t("libimobiledevice", merk!("iPhone und iPad am Kabel"), "LGPL-2.1, GPL", "https://libimobiledevice.org")),
+    (&["udisks2"], t("UDisks", merk!("Sticks und Karten einhängen"), "GPL-2.0, LGPL-2.0", "https://www.freedesktop.org/wiki/Software/udisks/")),
+    (&["polkit"], t("polkit", merk!("Geschützte Ordner"), "LGPL-2.0", "https://github.com/polkit-org/polkit")),
+    (&["kimageformats", "libheif"], t("libheif", merk!("Fotos vom iPhone"), "LGPL-3.0", "https://github.com/strukturag/libheif")),
+    (&["ffmpegthumbnailer"], t("ffmpegthumbnailer", merk!("Vorschaubilder von Videos"), "GPL-2.0", "https://github.com/dirkvdb/ffmpegthumbnailer")),
+    (&["poppler"], t("Poppler", merk!("PDFs: Vorschau und Suche"), "GPL", "https://poppler.freedesktop.org")),
+    (&["qpdf"], t("qpdf", merk!("PDF-Seiten bearbeiten"), "Apache-2.0", "https://github.com/qpdf/qpdf")),
+    (&["bubblewrap"], t("bubblewrap", merk!("Vorschauen abgeschottet erzeugen"), "LGPL-2.1", "https://github.com/containers/bubblewrap")),
+    (&["ffmpeg"], t("FFmpeg", merk!("Angaben zu Musik und Videos"), "GPL-3.0", "https://ffmpeg.org")),
+    (&["exiv2"], t("Exiv2", merk!("Aufnahmedaten mitnehmen"), "GPL-2.0", "https://exiv2.org")),
+    (&["tesseract", "tesseract-data-deu", "tesseract-data-eng"], t("Tesseract", merk!("Text in Bildern finden"), "Apache-2.0", "https://github.com/tesseract-ocr/tesseract")),
+    (&["kdeconnect"], t("KDE Connect", merk!("Handys im Netz"), "GPL-2.0", "https://kdeconnect.kde.org")),
+    (&["purpose"], t("Purpose", merk!("Teilen"), "LGPL", "https://invent.kde.org/frameworks/purpose")),
+    (&["avahi"], t("Avahi", merk!("Server im Netz finden"), "LGPL-2.1", "https://github.com/avahi/avahi")),
+    (&["libsecret"], t("libsecret", merk!("Passwörter im Schlüsselbund"), "LGPL-2.1", "https://gnome.pages.gitlab.gnome.org/libsecret/")),
+    (&["sqlite"], t("SQLite", merk!("Ordner von Synology Drive"), merk!("gemeinfrei"), "https://www.sqlite.org")),
 ];
 
 fn fassung() -> String {
     // Das Paket gibt seine Nummer beim Bauen mit (paket/PKGBUILD)
     match option_env!("NEXPLORER_FASSUNG") {
         Some(f) if !f.is_empty() => f.to_string(),
-        _ => format!("{} (selbst gebaut)", env!("CARGO_PKG_VERSION")),
+        _ => tf!("{} (selbst gebaut)", env!("CARGO_PKG_VERSION")),
     }
 }
 
@@ -122,7 +128,10 @@ fn lizenzname(spdx: &str) -> String {
 
 fn als_json(teile: impl Iterator<Item = &'static Teil>) -> serde_json::Value {
     teile
-        .map(|t| json!({ "name": t.name, "zweck": t.zweck, "lizenz": lizenzname(t.lizenz), "adresse": t.adresse }))
+        .map(|t| {
+            let lizenz = lizenzname(sprache::t(t.lizenz));
+            json!({ "name": t.name, "zweck": sprache::t(t.zweck), "lizenz": lizenz, "adresse": t.adresse })
+        })
         .collect()
 }
 

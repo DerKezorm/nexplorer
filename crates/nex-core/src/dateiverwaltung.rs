@@ -11,6 +11,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::programme::{self, Umgebung};
+use crate::{t, tf};
 
 /// Die `.desktop`-Datei von nexplorer
 pub const KENNUNG: &str = "dev.nexapps.nexplorer.desktop";
@@ -308,8 +309,8 @@ impl Kurzwahl for Kglobalaccel {
 /// Ein- oder ausschalten, für Oberfläche und Befehlszeile; Fehler als Satz
 pub fn umschalten(ein: bool) -> Result<(), String> {
     let o = Orte::system();
-    let programm = std::env::current_exe().map_err(|e| format!("nexplorer findet sich selbst nicht: {e}"))?;
-    setzen(&o, ein, &programm).map_err(|e| format!("Die Einstellung ließ sich nicht schreiben: {e}"))?;
+    let programm = std::env::current_exe().map_err(|e| tf!("nexplorer findet sich selbst nicht: {e}", e))?;
+    setzen(&o, ein, &programm).map_err(|e| tf!("Die Einstellung ließ sich nicht schreiben: {e}", e))?;
     if std::env::var_os("NEXPLORER_OHNE_NEUSTART").is_none() {
         // D-Bus soll den neuen (oder fehlenden) Dienst gleich kennen
         let _ = std::process::Command::new("busctl")
@@ -323,8 +324,8 @@ pub fn umschalten(ein: bool) -> Result<(), String> {
         kuerzel_umhaengen(&mut Kglobalaccel, ein);
     }
     if ein && !ist_an(&Orte::system()) {
-        return Err("Eingetragen, aber der Desktop nimmt noch ein anderes Programm für Ordner. Gibt es nexplorer \
-                    im Startmenü (dev.nexapps.nexplorer.desktop)?"
+        return Err(t!("Eingetragen, aber der Desktop nimmt noch ein anderes Programm für Ordner. Gibt es nexplorer \
+                    im Startmenü (dev.nexapps.nexplorer.desktop)?")
             .into());
     }
     Ok(())

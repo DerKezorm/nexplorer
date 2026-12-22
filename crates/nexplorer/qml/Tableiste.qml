@@ -120,7 +120,7 @@ Rectangle {
         Symbolknopf {
             anchors.verticalCenter: parent.verticalCenter
             icon.source: "image://symbol/chevron-left"
-            beschriftung: "Nach links blättern"
+            beschriftung: qsTr("Nach links blättern")
             enabled: reihe.contentX > 0
             focusPolicy: Qt.NoFocus
             onClicked: leiste.blaettern(-leiste.tabBreite)
@@ -128,7 +128,7 @@ Rectangle {
         Symbolknopf {
             anchors.verticalCenter: parent.verticalCenter
             icon.source: "image://symbol/chevron-right"
-            beschriftung: "Nach rechts blättern"
+            beschriftung: qsTr("Nach rechts blättern")
             enabled: reihe.contentX < reihe.contentWidth - reihe.width - 1
             focusPolicy: Qt.NoFocus
             onClicked: leiste.blaettern(leiste.tabBreite)
@@ -156,7 +156,7 @@ Rectangle {
         z: 2
         Symbolknopf {
             icon.source: "image://symbol/plus"
-            beschriftung: "Neuer Tab"
+            beschriftung: qsTr("Neuer Tab")
             kuerzel: "Strg+T"
             focusPolicy: Qt.NoFocus
             onClicked: leiste.anordnung.neuerTab("", leiste.anordnung.aktivTab(leiste.bid), true)
@@ -164,7 +164,7 @@ Rectangle {
         Symbolknopf {
             id: alleKnopf
             icon.source: "image://symbol/chevron-down"
-            beschriftung: "Alle Tabs dieses Bereichs"
+            beschriftung: qsTr("Alle Tabs dieses Bereichs")
             focusPolicy: Qt.NoFocus
             onClicked: {
                 alleMenue.parent = alleKnopf
@@ -212,7 +212,7 @@ Rectangle {
         Accessible.name: text
         readonly property string pfad: { seite; return leiste.anordnung.tabPfad(t) }
         readonly property bool ueber: hovered || maus.containsMouse
-        QQC2.ToolTip.text: pfad + (vorne && leiste.gegenueber ? "\nHierhin geht „Kopieren nach …“" : "")
+        QQC2.ToolTip.text: pfad + (vorne && leiste.gegenueber ? "\n" + qsTr("Hierhin geht „Kopieren nach …“") : "")
         QQC2.ToolTip.visible: ueber && !zu.hovered && leiste.anordnung.gezogen === ""
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 
@@ -354,7 +354,7 @@ Rectangle {
                 icon.source: "image://symbol/x"
                 icon.width: Math.round(Kirigami.Units.iconSizes.small * 0.8)
                 icon.height: Math.round(Kirigami.Units.iconSizes.small * 0.8)
-                beschriftung: "Tab schließen"
+                beschriftung: qsTr("Tab schließen")
                 kuerzel: "Strg+W"
                 onClicked: leiste.fenster.tabSchliessen(tab.t)
             }
@@ -389,30 +389,30 @@ Rectangle {
         id: tabMenue
         property string t: ""
         Menuepunkt {
-            text: "Neuer Tab"
+            text: qsTr("Neuer Tab")
             icon.source: "image://symbol/plus"
             kuerzel: "Strg+T"
             onTriggered: leiste.anordnung.neuerTab("", tabMenue.t, true)
         }
         Menuepunkt {
-            text: "Tab duplizieren"
+            text: qsTr("Tab duplizieren")
             icon.source: "image://symbol/copy-plus"
             onTriggered: leiste.fenster.tabDuplizieren(tabMenue.t)
         }
         Menuepunkt {
-            text: "In neues Fenster verschieben"
+            text: qsTr("In neues Fenster verschieben")
             icon.source: "image://symbol/app-window"
             onTriggered: leiste.fenster.tabAbtrennen(tabMenue.t)
         }
         Menuetrenner {}
         Menuepunkt {
-            text: "Andere Tabs schließen"
+            text: qsTr("Andere Tabs schließen")
             icon.source: "image://symbol/list-x"
             enabled: leiste.tabListe.length > 1
             onTriggered: leiste.fenster.andereTabsSchliessen(tabMenue.t)
         }
         Menuepunkt {
-            text: "Tab schließen"
+            text: qsTr("Tab schließen")
             icon.source: "image://symbol/x"
             kuerzel: "Strg+W"
             onTriggered: leiste.fenster.tabSchliessen(tabMenue.t)

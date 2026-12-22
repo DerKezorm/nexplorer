@@ -16,12 +16,12 @@ Dialogfenster {
     property var formate: []
     property string vorschauText: ""
 
-    readonly property var formatListe: [{ kennung: "", name: "Wie bisher", verlust: true }].concat(formate)
+    readonly property var formatListe: [{ kennung: "", name: qsTr("Wie bisher"), verlust: true }].concat(formate)
     readonly property var format: formatListe[Math.min(formatWahl.currentIndex, formatListe.length - 1)]
     readonly property var groessen: ["original", "laengste", "rahmen", "prozent"]
     readonly property string groesse: groessen[groesseWahl.currentIndex]
 
-    title: "Bilder umwandeln"
+    title: qsTr("Bilder umwandeln")
     preferredWidth: Kirigami.Units.gridUnit * 32
     padding: Kirigami.Units.largeSpacing
 
@@ -61,12 +61,13 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: dialog.pfade.length === 1 ? "Umwandeln" : dialog.pfade.length + " Bilder umwandeln"
+            text: dialog.pfade.length === 1 ? qsTr("Umwandeln")
+                                            : qsTr("1 Bild umwandeln|%Ln Bilder umwandeln", "", dialog.pfade.length)
             icon.source: "image://symbol/image"
             onTriggered: dialog.fertig()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -76,7 +77,7 @@ Dialogfenster {
         spacing: Kirigami.Units.largeSpacing
 
         Gruppe {
-            titel: "Format"
+            titel: qsTr("Format")
             linien: false
             Segmente {
                 id: formatWahl
@@ -88,18 +89,18 @@ Dialogfenster {
         }
 
         Gruppe {
-            titel: "Größe"
+            titel: qsTr("Größe")
             Angabe {
                 Segmente {
                     id: groesseWahl
                     Layout.fillWidth: true
-                    namen: ["Wie bisher", "Längste Seite", "Breite × Höhe", "Prozent"]
+                    namen: [qsTr("Wie bisher"), qsTr("Längste Seite"), qsTr("Breite × Höhe"), qsTr("Prozent")]
                     onCurrentIndexChanged: dialog.aendern()
                 }
             }
             Angabe {
                 visible: dialog.groesse === "laengste"
-                beschriftung: "Längste Seite"
+                beschriftung: qsTr("Längste Seite")
                 QQC2.SpinBox {
                     id: laengste
                     from: 16
@@ -109,12 +110,12 @@ Dialogfenster {
                     editable: true
                     onValueChanged: dialog.aendern()
                 }
-                QQC2.Label { text: "Pixel" }
+                QQC2.Label { text: qsTr("Pixel") }
                 Item { Layout.fillWidth: true }
             }
             Angabe {
                 visible: dialog.groesse === "rahmen"
-                beschriftung: "Breite × Höhe"
+                beschriftung: qsTr("Breite × Höhe")
                 QQC2.SpinBox {
                     id: breite
                     from: 1
@@ -134,7 +135,7 @@ Dialogfenster {
                     editable: true
                     onValueChanged: dialog.aendern()
                 }
-                QQC2.Label { text: "Pixel" }
+                QQC2.Label { text: qsTr("Pixel") }
                 Item { Layout.fillWidth: true }
             }
             Angabe {
@@ -143,13 +144,14 @@ Dialogfenster {
                     id: verhaeltnis
                     Layout.fillWidth: true
                     checked: true
-                    text: checked ? "Seitenverhältnis behalten (passt in den Rahmen)" : "Seitenverhältnis behalten (aus: genau dieses Maß, verzerrt)"
+                    text: checked ? qsTr("Seitenverhältnis behalten (passt in den Rahmen)")
+                                  : qsTr("Seitenverhältnis behalten (aus: genau dieses Maß, verzerrt)")
                     onToggled: dialog.aendern()
                 }
             }
             Angabe {
                 visible: dialog.groesse === "prozent"
-                beschriftung: "Prozent"
+                beschriftung: qsTr("Prozent")
                 QQC2.SpinBox {
                     id: prozent
                     from: 1
@@ -167,14 +169,14 @@ Dialogfenster {
                 QQC2.CheckBox {
                     id: vergroessern
                     Layout.fillWidth: true
-                    text: "Kleinere Bilder auch vergrößern"
+                    text: qsTr("Kleinere Bilder auch vergrößern")
                     onToggled: dialog.aendern()
                 }
             }
         }
 
         Gruppe {
-            titel: "Qualität"
+            titel: qsTr("Qualität")
             visible: dialog.format.verlust
             Angabe {
                 QQC2.Slider {
@@ -195,13 +197,13 @@ Dialogfenster {
         }
 
         Gruppe {
-            titel: "Ablegen"
+            titel: qsTr("Ablegen")
             linien: false
             Segmente {
                 id: zielWahl
                 Layout.fillWidth: true
                 Layout.margins: Kirigami.Units.smallSpacing
-                namen: ["Als Kopie daneben", "Original ersetzen"]
+                namen: [qsTr("Als Kopie daneben"), qsTr("Original ersetzen")]
                 onCurrentIndexChanged: dialog.aendern()
             }
             QQC2.CheckBox {
@@ -209,7 +211,7 @@ Dialogfenster {
                 Layout.margins: Kirigami.Units.smallSpacing
                 visible: Bildwandler.metadatenGehen()
                 checked: true
-                text: "Aufnahmedatum, Ort und Kamera übernehmen"
+                text: qsTr("Aufnahmedatum, Ort und Kamera übernehmen")
             }
             QQC2.Label {
                 Layout.fillWidth: true
@@ -218,10 +220,12 @@ Dialogfenster {
                 wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
-                text: (zielWahl.currentIndex === 1 ? "Das Original kommt in den Papierkorb; Strg+Z holt es zurück. "
-                                                   : "Das Original bleibt, wie es ist. ")
-                      + "Das Änderungsdatum bleibt erhalten."
-                      + (metadaten.visible ? "" : " Ohne exiv2 gehen Aufnahmedatum, Ort und Kamera verloren.")
+                text: (zielWahl.currentIndex === 1
+                       ? qsTr("Das Original kommt in den Papierkorb; Strg+Z holt es zurück.")
+                       : qsTr("Das Original bleibt, wie es ist."))
+                      + " " + qsTr("Das Änderungsdatum bleibt erhalten.")
+                      + (metadaten.visible ? ""
+                         : " " + qsTr("Ohne exiv2 gehen Aufnahmedatum, Ort und Kamera verloren."))
             }
         }
 
@@ -249,8 +253,9 @@ Dialogfenster {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     opacity: 0.7
-                    text: (dialog.vorschauText.split("\n")[0] || "") + " Pixel"
-                          + (dialog.pfade.length > 1 ? " · und " + (dialog.pfade.length - 1) + " weitere" : "")
+                    text: qsTr("%1 Pixel").arg(dialog.vorschauText.split("\n")[0] || "")
+                          + (dialog.pfade.length > 1
+                             ? " · " + qsTr("und 1 weitere|und %Ln weitere", "", dialog.pfade.length - 1) : "")
                 }
             }
         }

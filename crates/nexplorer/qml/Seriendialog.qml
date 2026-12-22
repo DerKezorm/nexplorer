@@ -23,7 +23,7 @@ Dialogfenster {
     readonly property int anzahlProbleme: zeilen.filter(z => z.problem).length
     readonly property int anzahlGleich: zeilen.length - anzahlNeu - anzahlProbleme
 
-    title: "Umbenennen"
+    title: qsTr("Umbenennen")
     preferredWidth: Kirigami.Units.gridUnit * 34
     padding: Kirigami.Units.largeSpacing
 
@@ -78,13 +78,13 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: dialog.anzahlNeu === 1 ? "1 Element umbenennen" : dialog.anzahlNeu + " Elemente umbenennen"
+            text: qsTr("1 Element umbenennen|%Ln Elemente umbenennen", "", dialog.anzahlNeu)
             icon.source: "image://symbol/pencil"
             enabled: dialog.anzahlNeu > 0
             onTriggered: dialog.fertig()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -96,14 +96,14 @@ Dialogfenster {
         Segmente {
             id: artWahl
             Layout.fillWidth: true
-            namen: ["Text ersetzen", "Text hinzufügen", "Format", "Schreibweise"]
+            namen: [qsTr("Text ersetzen"), qsTr("Text hinzufügen"), qsTr("Format"), qsTr("Schreibweise")]
             onCurrentIndexChanged: dialog.aendern()
         }
 
         Gruppe {
             visible: dialog.art === "ersetzen"
             Angabe {
-                beschriftung: "Suchen"
+                beschriftung: qsTr("Suchen", "Umbenennen")
                 QQC2.TextField {
                     id: suchen
                     Layout.fillWidth: true
@@ -112,11 +112,11 @@ Dialogfenster {
                 }
             }
             Angabe {
-                beschriftung: "Ersetzen durch"
+                beschriftung: qsTr("Ersetzen durch")
                 QQC2.TextField {
                     id: durch
                     Layout.fillWidth: true
-                    placeholderText: dialog.art === "ersetzen" && regex.checked ? "$1 für die erste Gruppe" : ""
+                    placeholderText: dialog.art === "ersetzen" && regex.checked ? qsTr("$1 für die erste Gruppe") : ""
                     onTextChanged: dialog.aendern()
                     onAccepted: dialog.fertig()
                 }
@@ -124,13 +124,13 @@ Dialogfenster {
             Angabe {
                 QQC2.CheckBox {
                     id: grossKlein
-                    text: "Groß- und Kleinschreibung beachten"
+                    text: qsTr("Groß- und Kleinschreibung beachten")
                     onToggled: dialog.aendern()
                 }
                 Item { Layout.fillWidth: true }
                 QQC2.CheckBox {
                     id: regex
-                    text: "Regulärer Ausdruck"
+                    text: qsTr("Regulärer Ausdruck")
                     onToggled: dialog.aendern()
                 }
             }
@@ -139,7 +139,7 @@ Dialogfenster {
         Gruppe {
             visible: dialog.art === "hinzufuegen"
             Angabe {
-                beschriftung: "Text"
+                beschriftung: qsTr("Text")
                 QQC2.TextField {
                     id: zusatz
                     Layout.fillWidth: true
@@ -148,11 +148,11 @@ Dialogfenster {
                 }
             }
             Angabe {
-                beschriftung: "Wohin"
+                beschriftung: qsTr("Wohin", "Umbenennen")
                 Segmente {
                     id: wo
                     Layout.fillWidth: true
-                    namen: ["Vor den Namen", "Hinter den Namen"]
+                    namen: [qsTr("Vor den Namen"), qsTr("Hinter den Namen")]
                     currentIndex: 1
                     onCurrentIndexChanged: dialog.aendern()
                 }
@@ -162,7 +162,7 @@ Dialogfenster {
         Gruppe {
             visible: dialog.art === "format"
             Angabe {
-                beschriftung: "Muster"
+                beschriftung: qsTr("Muster")
                 QQC2.TextField {
                     id: muster
                     Layout.fillWidth: true
@@ -171,15 +171,16 @@ Dialogfenster {
                 }
             }
             Angabe {
-                beschriftung: "Einsetzen"
+                beschriftung: qsTr("Einsetzen")
                 Flow {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
                     Repeater {
                         model: [
-                            { text: "Nummer", stueck: "{n}" }, { text: "Alter Name", stueck: "{name}" },
-                            { text: "Datum", stueck: "{datum}" }, { text: "Aufnahmedatum", stueck: "{aufnahme}" },
-                            { text: "Ordner", stueck: "{ordner}" }
+                            { text: qsTr("Nummer"), stueck: "{n}" }, { text: qsTr("Alter Name"), stueck: "{name}" },
+                            { text: qsTr("Datum"), stueck: "{" + qsTr("datum", "Platzhalter") + "}" },
+                            { text: qsTr("Aufnahmedatum"), stueck: "{" + qsTr("aufnahme", "Platzhalter") + "}" },
+                            { text: qsTr("Ordner"), stueck: "{" + qsTr("ordner", "Platzhalter") + "}" }
                         ]
                         delegate: Kirigami.Chip {
                             required property var modelData
@@ -199,7 +200,7 @@ Dialogfenster {
                 }
             }
             Angabe {
-                beschriftung: "Nummern ab"
+                beschriftung: qsTr("Nummern ab")
                 QQC2.SpinBox {
                     id: start
                     from: 0
@@ -210,7 +211,7 @@ Dialogfenster {
                 }
                 QQC2.Label {
                     Layout.leftMargin: Kirigami.Units.largeSpacing
-                    text: "Stellen"
+                    text: qsTr("Stellen")
                 }
                 QQC2.SpinBox {
                     id: stellen
@@ -227,8 +228,8 @@ Dialogfenster {
                 wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
-                text: "Datum ist das Änderungsdatum, Aufnahmedatum das eines Fotos (ohne Foto ebenfalls das Änderungsdatum). "
-                      + "Die Nummern zählen in der Reihenfolge der Liste."
+                text: qsTr("Datum ist das Änderungsdatum, Aufnahmedatum das eines Fotos (ohne Foto ebenfalls das "
+                    + "Änderungsdatum). Die Nummern zählen in der Reihenfolge der Liste.")
             }
         }
 
@@ -238,7 +239,7 @@ Dialogfenster {
                 Segmente {
                     id: schreibweise
                     Layout.fillWidth: true
-                    namen: ["kleinbuchstaben", "GROSSBUCHSTABEN", "Wörter Groß"]
+                    namen: [qsTr("kleinbuchstaben"), qsTr("GROSSBUCHSTABEN"), qsTr("Wörter Groß")]
                     onCurrentIndexChanged: dialog.aendern()
                 }
             }
@@ -246,7 +247,7 @@ Dialogfenster {
 
         QQC2.CheckBox {
             id: mitEndung
-            text: "Endung einbeziehen"
+            text: qsTr("Endung einbeziehen")
             onToggled: dialog.aendern()
         }
 
@@ -259,7 +260,7 @@ Dialogfenster {
 
         // Der Probelauf: jede Zeile alt → neu
         Gruppe {
-            titel: "Vorschau"
+            titel: qsTr("Vorschau")
             linien: false
             ListView {
                 id: vorschau
@@ -298,7 +299,8 @@ Dialogfenster {
                         opacity: zeile.gleich ? 0.7 : 1
                         font.weight: zeile.gleich || zeile.modelData.problem ? Font.Normal : Font.DemiBold
                         textFormat: Text.PlainText
-                        text: zeile.modelData.problem || (zeile.gleich ? "bleibt" : zeile.modelData.neu)
+                        text: zeile.modelData.problem || (zeile.gleich ? qsTr("bleibt", "Umbenennen")
+                                                                          : zeile.modelData.neu)
                     }
                 }
             }
@@ -309,13 +311,13 @@ Dialogfenster {
             wrapMode: Text.Wrap
             opacity: 0.7
             text: {
-                const teile = [dialog.anzahlNeu === 1 ? "1 Element wird umbenannt" : dialog.anzahlNeu + " Elemente werden umbenannt"]
+                const teile = [qsTr("1 Element wird umbenannt|%Ln Elemente werden umbenannt", "", dialog.anzahlNeu)]
                 if (dialog.anzahlGleich > 0)
-                    teile.push(dialog.anzahlGleich === 1 ? "1 bleibt, wie es ist" : dialog.anzahlGleich + " bleiben, wie sie sind")
+                    teile.push(qsTr("1 bleibt, wie es ist|%Ln bleiben, wie sie sind", "", dialog.anzahlGleich))
                 if (dialog.anzahlProbleme > 0)
-                    teile.push(dialog.anzahlProbleme === 1 ? "1 geht nicht und wird ausgelassen"
-                                                          : dialog.anzahlProbleme + " gehen nicht und werden ausgelassen")
-                return teile.join(", ") + ". Strg+Z nimmt alles in einem Schritt zurück."
+                    teile.push(qsTr("1 geht nicht und wird ausgelassen|%Ln gehen nicht und werden ausgelassen", "",
+                                    dialog.anzahlProbleme))
+                return teile.join(", ") + ". " + qsTr("Strg+Z nimmt alles in einem Schritt zurück.")
             }
         }
     }

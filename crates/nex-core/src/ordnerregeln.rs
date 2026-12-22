@@ -25,6 +25,7 @@ use crate::rueckgaengig::Schritt;
 use crate::schlagworte;
 use crate::serienname;
 use crate::suche::Anfrage;
+use crate::{t, tf, tk};
 
 /// So lange muss eine Datei unverändert sein, bevor sie vorgeschlagen wird; im Netz länger, denn dort sieht man nicht,
 /// ob ein anderer Rechner noch schreibt, und die Uhren gehen verschieden
@@ -66,28 +67,28 @@ impl Regel {
     /// Lässt sie sich anwenden? Sonst ein Satz, was fehlt.
     pub fn pruefen(&self) -> Result<(), String> {
         if Anfrage::neu(&self.text).is_none() {
-            return Err("Es fehlt noch, für welche Dateien die Regel gilt.".into());
+            return Err(t!("Es fehlt noch, für welche Dateien die Regel gilt.").into());
         }
         if self.papierkorb {
             return Ok(());
         }
         let (ziel, muster) = (self.ziel.trim(), self.muster.trim());
         if ziel.is_empty() && muster.is_empty() && self.schlagworte.is_empty() {
-            return Err("Es fehlt noch, was mit den Dateien geschehen soll.".into());
+            return Err(t!("Es fehlt noch, was mit den Dateien geschehen soll.").into());
         }
         platzhalter_pruefen(ziel)?;
         platzhalter_pruefen(muster)?;
         if ziel.split('/').any(|t| t == "." || t == "..") {
-            return Err("„.“ und „..“ gehen im Zielordner nicht.".into());
+            return Err(t!("„.“ und „..“ gehen im Zielordner nicht.").into());
         }
         if ziel.starts_with('~') && ziel != "~" && !ziel.starts_with("~/") {
-            return Err("Der Zielordner beginnt mit ~/, mit / oder mit dem Namen eines Unterordners.".into());
+            return Err(t!("Der Zielordner beginnt mit ~/, mit / oder mit dem Namen eines Unterordners.").into());
         }
         if !muster.is_empty() {
             dateiop::name_pruefen(muster)?;
         }
         match self.schlagworte.iter().find(|s| !schlagworte::gueltig(s)) {
-            Some(s) => Err(format!("„{s}“ geht nicht als Schlagwort.")),
+            Some(s) => Err(tf!("„{}“ geht nicht als Schlagwort.", s)),
             None => Ok(()),
         }
     }
@@ -96,10 +97,10 @@ impl Regel {
 fn platzhalter_pruefen(muster: &str) -> Result<(), String> {
     let mut rest = muster;
     while let Some(i) = rest.find('{') {
-        let Some(j) = rest[i..].find('}') else { return Err("Eine Klammer { ist nicht geschlossen.".into()) };
+        let Some(j) = rest[i..].find('}') else { return Err(t!("Eine Klammer { ist nicht geschlossen.").into()) };
         let wort = &rest[i + 1..i + j];
-        if !PLATZHALTER.contains(&wort) {
-            return Err(format!("Den Platzhalter „{{{wort}}}“ gibt es nicht."));
+        if !PLATZHALTER.contains(&wort) && !serienname::ENGLISCH.iter().any(|(e, _)| *e == wort) {
+            return Err(tf!("Den Platzhalter „{{{wort}}}“ gibt es nicht.", wort));
         }
         rest = &rest[i + j + 1..];
     }
@@ -196,13 +197,21 @@ impl Bestand {
 /// Fertige Regeln für den Ordner mit den Downloads, ausgeschaltet
 pub fn beispiele(bilder: &str, dokumente: &str) -> Vec<Regel> {
     let regel = |name: &str, text: &str| Regel { name: name.into(), text: text.into(), ..Default::default() };
+    let rechnung = format!("endung:pdf inhalt:{}", t!("rechnung"));
+    let jahr = format!("{{{}}}", tk!("Platzhalter", "jahr"));
     vec![
-        Regel { ziel: format!("{bilder}/{{jahr}}"), ..regel("Bilder einsortieren", "art:bilder") },
-        Regel { ziel: format!("{dokumente}/Rechnungen/{{jahr}}"), ..regel("Rechnungen als PDF", "endung:pdf inhalt:rechnung") },
+        Regel { ziel: format!("{bilder}/{jahr}"), ..regel(t!("Bilder einsortieren"), "art:bilder") },
+        Regel {
+            ziel: format!("{dokumente}/{}/{jahr}", t!("Rechnungen")),
+            ..regel(t!("Rechnungen als PDF"), &rechnung)
+        },
         // „Erstellt“ heißt: seit wann sie hier liegt. Das Änderungsdatum bringt mancher Download vom Server mit.
         Regel {
             papierkorb: true,
-            ..regel("Installationsdateien, älter als 30 Tage", "endung:deb,rpm,exe,msi,dmg,appimage,flatpakref,run erstellt:>30t")
+            ..regel(
+                t!("Installationsdateien, älter als 30 Tage"),
+                "endung:deb,rpm,exe,msi,dmg,appimage,flatpakref,run erstellt:>30t",
+            )
         },
     ]
 }
@@ -315,7 +324,7 @@ fn wartet(m: &Metadata, jetzt: SystemTime, netz: bool) -> Option<Duration> {
 fn zielordner(regel: &Regel, ordner: &Path, pfad: &Path, stamm: &str) -> Result<PathBuf, String> {
     let ziel = regel.ziel.trim();
     let (mut aus, rest) = if ziel == "~" || ziel.starts_with("~/") {
-        (dirs::home_dir().ok_or("Den Persönlichen Ordner gibt es nicht.")?, &ziel[1..])
+        (dirs::home_dir().ok_or(t!("Den Persönlichen Ordner gibt es nicht."))?, &ziel[1..])
     } else if ziel.starts_with('/') {
         (PathBuf::from("/"), ziel)
     } else {
@@ -419,7 +428,7 @@ pub fn vorschlagen(
             match neuer_ort(regel, ordner, &pfad, &vergeben, &mut nummern) {
                 Ok(Some((ziel, gewuenscht))) => {
                     if name_von(&ziel) != gewuenscht {
-                        v.hinweis = format!("„{gewuenscht}“ gibt es dort schon.");
+                        v.hinweis = tf!("„{}“ gibt es dort schon.", gewuenscht);
                     }
                     v.ziel = ziel.to_string_lossy().into_owned();
                     vergeben.insert(ziel);
@@ -506,15 +515,17 @@ pub fn ausfuehren(
         let pfad = PathBuf::from(&v.pfad);
         let m = fs::symlink_metadata(&pfad);
         let grund = match &m {
-            Err(_) => Some("ist nicht mehr da."),
-            Ok(m) if !m.is_file() || stempel(m) != v.stempel => Some("hat sich inzwischen geändert und bleibt liegen."),
+            Err(_) => Some(tf!("„{}“ ist nicht mehr da.", name_von(&pfad))),
+            Ok(m) if !m.is_file() || stempel(m) != v.stempel => {
+                Some(tf!("„{}“ hat sich inzwischen geändert und bleibt liegen.", name_von(&pfad)))
+            }
             Ok(_) if pfad.canonicalize().is_ok_and(|p| schreibt.contains(&p)) => {
-                Some("wird gerade geschrieben und bleibt liegen.")
+                Some(tf!("„{}“ wird gerade geschrieben und bleibt liegen.", name_von(&pfad)))
             }
             Ok(_) => None,
         };
         if let Some(grund) = grund {
-            bericht.fehler.push(format!("„{}“ {grund}", name_von(&pfad)));
+            bericht.fehler.push(grund);
             continue;
         }
         if v.papierkorb {
@@ -533,7 +544,7 @@ pub fn ausfuehren(
             continue;
         }
         let (Some(ort), Some(name)) = (ziel.parent().filter(|_| sauber(&ziel)), ziel.file_name()) else {
-            bericht.fehler.push(format!("„{}“: Der Zielordner geht nicht.", name_von(&pfad)));
+            bericht.fehler.push(tf!("„{}“: Der Zielordner geht nicht.", name_von(&pfad)));
             continue;
         };
         // Im Fenster geändert oder seither belegt
@@ -747,6 +758,11 @@ mod tests {
         let r = Regel { muster: "{datum} {name}".into(), ..nach("endung:jpg", "Bilder/{jahr}/{monat}") };
         let l = sehen(t.path(), &[r]);
         assert_eq!(ziele(&l, t.path()), ["Bilder/2024/03/2024-03-15 a..b.jpg", "Bilder/2024/03/2024-03-15 Foto.jpg"]);
+        let r = Regel { muster: "{date} {taken} {day} {name}".into(), ..nach("endung:jpg", "Bilder/{year}/{month}") };
+        let d = nach("endung:jpg", "Bilder/{jahr}/{monat}");
+        let d = Regel { muster: "{datum} {aufnahme} {tag} {name}".into(), ..d };
+        assert_eq!(ziele(&sehen(t.path(), &[r]), t.path()), ziele(&sehen(t.path(), &[d]), t.path()));
+        assert!(platzhalter_pruefen("{folder} {ordner}").is_ok() && platzhalter_pruefen("{jear}").is_err());
         // Ein Name, der „..“ ergäbe, kommt nicht als Pfad durch
         fs::write(t.path().join("...jpg.jpg"), "x").unwrap();
         fs::write(t.path().join("x.jpg"), "x").unwrap();

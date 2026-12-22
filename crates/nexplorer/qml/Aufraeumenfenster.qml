@@ -48,26 +48,30 @@ QQC2.ApplicationWindow {
     property bool meldungMitRueckgaengig: false
 
     readonly property var rubriken: [
-        { name: "Überblick", symbol: "chart-pie" },
-        { name: "Größte Dateien", symbol: "file" },
-        { name: "Lange nicht benutzt", symbol: "hourglass" },
-        { name: "Erzeugbares", symbol: "package" },
-        { name: "Duplikate", symbol: "copy" },
-        { name: "Alte Downloads", symbol: "download" }
+        { name: qsTr("Überblick"), symbol: "chart-pie" },
+        { name: qsTr("Größte Dateien"), symbol: "file" },
+        { name: qsTr("Lange nicht benutzt"), symbol: "hourglass" },
+        { name: qsTr("Erzeugbares"), symbol: "package" },
+        { name: qsTr("Duplikate"), symbol: "copy" },
+        { name: qsTr("Alte Downloads"), symbol: "download" }
     ]
-    readonly property var artNamen: ["Bilder", "Videos", "Musik", "Dokumente", "Archive", "Code", "Andere"]
+    readonly property var artNamen: [qsTr("Bilder"), qsTr("Videos"), qsTr("Musik"), qsTr("Dokumente"), qsTr("Archive"),
+        qsTr("Code"), qsTr("Andere")]
     readonly property var artFarben: ["#e5a50a", "#e5484d", "#9b5de5", "#3e8ed0", "#a1785c", "#12a594",
                                       Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.35))]
-    readonly property var schwellenNamen: ["Seit einem halben Jahr", "Seit einem Jahr", "Seit zwei Jahren"]
-    readonly property var schwellenKurz: ["seit einem halben Jahr", "seit einem Jahr", "seit zwei Jahren"]
-    readonly property var behaltenNamen: ["Neueste behalten", "Älteste behalten", "Kürzesten Pfad behalten"]
+    readonly property var schwellenNamen: [qsTr("Seit einem halben Jahr"), qsTr("Seit einem Jahr"),
+        qsTr("Seit zwei Jahren")]
+    readonly property var schwellenKurz: [qsTr("seit einem halben Jahr"), qsTr("seit einem Jahr"),
+        qsTr("seit zwei Jahren")]
+    readonly property var behaltenNamen: [qsTr("Neueste behalten"), qsTr("Älteste behalten"),
+        qsTr("Kürzesten Pfad behalten")]
 
     width: Kirigami.Units.gridUnit * 54
     height: Kirigami.Units.gridUnit * 40
     minimumWidth: Kirigami.Units.gridUnit * 36
     minimumHeight: Kirigami.Units.gridUnit * 24
     color: Kirigami.Theme.backgroundColor
-    title: "Aufräumen"
+    title: qsTr("Aufräumen")
 
     // ---- Kleine Helfer ----
     function name(p) {
@@ -82,26 +86,26 @@ QQC2.ApplicationWindow {
     function groesse(b) {
         return Qt.locale().formattedDataSize(b, 1)
     }
-    function zahl(n) {
-        return Number(n).toLocaleString(Qt.locale(), "f", 0)
-    }
     function dateienText(n) {
-        return n === 1 ? "1 Datei" : zahl(n) + " Dateien"
+        return qsTr("1 Datei|%Ln Dateien", "", n)
+    }
+    function uebergangen(n) {
+        return qsTr("Diesmal 1 übergangen.|Diesmal %Ln übergangen.", "", n)
     }
     function wann(ms) {
         if (!ms || ms <= 0)
-            return "unbekannt"
+            return qsTr("unbekannt")
         const tage = Math.floor((Date.now() - ms) / 86400000)
         if (tage < 1)
-            return "heute"
+            return qsTr("heute")
         if (tage < 2)
-            return "gestern"
+            return qsTr("gestern")
         if (tage < 31)
-            return "vor " + tage + " Tagen"
+            return qsTr("vor 1 Tag|vor %Ln Tagen", "", tage)
         const monate = Math.floor(tage / 30.44)
         if (monate < 24)
-            return monate === 1 ? "vor einem Monat" : "vor " + monate + " Monaten"
-        return "vor " + Math.floor(tage / 365.25) + " Jahren"
+            return qsTr("vor einem Monat|vor %Ln Monaten", "", monate)
+        return qsTr("vor einem Jahr|vor %Ln Jahren", "", Math.floor(tage / 365.25))
     }
     function oeffnenPfad(p) {
         fenster.oeffnen(p, aufraeumen.vorschauDaten(p)[7] === "1")
@@ -223,7 +227,8 @@ QQC2.ApplicationWindow {
             for (const g of gruppen) {
                 const da = g.dateien.filter(d => !weg[d[0]])
                 if (da.length > 1 && da.every(d => raus[d[0]])) {
-                    meldung = "Von „" + name(da[0][0]) + "“ bliebe keine Kopie übrig. Wähle bei den Duplikaten eine zum Behalten ab."
+                    meldung = qsTr("Von „%1“ bliebe keine Kopie übrig. Wähle bei den Duplikaten eine zum Behalten ab.")
+                        .arg(name(da[0][0]))
                     meldungMitRueckgaengig = false
                     seiten.currentIndex = 4
                     return
@@ -240,8 +245,14 @@ QQC2.ApplicationWindow {
         stand++
         wegStand++
         fenster.wegwerfen(pfade)
-        meldung = (pfade.length === 1 ? "„" + name(pfade[0]) + "“" : zahl(pfade.length) + " Elemente")
-            + (bytes > 0 ? " (" + groesse(bytes) + ")" : "") + " in den Papierkorb gelegt. Frei wird der Platz, wenn der Papierkorb geleert ist."
+        const n = pfade.length
+        const was = n === 1
+            ? (bytes > 0 ? qsTr("„%2“ (%1) in den Papierkorb gelegt.").arg(groesse(bytes)).arg(name(pfade[0]))
+                         : qsTr("„%1“ in den Papierkorb gelegt.").arg(name(pfade[0])))
+            : bytes > 0 ? qsTr("1 Element (%1) in den Papierkorb gelegt.|"
+                               + "%Ln Elemente (%1) in den Papierkorb gelegt.", "", n).arg(groesse(bytes))
+                        : qsTr("1 Element in den Papierkorb gelegt.|%Ln Elemente in den Papierkorb gelegt.", "", n)
+        meldung = was + " " + qsTr("Frei wird der Platz, wenn der Papierkorb geleert ist.")
         meldungMitRueckgaengig = true
         korbNachher.restart()
     }
@@ -251,15 +262,17 @@ QQC2.ApplicationWindow {
         const letzter = wuerfe[wuerfe.length - 1]
         const nummer = Auftragsliste.wurfNummer(letzter)
         if (nummer <= 0 && Auftragsliste.aktiv > 0) {
-            meldung = "Das Wegwerfen läuft noch. Versuche es gleich noch einmal."
+            meldung = qsTr("Das Wegwerfen läuft noch. Versuche es gleich noch einmal.")
             return
         }
-        const was = letzter.length === 1 ? "„" + name(letzter[0]) + "“" : zahl(letzter.length) + " Elemente"
+        const n = letzter.length, erster = name(letzter[0])
         wuerfe = wuerfe.slice(0, -1)
         meldungMitRueckgaengig = false
         // Nicht mehr im Verlauf und nicht am alten Ort: Es bleibt weg
         if (nummer === 0) {
-            meldung = was + ": nicht mehr im Verlauf. Was noch im Papierkorb liegt, lässt sich dort zurücklegen."
+            meldung = (n === 1 ? qsTr("„%1“: nicht mehr im Verlauf.").arg(erster)
+                               : qsTr("1 Element: nicht mehr im Verlauf.|%Ln Elemente: nicht mehr im Verlauf.", "", n))
+                + " " + qsTr("Was noch im Papierkorb liegt, lässt sich dort zurücklegen.")
             return
         }
         for (const p of letzter)
@@ -268,9 +281,12 @@ QQC2.ApplicationWindow {
         wegStand++
         if (nummer > 0) {
             fenster.rueckgaengig(nummer)
-            meldung = was + (letzter.length === 1 ? " wird zurückgelegt." : " werden zurückgelegt.")
+            meldung = n === 1 ? qsTr("„%1“ wird zurückgelegt.").arg(erster)
+                              : qsTr("1 Element wird zurückgelegt.|%Ln Elemente werden zurückgelegt.", "", n)
         } else {
-            meldung = was + ": schon an anderer Stelle zurückgelegt."
+            meldung = n === 1 ? qsTr("„%1“: schon an anderer Stelle zurückgelegt.").arg(erster)
+                              : qsTr("1 Element: schon an anderer Stelle zurückgelegt.|"
+                                     + "%Ln Elemente: schon an anderer Stelle zurückgelegt.", "", n)
         }
         korbNachher.restart()
     }
@@ -338,7 +354,7 @@ QQC2.ApplicationWindow {
 
     QD.FolderDialog {
         id: ordnerwahl
-        title: "Ordner zum Durchsuchen"
+        title: qsTr("Ordner zum Durchsuchen")
         currentFolder: "file://" + fenster.heim
         onAccepted: {
             const p = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, "")).replace(/(.)\/$/, "$1")
@@ -386,26 +402,26 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
-                text: "Persönlicher Ordner" + (fenster.extraOrte.length === 0 ? ""
-                    : " und " + fenster.extraOrte.map(o => fenster.kurz(o)).join(", "))
+                text: fenster.extraOrte.length === 0 ? qsTr("Persönlicher Ordner")
+                    : qsTr("Persönlicher Ordner und %1").arg(fenster.extraOrte.map(o => fenster.kurz(o)).join(", "))
                 font.weight: Font.DemiBold
             }
             Symbolknopf {
                 mitText: true
                 icon.source: "image://symbol/folder-plus"
-                beschriftung: "Ordner dazunehmen …"
+                beschriftung: qsTr("Ordner dazunehmen …")
                 enabled: !aufraeumen.laeuft
                 onClicked: ordnerwahl.open()
             }
             Symbolknopf {
                 mitText: true
                 icon.source: "image://symbol/circle-question-mark"
-                beschriftung: "Was wird nicht angeschaut?"
+                beschriftung: qsTr("Was wird nicht angeschaut?")
                 onClicked: erklaerung.open()
             }
             Symbolknopf {
                 icon.source: "image://symbol/refresh-cw"
-                beschriftung: "Neu durchsuchen"
+                beschriftung: qsTr("Neu durchsuchen")
                 kuerzel: "F5"
                 enabled: !aufraeumen.laeuft
                 onClicked: fenster.starten()
@@ -521,13 +537,13 @@ QQC2.ApplicationWindow {
                         visible: fenster.meldungMitRueckgaengig && fenster.wuerfe.length > 0
                         mitText: true
                         icon.source: "image://symbol/undo-2"
-                        beschriftung: "Rückgängig"
+                        beschriftung: qsTr("Rückgängig")
                         kuerzel: "Strg+Z"
                         onClicked: fenster.zuruecknehmen()
                     }
                     Symbolknopf {
                         icon.source: "image://symbol/x"
-                        beschriftung: "Ausblenden"
+                        beschriftung: qsTr("Ausblenden")
                         onClicked: fenster.meldung = ""
                     }
                 }
@@ -549,8 +565,10 @@ QQC2.ApplicationWindow {
                     }
                     QQC2.Label {
                         Layout.alignment: Qt.AlignHCenter
-                        text: aufraeumen.dateien > 0 ? fenster.dateienText(aufraeumen.dateien) + ", " + fenster.groesse(aufraeumen.bytes) + " …"
-                                                     : "Durchsuche …"
+                        text: aufraeumen.dateien > 0
+                            ? qsTr("%1, %2 …").arg(fenster.dateienText(aufraeumen.dateien))
+                                .arg(fenster.groesse(aufraeumen.bytes))
+                            : qsTr("Durchsuche …")
                         font.features: { "tnum": 1 }
                     }
                     QQC2.Label {
@@ -565,7 +583,7 @@ QQC2.ApplicationWindow {
                         Layout.alignment: Qt.AlignHCenter
                         mitText: true
                         icon.source: "image://symbol/x"
-                        beschriftung: "Abbrechen"
+                        beschriftung: qsTr("Abbrechen")
                         kuerzel: "Esc"
                         onClicked: aufraeumen.abbrechen()
                     }
@@ -576,7 +594,7 @@ QQC2.ApplicationWindow {
                     width: parent.width - Kirigami.Units.gridUnit * 4
                     visible: !aufraeumen.laeuft && aufraeumen.fehler !== ""
                     icon.source: "image://symbol/circle-alert"
-                    text: "Nicht durchsucht"
+                    text: qsTr("Nicht durchsucht")
                     explanation: Darstellung.klartext(aufraeumen.fehler)
                 }
 
@@ -589,22 +607,23 @@ QQC2.ApplicationWindow {
 
                     // ---- Größte Dateien ----
                     Rubrik {
-                        titel: "Größte Dateien"
-                        erklaerung: "Die " + fenster.zahl(fenster.daten ? fenster.daten.groesste.liste.length : 0)
-                            + " größten Dateien. Erzeugbares, Programmordner und Versteckte stehen nicht hier."
+                        titel: qsTr("Größte Dateien")
+                        erklaerung: qsTr("Die größte Datei.|Die %Ln größten Dateien.", "",
+                            fenster.daten ? fenster.daten.groesste.liste.length : 0)
+                            + " " + qsTr("Erzeugbares, Programmordner und Versteckte stehen nicht hier.")
                         Trefferliste {
                             id: groessteListe
                             zeilen: fenster.daten ? fenster.dateiZeilen(fenster.daten.groesste.liste) : []
-                            zeitTitel: "Geändert"
+                            zeitTitel: qsTr("Geändert")
                         }
                     }
 
                     // ---- Lange nicht benutzt ----
                     Rubrik {
-                        titel: "Lange nicht benutzt"
-                        erklaerung: "Weder geöffnet noch geändert, und auch nicht unter „Zuletzt verwendet“. Ob eine Datei "
-                            + "geöffnet wurde, merkt Linux nicht immer (die Zugriffszeit wird meist nur selten nachgeführt): "
-                            + "die Liste ist ein Hinweis, keine Gewissheit."
+                        titel: qsTr("Lange nicht benutzt")
+                        erklaerung: qsTr("Weder geöffnet noch geändert, und auch nicht unter „Zuletzt verwendet“. Ob "
+                            + "eine Datei geöffnet wurde, merkt Linux nicht immer (die Zugriffszeit wird meist nur "
+                            + "selten nachgeführt): die Liste ist ein Hinweis, keine Gewissheit.")
                         Segmente {
                             Layout.leftMargin: Kirigami.Units.gridUnit
                             Layout.rightMargin: Kirigami.Units.gridUnit
@@ -615,19 +634,19 @@ QQC2.ApplicationWindow {
                         }
                         Trefferliste {
                             zeilen: fenster.daten ? fenster.dateiZeilen(fenster.daten.unbenutzt[fenster.schwelle].liste, true) : []
-                            zeitTitel: "Zuletzt benutzt"
+                            zeitTitel: qsTr("Zuletzt benutzt")
                             gesamt: fenster.daten ? fenster.daten.unbenutzt[fenster.schwelle] : null
                         }
                     }
 
                     // ---- Erzeugbares ----
                     Rubrik {
-                        titel: "Erzeugbares"
-                        erklaerung: "Ordner, die Werkzeuge selbst anlegen und bei Bedarf wieder erzeugen: Pakete, Build-Ordner, "
-                            + "Zwischenspeicher. Sie gehen als Ganzes in den Papierkorb."
+                        titel: qsTr("Erzeugbares")
+                        erklaerung: qsTr("Ordner, die Werkzeuge selbst anlegen und bei Bedarf wieder erzeugen: "
+                            + "Pakete, Build-Ordner, Zwischenspeicher. Sie gehen als Ganzes in den Papierkorb.")
                         Trefferliste {
                             zeilen: fenster.erzeugbarZeilen()
-                            zeitTitel: "Zuletzt geändert"
+                            zeitTitel: qsTr("Zuletzt geändert")
                             ordner: true
                         }
                     }
@@ -637,12 +656,13 @@ QQC2.ApplicationWindow {
 
                     // ---- Alte Downloads ----
                     Rubrik {
-                        titel: "Alte Downloads"
-                        erklaerung: "Im Download-Ordner und seit " + (fenster.daten ? fenster.daten.downloadsTage : 90)
-                            + " Tagen weder geöffnet noch geändert."
+                        titel: qsTr("Alte Downloads")
+                        erklaerung: qsTr("Im Download-Ordner und seit 1 Tag weder geöffnet noch geändert.|"
+                            + "Im Download-Ordner und seit %Ln Tagen weder geöffnet noch geändert.", "",
+                            fenster.daten ? fenster.daten.downloadsTage : 90)
                         Trefferliste {
                             zeilen: fenster.daten ? fenster.dateiZeilen(fenster.daten.downloads.liste, true) : []
-                            zeitTitel: "Zuletzt benutzt"
+                            zeitTitel: qsTr("Zuletzt benutzt")
                             gesamt: fenster.daten ? fenster.daten.downloads : null
                         }
                     }
@@ -663,8 +683,8 @@ QQC2.ApplicationWindow {
                 spacing: Kirigami.Units.smallSpacing
                 QQC2.Label {
                     Layout.fillWidth: true
-                    text: fenster.auswahl.length === 0 ? "Nichts ausgewählt"
-                        : (fenster.auswahl.length === 1 ? "1 ausgewählt" : fenster.zahl(fenster.auswahl.length) + " ausgewählt")
+                    text: fenster.auswahl.length === 0 ? qsTr("Nichts ausgewählt")
+                        : qsTr("1 ausgewählt|%Ln ausgewählt", "", fenster.auswahl.length)
                           + " · " + fenster.groesse(fenster.auswahlBytes)
                     opacity: fenster.auswahl.length ? 1 : 0.6
                     font.features: { "tnum": 1 }
@@ -674,7 +694,7 @@ QQC2.ApplicationWindow {
                     mitText: true
                     visible: fenster.auswahl.length > 0
                     icon.source: "image://symbol/x"
-                    beschriftung: "Auswahl aufheben"
+                    beschriftung: qsTr("Auswahl aufheben")
                     onClicked: {
                         for (const p of fenster.auswahl)
                             delete fenster.gewaehlt[p]
@@ -684,7 +704,7 @@ QQC2.ApplicationWindow {
                 Symbolknopf {
                     mitText: true
                     icon.source: "image://symbol/trash-2"
-                    beschriftung: "In den Papierkorb"
+                    beschriftung: qsTr("In den Papierkorb")
                     kuerzel: "Entf"
                     enabled: fenster.auswahl.length > 0
                     onClicked: fenster.wegwerfenAuswahl()
@@ -763,7 +783,7 @@ QQC2.ApplicationWindow {
     component Trefferliste: ColumnLayout {
         id: treffer
         property var zeilen: []
-        property string zeitTitel: "Geändert"
+        property string zeitTitel: qsTr("Geändert")
         // Ordner (Erzeugbares): Art und Hinweis statt Ort
         property bool ordner: false
         // {bytes, dateien} aller, die dazugehören (die Liste zeigt nur die größten)
@@ -816,18 +836,18 @@ QQC2.ApplicationWindow {
                 checkState: an === 0 ? Qt.Unchecked : an === treffer.sichtbar.length ? Qt.Checked : Qt.PartiallyChecked
                 nextCheckState: () => an === treffer.sichtbar.length ? Qt.Unchecked : Qt.Checked
                 onClicked: fenster.alleWaehlen(treffer.sichtbar, checkState === Qt.Checked)
-                QQC2.ToolTip.text: "Alle auswählen"
+                QQC2.ToolTip.text: qsTr("Alle auswählen")
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
             Item { implicitWidth: Kirigami.Units.iconSizes.smallMedium }
-            Kopf { text: "Name"; nummer: 0; liste: treffer }
+            Kopf { text: qsTr("Name"); nummer: 0; liste: treffer }
             QQC2.Label { text: "·"; opacity: 0.7 }
-            Kopf { text: "Ort"; nummer: 1; liste: treffer }
+            Kopf { text: qsTr("Ort"); nummer: 1; liste: treffer }
             Item { Layout.fillWidth: true }
             Kopf { text: treffer.zeitTitel; nummer: 2; liste: treffer; Layout.preferredWidth: Kirigami.Units.gridUnit * 8 }
             Kopf {
-                text: "Größe"; nummer: 3; liste: treffer
+                text: qsTr("Größe"); nummer: 3; liste: treffer
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 5
                 horizontalAlignment: Text.AlignRight
             }
@@ -971,8 +991,8 @@ QQC2.ApplicationWindow {
                 width: parent.width - Kirigami.Units.gridUnit * 4
                 visible: liste.count === 0
                 icon.source: "image://symbol/circle-check"
-                text: "Nichts gefunden"
-                explanation: "Hier ist nichts, was sich aufräumen ließe."
+                text: qsTr("Nichts gefunden")
+                explanation: qsTr("Hier ist nichts, was sich aufräumen ließe.")
             }
         }
 
@@ -982,8 +1002,10 @@ QQC2.ApplicationWindow {
             Layout.leftMargin: Kirigami.Units.gridUnit
             Layout.topMargin: Kirigami.Units.smallSpacing
             visible: treffer.gesamt !== null && treffer.gesamt.dateien > 0
-            text: !treffer.gesamt ? "" : "Insgesamt " + fenster.dateienText(treffer.gesamt.dateien) + ", "
-                + fenster.groesse(treffer.gesamt.bytes) + (treffer.gesamt.dateien > treffer.zeilen.length ? "; hier die größten" : "")
+            text: !treffer.gesamt ? ""
+                : (treffer.gesamt.dateien > treffer.zeilen.length ? qsTr("Insgesamt %1, %2; hier die größten")
+                                                                  : qsTr("Insgesamt %1, %2"))
+                    .arg(fenster.dateienText(treffer.gesamt.dateien)).arg(fenster.groesse(treffer.gesamt.bytes))
             opacity: 0.7
             elide: Text.ElideRight
         }
@@ -1023,25 +1045,25 @@ QQC2.ApplicationWindow {
         property var zeile: null
         property var liste: null
         Menuepunkt {
-            text: "Schnellansicht"
+            text: qsTr("Schnellansicht")
             icon.source: "image://symbol/scan-eye"
             kuerzel: "Leertaste"
             onTriggered: zeilenMenue.liste.ansehen()
         }
         Menuepunkt {
-            text: "Öffnen"
+            text: qsTr("Öffnen")
             icon.source: "image://symbol/external-link"
             kuerzel: "Eingabe"
             onTriggered: fenster.oeffnenPfad(zeilenMenue.zeile.pfad)
         }
         Menuepunkt {
-            text: "Im Ordner zeigen"
+            text: qsTr("Im Ordner zeigen")
             icon.source: "image://symbol/folder-open"
             onTriggered: fenster.zeigen(zeilenMenue.zeile.pfad)
         }
         Menuetrenner {}
         Menuepunkt {
-            text: "In den Papierkorb"
+            text: qsTr("In den Papierkorb")
             icon.source: "image://symbol/trash-2"
             onTriggered: fenster.wegwerfenAuswahl([zeilenMenue.zeile.pfad], { [zeilenMenue.zeile.pfad]: zeilenMenue.zeile.bytes })
         }
@@ -1072,8 +1094,8 @@ QQC2.ApplicationWindow {
                     font.weight: Font.DemiBold
                 }
                 QQC2.Label {
-                    text: !spalte.d ? "" : fenster.dateienText(spalte.d.dateien) + " in "
-                        + (spalte.d.ordner === 1 ? "1 Ordner" : fenster.zahl(spalte.d.ordner) + " Ordnern") + " angeschaut"
+                    text: !spalte.d ? "" : qsTr("%1 in %2 angeschaut").arg(fenster.dateienText(spalte.d.dateien))
+                        .arg(qsTr("1 Ordner|%Ln Ordnern", "", spalte.d.ordner))
                     opacity: 0.7
                 }
                 Repeater {
@@ -1156,18 +1178,23 @@ QQC2.ApplicationWindow {
             Gruppe {
                 Layout.leftMargin: Kirigami.Units.gridUnit
                 Layout.rightMargin: Kirigami.Units.gridUnit
-                titel: "Was sich holen lässt"
+                titel: qsTr("Was sich holen lässt")
                 Repeater {
                     model: [
-                        { seite: 1, text: "Größte Dateien", menge: spalte.d ? fenster.summe(fenster.dateiZeilen(spalte.d.groesste.liste)) : 0,
-                          hinweis: "die " + (spalte.d ? spalte.d.groesste.liste.length : 0) + " größten" },
-                        { seite: 2, text: "Lange nicht benutzt", menge: spalte.d ? spalte.d.unbenutzt[fenster.schwelle].bytes : 0,
+                        { seite: 1, text: qsTr("Größte Dateien"),
+                          menge: spalte.d ? fenster.summe(fenster.dateiZeilen(spalte.d.groesste.liste)) : 0,
+                          hinweis: qsTr("die größte|die %Ln größten", "",
+                                        spalte.d ? spalte.d.groesste.liste.length : 0) },
+                        { seite: 2, text: qsTr("Lange nicht benutzt"),
+                          menge: spalte.d ? spalte.d.unbenutzt[fenster.schwelle].bytes : 0,
                           hinweis: fenster.schwellenKurz[fenster.schwelle] },
-                        { seite: 3, text: "Erzeugbares", menge: fenster.summe(fenster.erzeugbarZeilen()),
-                          hinweis: (spalte.d ? spalte.d.erzeugbar.length : 0) + " Ordner" },
-                        { seite: 4, text: "Duplikate", menge: fenster.gruppen ? fenster.dupFrei() : spalte.d ? spalte.d.gleichGrossBytes : 0,
-                          hinweis: fenster.gruppen ? fenster.zahl(fenster.gruppen.length) + " Gruppen" : "noch nicht gesucht" },
-                        { seite: 5, text: "Alte Downloads", menge: spalte.d ? spalte.d.downloads.bytes : 0,
+                        { seite: 3, text: qsTr("Erzeugbares"), menge: fenster.summe(fenster.erzeugbarZeilen()),
+                          hinweis: qsTr("1 Ordner|%Ln Ordner", "", spalte.d ? spalte.d.erzeugbar.length : 0) },
+                        { seite: 4, text: qsTr("Duplikate"),
+                          menge: fenster.gruppen ? fenster.dupFrei() : spalte.d ? spalte.d.gleichGrossBytes : 0,
+                          hinweis: fenster.gruppen ? qsTr("1 Gruppe|%Ln Gruppen", "", fenster.gruppen.length)
+                              : qsTr("noch nicht gesucht") },
+                        { seite: 5, text: qsTr("Alte Downloads"), menge: spalte.d ? spalte.d.downloads.bytes : 0,
                           hinweis: spalte.d ? fenster.dateienText(spalte.d.downloads.dateien) : "" }
                     ]
                     delegate: QQC2.ItemDelegate {
@@ -1197,7 +1224,9 @@ QQC2.ApplicationWindow {
                                 elide: Text.ElideRight
                             }
                             QQC2.Label {
-                                text: (posten.modelData.seite === 4 && !fenster.gruppen ? "bis " : "") + fenster.groesse(posten.modelData.menge)
+                                text: posten.modelData.seite === 4 && !fenster.gruppen
+                                    ? qsTr("bis %1").arg(fenster.groesse(posten.modelData.menge))
+                                    : fenster.groesse(posten.modelData.menge)
                                 font.features: { "tnum": 1 }
                             }
                             Symbol {
@@ -1215,7 +1244,7 @@ QQC2.ApplicationWindow {
             Gruppe {
                 Layout.leftMargin: Kirigami.Units.gridUnit
                 Layout.rightMargin: Kirigami.Units.gridUnit
-                titel: "Papierkorb"
+                titel: qsTr("Papierkorb")
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.margins: Kirigami.Units.largeSpacing
@@ -1228,16 +1257,16 @@ QQC2.ApplicationWindow {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        text: !fenster.korb ? "" : fenster.korb.eintraege === 0 ? "Der Papierkorb ist leer."
-                            : "Im Papierkorb liegen " + fenster.groesse(fenster.korb.bytes) + " ("
-                              + (fenster.korb.eintraege === 1 ? "1 Element" : fenster.zahl(fenster.korb.eintraege) + " Elemente")
-                              + "). Frei wird der Platz erst, wenn er geleert ist."
+                        text: !fenster.korb ? "" : fenster.korb.eintraege === 0 ? qsTr("Der Papierkorb ist leer.")
+                            : qsTr("Im Papierkorb liegen %1 (1 Element). Frei wird der Platz erst, wenn er geleert "
+                                + "ist.|Im Papierkorb liegen %1 (%Ln Elemente). Frei wird der Platz erst, wenn er "
+                                + "geleert ist.", "", fenster.korb.eintraege).arg(fenster.groesse(fenster.korb.bytes))
                     }
                     Symbolknopf {
                         mitText: true
                         visible: fenster.korb !== null && fenster.korb.eintraege > 0
                         icon.source: "image://symbol/folder-open"
-                        beschriftung: "Papierkorb öffnen"
+                        beschriftung: qsTr("Papierkorb öffnen")
                         onClicked: fenster.oeffnen("trash:/", true)
                     }
                 }
@@ -1248,7 +1277,7 @@ QQC2.ApplicationWindow {
                 Layout.leftMargin: Kirigami.Units.gridUnit
                 Layout.rightMargin: Kirigami.Units.gridUnit
                 visible: spalte.d !== null && spalte.d.genannt.length > 0
-                titel: "Gehört Programmen (nur genannt, im Programm selbst aufräumen)"
+                titel: qsTr("Gehört Programmen (nur genannt, im Programm selbst aufräumen)")
                 Repeater {
                     model: spalte.d ? spalte.d.genannt : []
                     delegate: QQC2.ItemDelegate {
@@ -1256,7 +1285,7 @@ QQC2.ApplicationWindow {
                         required property var modelData
                         Layout.fillWidth: true
                         onClicked: fenster.zeigen(modelData[0])
-                        QQC2.ToolTip.text: "Im Ordner zeigen"
+                        QQC2.ToolTip.text: qsTr("Im Ordner zeigen")
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay * 2
                         background: Rectangle {
@@ -1267,9 +1296,11 @@ QQC2.ApplicationWindow {
                             Symbol {
                                 implicitWidth: Kirigami.Units.iconSizes.small
                                 implicitHeight: implicitWidth
-                                source: genannt.modelData[1] === "Steam-Bibliothek" ? "image://symbol/gamepad-2"
-                                    : genannt.modelData[1] === "Mailordner" ? "image://symbol/mail"
-                                    : genannt.modelData[1].indexOf("irtuelle") >= 0 ? "image://symbol/monitor" : "image://symbol/box"
+                                source: genannt.modelData[1] === qsTr("Steam-Bibliothek") ? "image://symbol/gamepad-2"
+                                    : genannt.modelData[1] === qsTr("Mailordner") ? "image://symbol/mail"
+                                    : [qsTr("Virtuelle Maschinen"), qsTr("Abbild einer virtuellen Maschine")]
+                                        .indexOf(genannt.modelData[1]) >= 0
+                                        ? "image://symbol/monitor" : "image://symbol/box"
                             }
                             QQC2.Label {
                                 text: genannt.modelData[1]
@@ -1294,7 +1325,7 @@ QQC2.ApplicationWindow {
             Gruppe {
                 Layout.leftMargin: Kirigami.Units.gridUnit
                 Layout.rightMargin: Kirigami.Units.gridUnit
-                titel: "Durchsucht"
+                titel: qsTr("Durchsucht")
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.margins: Kirigami.Units.largeSpacing
@@ -1307,7 +1338,7 @@ QQC2.ApplicationWindow {
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
-                        text: "Persönlicher Ordner (~)"
+                        text: qsTr("Persönlicher Ordner (~)")
                     }
                 }
                 Repeater {
@@ -1330,7 +1361,7 @@ QQC2.ApplicationWindow {
                         }
                         Symbolknopf {
                             icon.source: "image://symbol/x"
-                            beschriftung: "Nicht mehr durchsuchen"
+                            beschriftung: qsTr("Nicht mehr durchsuchen")
                             onClicked: fenster.ortWeg(modelData)
                         }
                     }
@@ -1341,14 +1372,14 @@ QQC2.ApplicationWindow {
                     Symbolknopf {
                         mitText: true
                         icon.source: "image://symbol/folder-plus"
-                        beschriftung: "Ordner dazunehmen …"
+                        beschriftung: qsTr("Ordner dazunehmen …")
                         onClicked: ordnerwahl.open()
                     }
                     Item { Layout.fillWidth: true }
                     Symbolknopf {
                         mitText: true
                         icon.source: "image://symbol/circle-question-mark"
-                        beschriftung: "Was wird nicht angeschaut?"
+                        beschriftung: qsTr("Was wird nicht angeschaut?")
                         onClicked: erklaerung.open()
                     }
                 }
@@ -1361,10 +1392,11 @@ QQC2.ApplicationWindow {
     // ---- Duplikate ----
     component Duplikatseite: Rubrik {
         id: dupSeite
-        titel: "Duplikate"
-        erklaerung: "Dateien ab " + fenster.groesse(fenster.daten ? fenster.daten.duplikateAb : 65536)
-            + " mit genau gleichem Inhalt (verglichen wird erst die Größe, dann der Anfang, dann die ganze Datei). "
-            + "Harte Verknüpfungen zählen nicht: sie brauchen nur einmal Platz. Ausgewählt ist alles außer einer Datei je Gruppe."
+        titel: qsTr("Duplikate")
+        erklaerung: qsTr("Dateien ab %1 mit genau gleichem Inhalt (verglichen wird erst die Größe, dann der Anfang, "
+            + "dann die ganze Datei). Harte Verknüpfungen zählen nicht: sie brauchen nur einmal Platz. Ausgewählt "
+            + "ist alles außer einer Datei je Gruppe.")
+            .arg(fenster.groesse(fenster.daten ? fenster.daten.duplikateAb : 65536))
 
         // Noch nicht gesucht oder läuft
         ColumnLayout {
@@ -1379,10 +1411,13 @@ QQC2.ApplicationWindow {
                 Layout.rightMargin: Kirigami.Units.gridUnit * 2
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: !fenster.daten ? "" : aufraeumen.duplikateLaeuft ? "Vergleiche Inhalte …"
-                    : fenster.daten.gleichGross === 0 ? "Keine zwei Dateien sind gleich groß: es gibt keine Duplikate."
-                    : fenster.zahl(fenster.daten.gleichGross) + " Dateien (" + fenster.groesse(fenster.daten.gleichGrossBytes)
-                      + ") haben eine gleich große neben sich. Ob auch der Inhalt gleich ist, zeigt die Suche; dafür werden sie gelesen."
+                text: !fenster.daten ? "" : aufraeumen.duplikateLaeuft ? qsTr("Vergleiche Inhalte …")
+                    : fenster.daten.gleichGross === 0
+                    ? qsTr("Keine zwei Dateien sind gleich groß: es gibt keine Duplikate.")
+                    : qsTr("1 Datei (%1) hat eine gleich große neben sich.|"
+                        + "%Ln Dateien (%1) haben eine gleich große neben sich.",
+                        "", fenster.daten.gleichGross).arg(fenster.groesse(fenster.daten.gleichGrossBytes))
+                      + " " + qsTr("Ob auch der Inhalt gleich ist, zeigt die Suche; dafür werden sie gelesen.")
             }
             QQC2.ProgressBar {
                 Layout.alignment: Qt.AlignHCenter
@@ -1402,7 +1437,7 @@ QQC2.ApplicationWindow {
                 mitText: true
                 visible: fenster.daten !== null && fenster.daten.gleichGross > 0
                 icon.source: aufraeumen.duplikateLaeuft ? "image://symbol/x" : "image://symbol/search"
-                beschriftung: aufraeumen.duplikateLaeuft ? "Abbrechen" : "Duplikate suchen"
+                beschriftung: aufraeumen.duplikateLaeuft ? qsTr("Abbrechen") : qsTr("Duplikate suchen")
                 onClicked: aufraeumen.duplikateLaeuft ? aufraeumen.duplikateAbbrechen() : aufraeumen.duplikateSuchen()
             }
             Item { Layout.fillHeight: true }
@@ -1482,8 +1517,9 @@ QQC2.ApplicationWindow {
                             elide: Text.ElideMiddle
                         }
                         QQC2.Label {
-                            text: gruppe.modelData.da.length + " × " + fenster.groesse(gruppe.modelData.bytes)
-                                + " · " + fenster.groesse(gruppe.modelData.bytes * (gruppe.modelData.da.length - 1)) + " doppelt"
+                            text: gruppe.modelData.da.length + " × " + fenster.groesse(gruppe.modelData.bytes) + " · "
+                                + qsTr("%1 doppelt").arg(fenster.groesse(gruppe.modelData.bytes
+                                                                         * (gruppe.modelData.da.length - 1)))
                             opacity: 0.7
                         }
                     }
@@ -1536,7 +1572,7 @@ QQC2.ApplicationWindow {
                                 QQC2.Label {
                                     id: bleibtText
                                     anchors.centerIn: parent
-                                    text: "bleibt"
+                                    text: qsTr("bleibt", "Duplikat")
                                     font.pointSize: Kirigami.Theme.smallFont.pointSize
                                     color: Kirigami.Theme.positiveTextColor
                                 }
@@ -1545,7 +1581,7 @@ QQC2.ApplicationWindow {
                                 Layout.preferredWidth: Kirigami.Units.gridUnit * 8
                                 text: fenster.wann(kopie.modelData[1])
                                 opacity: 0.7
-                                QQC2.ToolTip.text: "Geändert: " + fenster.datum(kopie.modelData[1])
+                                QQC2.ToolTip.text: qsTr("Geändert: %1").arg(fenster.datum(kopie.modelData[1]))
                                 QQC2.ToolTip.visible: zeitHover.hovered
                                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                                 HoverHandler { id: zeitHover }
@@ -1560,8 +1596,8 @@ QQC2.ApplicationWindow {
                 width: parent.width - Kirigami.Units.gridUnit * 4
                 visible: fenster.gruppen !== null && gruppenListe.count === 0
                 icon.source: "image://symbol/circle-check"
-                text: "Keine Duplikate"
-                explanation: "Keine zwei Dateien haben denselben Inhalt."
+                text: qsTr("Keine Duplikate")
+                explanation: qsTr("Keine zwei Dateien haben denselben Inhalt.")
             }
         }
     }
@@ -1572,17 +1608,17 @@ QQC2.ApplicationWindow {
         property var pfade: []
         property int stelle: 0
         Menuepunkt {
-            text: "Schnellansicht"
+            text: qsTr("Schnellansicht")
             icon.source: "image://symbol/scan-eye"
             onTriggered: fenster.ansehen(dupMenue.pfade, dupMenue.stelle, null)
         }
         Menuepunkt {
-            text: "Öffnen"
+            text: qsTr("Öffnen")
             icon.source: "image://symbol/external-link"
             onTriggered: fenster.oeffnenPfad(dupMenue.pfad)
         }
         Menuepunkt {
-            text: "Im Ordner zeigen"
+            text: qsTr("Im Ordner zeigen")
             icon.source: "image://symbol/folder-open"
             onTriggered: fenster.zeigen(dupMenue.pfad)
         }
@@ -1592,11 +1628,11 @@ QQC2.ApplicationWindow {
     Dialogfenster {
         id: erklaerung
         transientParent: fenster
-        title: "Was wird nicht angeschaut?"
+        title: qsTr("Was wird nicht angeschaut?")
         preferredWidth: Kirigami.Units.gridUnit * 30
         customFooterActions: [
             Kirigami.Action {
-                text: "Schließen"
+                text: qsTr("Schließen")
                 icon.source: "image://symbol/x"
                 onTriggered: erklaerung.close()
             }
@@ -1606,19 +1642,37 @@ QQC2.ApplicationWindow {
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: "Aufräumen schlägt nur vor, was dir gehört und was ohne Folgen weg kann. Durchsucht werden der "
-                    + "Persönliche Ordner und Ordner, die du dazunimmst; nie die ganze Platte und keine Systemordner wie /usr, /etc oder /var."
+                text: qsTr("Aufräumen schlägt nur vor, was dir gehört und was ohne Folgen weg kann. Durchsucht werden "
+                    + "der Persönliche Ordner und Ordner, die du dazunimmst; nie die ganze Platte und keine "
+                    + "Systemordner wie /usr, /etc oder /var.")
             }
             Repeater {
                 model: [
-                    ["eye-off", "Versteckte Ordner und Dateien", "Einstellungen und Daten von Programmen: .config, .local, .mozilla, .ssh, .gnupg, das Innere von .git. Ausnahme: was als Erzeugbares erkannt ist, etwa .cache oder eine .venv."
-                        + (fenster.daten ? " Diesmal " + fenster.zahl(fenster.daten.versteckt) + " übergangen." : "")],
-                    ["box", "Ordner, die Programmen gehören", "Steam-Bibliotheken, Mailordner, Snap, virtuelle Maschinen und deren Abbilder (.qcow2, .vdi …). Sie stehen im Überblick mit ihrer Größe, werden aber nie zum Löschen vorgeschlagen: aufräumen besser im Programm selbst."],
-                    ["hard-drive", "Andere Laufwerke und das Netz", "Laufwerke und Netzfreigaben, die in einem durchsuchten Ordner eingehängt sind, Netzlaufwerke und kio-fuse werden nicht betreten."
-                        + (fenster.daten && fenster.daten.andereLaufwerke ? " Diesmal " + fenster.zahl(fenster.daten.andereLaufwerke) + " übergangen." : "")],
-                    ["git-branch", "Duplikate in Git-Projekten", "Dateien in einem Git-Projekt suchen nicht mit nach Duplikaten: Kopien zwischen Projekten oder in einer Sicherung als Repo sind gewollt, und eine davon zu löschen änderte das Projekt. Bei Größten und lange nicht Benutzten stehen sie weiter. Zwischenspeicher, die ihr Programm mit CACHEDIR.TAG markiert hat, stehen unter Erzeugbarem."
-                        + (fenster.daten && fenster.daten.inProjekten ? " Diesmal " + fenster.zahl(fenster.daten.inProjekten) + " Dateien." : "")],
-                    ["link", "Verknüpfungen", "Ihnen wird nie gefolgt. Dieselbe Datei unter mehreren Namen (harte Verknüpfung) zählt einmal."]
+                    ["eye-off", qsTr("Versteckte Ordner und Dateien"),
+                        qsTr("Einstellungen und Daten von Programmen: .config, .local, .mozilla, .ssh, .gnupg, das "
+                            + "Innere von .git. Ausnahme: was als Erzeugbares erkannt ist, etwa .cache oder eine "
+                            + ".venv.")
+                        + (fenster.daten ? " " + fenster.uebergangen(fenster.daten.versteckt) : "")],
+                    ["box", qsTr("Ordner, die Programmen gehören"),
+                        qsTr("Steam-Bibliotheken, Mailordner, Snap, virtuelle Maschinen und deren Abbilder (.qcow2, "
+                            + ".vdi …). Sie stehen im Überblick mit ihrer Größe, werden aber nie zum Löschen "
+                            + "vorgeschlagen: aufräumen besser im Programm selbst.")],
+                    ["hard-drive", qsTr("Andere Laufwerke und das Netz"),
+                        qsTr("Laufwerke und Netzfreigaben, die in einem durchsuchten Ordner eingehängt sind, "
+                            + "Netzlaufwerke und kio-fuse werden nicht betreten.")
+                        + (fenster.daten && fenster.daten.andereLaufwerke
+                           ? " " + fenster.uebergangen(fenster.daten.andereLaufwerke) : "")],
+                    ["git-branch", qsTr("Duplikate in Git-Projekten"),
+                        qsTr("Dateien in einem Git-Projekt suchen nicht mit nach Duplikaten: Kopien zwischen "
+                            + "Projekten oder in einer Sicherung als Repo sind gewollt, und eine davon zu löschen "
+                            + "änderte das Projekt. Bei Größten und lange nicht Benutzten stehen sie weiter. "
+                            + "Zwischenspeicher, die ihr Programm mit CACHEDIR.TAG markiert hat, stehen unter "
+                            + "Erzeugbarem.")
+                        + (fenster.daten && fenster.daten.inProjekten
+                           ? " " + qsTr("Diesmal 1 Datei.|Diesmal %Ln Dateien.", "", fenster.daten.inProjekten) : "")],
+                    ["link", qsTr("Verknüpfungen"),
+                        qsTr("Ihnen wird nie gefolgt. Dieselbe Datei unter mehreren Namen (harte Verknüpfung) zählt "
+                            + "einmal.")]
                 ]
                 delegate: RowLayout {
                     required property var modelData
@@ -1650,7 +1704,8 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 opacity: 0.75
-                text: "Alles geht in den Papierkorb und lässt sich mit Strg+Z zurückholen. Von Duplikaten bleibt immer mindestens eine Datei."
+                text: qsTr("Alles geht in den Papierkorb und lässt sich mit Strg+Z zurückholen. Von Duplikaten bleibt "
+                    + "immer mindestens eine Datei.")
             }
         }
     }

@@ -10,6 +10,7 @@ use std::thread;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use nex_core::fotoimport::{self, Fund, Merkliste, Ordnung, Plan};
+use nex_core::tn;
 use serde_json::json;
 
 use crate::auftraege::{self, Arbeit, Fertig};
@@ -171,8 +172,7 @@ impl qobject::Fotoimport {
         let fertig = Fertig::neu(move |ergebnis| {
             let heil = ergebnis.is_ok();
             let text = match ergebnis {
-                Ok(_) if anzahl == 1 => "1 Datei importiert.".to_string(),
-                Ok(_) => format!("{anzahl} Dateien importiert."),
+                Ok(_) => tn!(anzahl, "1 Datei importiert.|{n} Dateien importiert."),
                 Err(text) => text,
             };
             let _ = faden.queue(move |f| {

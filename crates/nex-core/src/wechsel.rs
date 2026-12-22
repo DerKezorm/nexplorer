@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::dateiop::{fehlertext, Bericht};
 use crate::kopieren::Festschreiber;
+use crate::tf;
 
 /// Liegt `pfad` auf einem Datenträger, der sich abziehen lässt? Das Systemlaufwerk zählt nie dazu.
 pub fn abziehbar(pfad: &Path) -> bool {
@@ -79,7 +80,7 @@ fn abschluss_mit(bericht: &mut Bericht, warten: &mut dyn FnMut(), abziehbar: &dy
     for o in ordner {
         let fertig: io::Result<()> = Festschreiber::oeffnen(&o).and_then(|f| f.festschreiben());
         if let Err(e) = fertig {
-            bericht.fehler.push(format!(
+            bericht.fehler.push(tf!(
                 "Es ist vielleicht nicht alles auf dem Datenträger angekommen ({}). Bitte dort nachsehen, bevor du etwas löschst.",
                 fehlertext(&e)
             ));

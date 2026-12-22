@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::namensfilter::{Art as FilterArt, Namensfilter};
+use crate::{t, tf};
 
 /// Was gewählt werden soll
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -176,16 +177,16 @@ impl Auftrag {
             Some("speichern") => Art::Speichern,
             Some("mehrere") => Art::Mehrere,
             Some(andere) => {
-                return Err(format!("--dialog braucht oeffnen, ordner, speichern oder mehrere, nicht „{andere}“."));
+                return Err(tf!("--dialog braucht oeffnen, ordner, speichern oder mehrere, nicht „{andere}“.", andere));
             }
-            None => return Err("--dialog braucht oeffnen, ordner, speichern oder mehrere.".into()),
+            None => return Err(t!("--dialog braucht oeffnen, ordner, speichern oder mehrere.").into()),
         };
         while let Some(schalter) = rest.next() {
             if schalter == "--mehrfach" {
                 a.mehrfach = true;
                 continue;
             }
-            let wert = rest.next().ok_or_else(|| format!("{schalter} braucht einen Wert"))?;
+            let wert = rest.next().ok_or_else(|| tf!("{schalter} braucht einen Wert", schalter))?;
             match schalter.as_str() {
                 "--titel" => a.titel = wert.clone(),
                 "--knopf" => a.knopf = wert.clone(),
@@ -196,10 +197,11 @@ impl Auftrag {
                 "--dateien" => a.dateien = wert.split(';').filter(|s| !s.is_empty()).map(String::from).collect(),
                 "--filter" => a.filter.push(Typfilter::aus_text(wert)),
                 "--filter-aktiv" => {
-                    a.filter_aktiv = Some(wert.parse().map_err(|_| format!("--filter-aktiv braucht eine Zahl, nicht {wert}"))?)
+                    let zahl = wert.parse().map_err(|_| tf!("--filter-aktiv braucht eine Zahl, nicht {wert}", wert))?;
+                    a.filter_aktiv = Some(zahl)
                 }
                 "--wahl" => a.wahl.push(Wahl::aus_text(wert)?),
-                _ => return Err(format!("unbekannter Schalter {schalter}")),
+                _ => return Err(tf!("unbekannter Schalter {schalter}", schalter)),
             }
         }
         if a.filter_aktiv.is_some_and(|i| i >= a.filter.len()) {
@@ -249,7 +251,10 @@ impl Wahl {
         let teile: Vec<&str> = text.split('|').collect();
         let (id, name) = match teile.as_slice() {
             [id, name, ..] if !id.is_empty() => (id.to_string(), name.to_string()),
-            _ => return Err(format!("--wahl braucht wenigstens „id|Beschriftung“, nicht „{text}“")),
+            _ => {
+                let form = format!("id|{}", t!("Beschriftung"));
+                return Err(tf!("--wahl braucht wenigstens „{form}“, nicht „{text}“", form, text));
+            }
         };
         let werte: Vec<(String, String)> = teile
             .get(2)
@@ -377,7 +382,7 @@ pub enum Eingabe {
 pub fn eingabe_lesen(text: &str, ordner: &Path, heim: &Path) -> Eingabe {
     let text = text.trim();
     if text.is_empty() {
-        return Eingabe::Fehler("Bitte einen Namen eingeben.".into());
+        return Eingabe::Fehler(t!("Bitte einen Namen eingeben.").into());
     }
     let ziel = if let Some(rest) = text.strip_prefix("~/") {
         heim.join(rest)
@@ -394,7 +399,7 @@ pub fn eingabe_lesen(text: &str, ordner: &Path, heim: &Path) -> Eingabe {
         return ordner_fehlt(&ziel);
     }
     let Some(name) = ziel.file_name().map(|n| n.to_string_lossy().into_owned()) else {
-        return Eingabe::Fehler("Bitte einen Namen eingeben.".into());
+        return Eingabe::Fehler(t!("Bitte einen Namen eingeben.").into());
     };
     if let Err(e) = crate::dateiop::name_pruefen(&name) {
         return Eingabe::Fehler(e);
@@ -402,7 +407,7 @@ pub fn eingabe_lesen(text: &str, ordner: &Path, heim: &Path) -> Eingabe {
     match ziel.parent() {
         Some(p) if p.is_dir() => Eingabe::Datei(ziel),
         Some(p) => ordner_fehlt(p),
-        None => Eingabe::Fehler("Bitte einen Namen eingeben.".into()),
+        None => Eingabe::Fehler(t!("Bitte einen Namen eingeben.").into()),
     }
 }
 
@@ -415,7 +420,7 @@ fn ordner_fehlt(ordner: &Path) -> Eingabe {
     if ordner.symlink_metadata().is_err() && namen_gehen && darueber.is_some_and(schreibbar) {
         Eingabe::Fehlt(ordner.to_path_buf())
     } else {
-        Eingabe::Fehler(format!("Den Ordner „{}“ gibt es nicht, und dort lässt sich keiner anlegen.", ordner.display()))
+        Eingabe::Fehler(tf!("Den Ordner „{}“ gibt es nicht, und dort lässt sich keiner anlegen.", ordner.display()))
     }
 }
 

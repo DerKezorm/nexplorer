@@ -19,6 +19,12 @@ fn main() {
     if mit_farbtext {
         println!("cargo:rustc-link-lib=KF6SyntaxHighlighting");
     }
+    // Was KDE beisteuert (OK, Abbrechen …) in der Sprache der Oberfläche; fehlt es, bleibt es bei der des Systems
+    let ki18n = std::path::Path::new("/usr/include/KF6/KI18n");
+    let mit_ki18n = ki18n.join("KLocalizedString").exists();
+    if mit_ki18n {
+        println!("cargo:rustc-link-lib=KF6I18n");
+    }
     let builder = CxxQtBuilder::new_qml_module(
         QmlModule::new("dev.nexapps.nexplorer").qml_files(["qml/Hauptfenster.qml", "qml/Fenster.qml", "qml/Einstellungen.qml", "qml/Dateiliste.qml", "qml/Pfadleiste.qml", "qml/Auswahlmaus.qml", "qml/Umbenennfeld.qml", "qml/Auftragsanzeige.qml",
             "qml/Konfliktfenster.qml", "qml/Schnellansicht.qml", "qml/Seite.qml", "qml/Suchregeln.qml", "qml/Sterne.qml", "qml/Teilendialog.qml", "qml/Mittelleiste.qml", "qml/Symbolknopf.qml", "qml/Symbol.qml", "qml/Gruppenkopf.qml", "qml/Netzwerkansicht.qml", "qml/Nextransdialog.qml", "qml/Befehlspalette.qml", "qml/Netzlaufwerkdialog.qml", "qml/Anmeldedialog.qml", "qml/Schlagwortpunkte.qml", "qml/Schlagwortdialog.qml", "qml/Favoritdialog.qml", "qml/Arbeitsbereichdialog.qml", "qml/Dialogfenster.qml", "qml/Gruppe.qml", "qml/Angabe.qml", "qml/Segmente.qml", "qml/Einstellungsfenster.qml",
@@ -31,12 +37,13 @@ fn main() {
     .qt_module("Svg")
     .qt_module("Network")
     .qrc("symbole/symbole.qrc")
-    .files(["src/anordnung.rs", "src/ordnermodell.rs", "src/orte.rs", "src/dienst.rs", "src/eigenschaften.rs", "src/auftraege.rs", "src/schnellansicht.rs", "src/netzwerk.rs", "src/schlagwortliste.rs", "src/lucide.rs", "src/suchliste.rs", "src/programme.rs", "src/ansichten.rs", "src/geraete.rs", "src/vergleich.rs", "src/fassungen.rs", "src/statistik.rs", "src/pruefsummen.rs", "src/metadaten.rs", "src/dienstmenues.rs", "src/darstellung.rs", "src/nextrans.rs", "src/nexpaper.rs", "src/bild.rs", "src/pdf.rs", "src/ablage.rs", "src/aufraeumen.rs", "src/dateiwahl.rs", "src/portal.rs", "src/archivpasswort.rs", "src/ordnerregeln.rs", "src/namen.rs", "src/fotoimport.rs", "src/apfel.rs", "src/ueber.rs"])
+    .files(["src/anordnung.rs", "src/ordnermodell.rs", "src/orte.rs", "src/dienst.rs", "src/eigenschaften.rs", "src/auftraege.rs", "src/schnellansicht.rs", "src/netzwerk.rs", "src/schlagwortliste.rs", "src/lucide.rs", "src/suchliste.rs", "src/programme.rs", "src/ansichten.rs", "src/geraete.rs", "src/vergleich.rs", "src/fassungen.rs", "src/statistik.rs", "src/pruefsummen.rs", "src/metadaten.rs", "src/dienstmenues.rs", "src/darstellung.rs", "src/nextrans.rs", "src/nexpaper.rs", "src/bild.rs", "src/pdf.rs", "src/ablage.rs", "src/aufraeumen.rs", "src/dateiwahl.rs", "src/portal.rs", "src/archivpasswort.rs", "src/ordnerregeln.rs", "src/namen.rs", "src/fotoimport.rs", "src/apfel.rs", "src/ueber.rs", "src/sprache.rs"])
     .include_dir("cpp")
     .cpp_file("cpp/system.cpp")
     .cpp_file("cpp/vorschau.cpp")
     .cpp_file("cpp/bild.cpp")
-    .cpp_file("cpp/farben.cpp");
+    .cpp_file("cpp/farben.cpp")
+    .cpp_file("cpp/sprache.cpp");
     // SAFETY: nur Suchpfade und Schalter für den C++-Teil
     let builder = unsafe {
         builder.cc_builder(|cc| {
@@ -47,6 +54,10 @@ fn main() {
             if mit_fenstersystem {
                 cc.include(kws);
                 cc.define("NEX_KWINDOWSYSTEM", None);
+            }
+            if mit_ki18n {
+                cc.include(ki18n);
+                cc.define("NEX_KI18N", None);
             }
             if mit_farbtext {
                 cc.include(ksh);

@@ -17,6 +17,7 @@ use cxx_qt_lib::QString;
 use nex_core::eintrag::{aus_kennung, kennung};
 use nex_core::namensbuch::{akkubetrieb, stand_text, Ablage, Fehler};
 use nex_core::verbindung::laufwerk_da;
+use nex_core::{tf, tn};
 use serde_json::json;
 
 #[cxx_qt::bridge]
@@ -115,10 +116,15 @@ fn starten(id: &str, von_hand: bool) {
             let r = ablage.auffrischen(&kennung, &ab, &gelesen);
             let satz = match (&r, ablage.liste().into_iter().find(|l| l.id == kennung)) {
                 (Ok(()), Some(l)) => {
-                    let zahl = ablage.stand(&kennung).map_or(0, |(_, n)| n);
-                    Some((format!("Namen von „{}“ gemerkt: {} Einträge.", l.name, mit_punkten(zahl)), false))
+                    let (zahl, name) = (ablage.stand(&kennung).map_or(0, |(_, n)| n), l.name);
+                    let satz = tn!(
+                        zahl,
+                        "Namen von „{name}“ gemerkt: 1 Eintrag.|Namen von „{name}“ gemerkt: {n} Einträge.",
+                        name
+                    );
+                    Some((satz, false))
                 }
-                (Err(Fehler::Grund(g)), Some(l)) => Some((format!("„{}“: {g}", l.name), true)),
+                (Err(Fehler::Grund(g)), Some(l)) => Some((tf!("„{}“: {}", l.name, g), true)),
                 _ => None,
             };
             let _ = sagen.send(satz);
@@ -140,18 +146,6 @@ fn starten(id: &str, von_hand: bool) {
     });
 }
 
-fn mit_punkten(n: u32) -> String {
-    let ziffern = n.to_string();
-    let mut aus = String::new();
-    for (i, z) in ziffern.chars().enumerate() {
-        if i > 0 && (ziffern.len() - i) % 3 == 0 {
-            aus.push('.');
-        }
-        aus.push(z);
-    }
-    aus
-}
-
 fn aufhoeren(id: &str) {
     laeufe(|l| l.get(id).inspect(|l| l.abbruch.store(true, Ordering::Relaxed)).is_some());
 }
@@ -160,7 +154,7 @@ fn aufhoeren(id: &str) {
 pub fn ausschalten(id: &str) {
     aufhoeren(id);
     if let Some(Err(e)) = Ablage::meine().map(|a| a.ausschalten(id)) {
-        melden(Some((format!("Die gemerkten Namen ließen sich nicht löschen: {e}"), true)));
+        melden(Some((tf!("Die gemerkten Namen ließen sich nicht löschen: {e}", e), true)));
     }
     melden(None);
 }
@@ -258,7 +252,7 @@ impl qobject::Namen {
         let pfad = Some(pfad.to_string()).filter(|p| !p.is_empty()).map(|p| aus_kennung(&p));
         let Some(ablage) = Ablage::meine() else { return };
         if let Err(e) = ablage.einschalten(&id, &name.to_string(), pfad.as_deref()) {
-            melden(Some((format!("Dateinamen merken geht hier nicht: {e}"), true)));
+            melden(Some((tf!("Dateinamen merken geht hier nicht: {e}", e), true)));
             return;
         }
         if pfad.is_some() {
@@ -273,13 +267,5 @@ impl qobject::Namen {
 
     pub fn abbrechen(&self, id: &QString) {
         aufhoeren(&id.to_string());
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn zahlen_mit_punkten() {
-        assert_eq!([0, 999, 1000, 1234567].map(super::mit_punkten), ["0", "999", "1.000", "1.234.567"]);
     }
 }

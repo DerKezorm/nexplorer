@@ -12,6 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::eigenschaften::{einhaengungen, AUF_DER_PLATTE};
 use crate::suche::{falten, Art};
+use crate::{t, tf};
 
 /// So viele der größten Dateien werden genannt
 pub const GROESSTE: usize = 30;
@@ -73,9 +74,9 @@ fn erheben_mit(
     jetzt: SystemTime,
     melden: &mut dyn FnMut(u64, usize),
 ) -> Result<Statistik, String> {
-    let oben = fs::metadata(ordner).map_err(|e| format!("„{}“ ließ sich nicht lesen: {e}", ordner.display()))?;
+    let oben = fs::metadata(ordner).map_err(|e| tf!("„{}“ ließ sich nicht lesen: {e}", ordner.display(), e))?;
     if !oben.is_dir() {
-        return Err(format!("„{}“ ist kein Ordner.", ordner.display()));
+        return Err(tf!("„{}“ ist kein Ordner.", ordner.display()));
     }
     let mut s = Statistik {
         arten: vec![Posten::default(); ARTEN.len() + 1],
@@ -91,7 +92,7 @@ fn erheben_mit(
     let mut stapel: Vec<(PathBuf, String, u64)> = vec![(ordner.to_path_buf(), String::new(), oben.dev())];
     while let Some((pfad, oberster, geraet)) = stapel.pop() {
         if abbruch.load(Ordering::Relaxed) {
-            return Err("Abgebrochen.".into());
+            return Err(t!("Abgebrochen.").into());
         }
         let Ok(m) = fs::symlink_metadata(&pfad) else {
             s.unlesbar += 1;

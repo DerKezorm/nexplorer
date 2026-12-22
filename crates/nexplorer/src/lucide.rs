@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use cxx_qt_lib::QString;
+use nex_core::t;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -136,7 +137,7 @@ fn ablage() -> PathBuf {
 /// Legt das Bild ab (falls es das noch nicht gibt) und gibt seinen Pfad für `Icon=`
 pub fn ablegen(symbol: &str, farbe: &str, symbolfarbe: &str) -> std::io::Result<PathBuf> {
     let svg = ordner_svg(symbol, farbe, symbolfarbe)
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "unbekanntes Symbol oder Farbe"))?;
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, t!("unbekanntes Symbol oder Farbe")))?;
     let name = format!(
         "{}_{}_{}.svg",
         if symbol.is_empty() { "-" } else { symbol },

@@ -12,6 +12,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::{t, tf};
+
 /// Der Schlüssel für den Dialog in `[preferred]`
 const SCHLUESSEL: &str = "org.freedesktop.impl.portal.FileChooser";
 /// Der Name des Backends (`nexplorer.portal`)
@@ -193,7 +195,7 @@ pub fn kde_wartet() -> bool {
 /// Legt die Datei für Programme von KDE an oder nimmt sie weg. Eine Datei, in der mehr steht, bleibt.
 fn umgebung_setzen(ein: bool) -> Result<(), String> {
     let datei = umgebung_datei();
-    let fehler = |e: std::io::Error| format!("{} ließ sich nicht schreiben: {e}", datei.display());
+    let fehler = |e: std::io::Error| tf!("{} ließ sich nicht schreiben: {e}", datei.display(), e);
     let text = std::fs::read_to_string(&datei).ok();
     match (ein, text) {
         (true, None) => {
@@ -230,11 +232,11 @@ pub fn ist_an() -> bool {
 /// Fehler als Satz für die Oberfläche.
 pub fn umschalten(ein: bool) -> Result<(), String> {
     if ein && !portal_da(&datenordner()) {
-        return Err("nexplorer.portal fehlt; es kommt mit dem Paket von nexplorer.".into());
+        return Err(t!("nexplorer.portal fehlt; es kommt mit dem Paket von nexplorer.").into());
     }
     let ziel = datei(&eigener_ordner(), &desktops());
     let text = std::fs::read_to_string(&ziel).ok();
-    let fehler = |e: std::io::Error| format!("{} ließ sich nicht schreiben: {e}", ziel.display());
+    let fehler = |e: std::io::Error| tf!("{} ließ sich nicht schreiben: {e}", ziel.display(), e);
     if ein {
         let vorlage = grundlage(&systemordner(), &desktops()).and_then(|p| std::fs::read_to_string(p).ok());
         if let Some(o) = ziel.parent() {

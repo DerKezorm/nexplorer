@@ -8,6 +8,8 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use crate::{t, tf};
+
 /// Die Arten, in der Reihenfolge des Reiters: (Kennung, Anzeige, Werkzeug, Länge in Hexziffern)
 pub const ARTEN: [(&str, &str, &str, usize); 4] = [
     ("md5", "MD5", "md5sum", 32),
@@ -19,9 +21,9 @@ pub const ARTEN: [(&str, &str, &str, usize); 4] = [
 /// Rechnet die Prüfsumme `art` (siehe `ARTEN`) von `pfad`, klein in Hex
 pub fn berechnen(pfad: &Path, art: &str, abbruch: &AtomicBool) -> Result<String, String> {
     let (_, name, werkzeug, laenge) =
-        ARTEN.iter().find(|a| a.0 == art).ok_or_else(|| format!("Unbekannte Prüfsumme „{art}“"))?;
+        ARTEN.iter().find(|a| a.0 == art).ok_or_else(|| tf!("Unbekannte Prüfsumme „{art}“", art))?;
     if !pfad.is_file() {
-        return Err("Prüfsummen gibt es nur für Dateien.".into());
+        return Err(t!("Prüfsummen gibt es nur für Dateien.").into());
     }
     let mut kind = Command::new(werkzeug)
         .arg("--")
@@ -30,12 +32,12 @@ pub fn berechnen(pfad: &Path, art: &str, abbruch: &AtomicBool) -> Result<String,
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("{werkzeug} ließ sich nicht starten: {e}"))?;
+        .map_err(|e| tf!("{werkzeug} ließ sich nicht starten: {e}", werkzeug, e))?;
     loop {
         if abbruch.load(Ordering::Relaxed) {
             let _ = kind.kill();
             let _ = kind.wait();
-            return Err("Abgebrochen.".into());
+            return Err(t!("Abgebrochen.").into());
         }
         match kind.try_wait() {
             Ok(Some(_)) => break,
@@ -50,7 +52,7 @@ pub fn berechnen(pfad: &Path, art: &str, abbruch: &AtomicBool) -> Result<String,
     if summe.len() != *laenge || !summe.bytes().all(|b| b.is_ascii_hexdigit()) {
         let mut fehler = String::new();
         kind.stderr.take().map(|mut s| s.read_to_string(&mut fehler));
-        return Err(format!("{name} ging nicht: {}", fehler.trim().rsplit(": ").next().unwrap_or("unbekannter Fehler")));
+        return Err(tf!("{name} ging nicht: {}", name, fehler.trim().rsplit(": ").next().unwrap_or_default()));
     }
     Ok(summe)
 }

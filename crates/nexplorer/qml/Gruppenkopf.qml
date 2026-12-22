@@ -63,5 +63,5 @@ Item {
         onClicked: kopf.umschalten()
     }
     Accessible.role: Accessible.Button
-    Accessible.name: name + ", " + anzahl + (zu ? ", eingeklappt" : "")
+    Accessible.name: (zu ? qsTr("%2, %1, eingeklappt") : "%2, %1").arg(anzahl).arg(name)
 }

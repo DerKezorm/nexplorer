@@ -15,9 +15,9 @@ QQC2.Popup {
     // Öffnet einen eingetippten Pfad
     property var pfadOeffnen: pfad => {}
 
-    property string aufforderung: "Befehl, Ort oder Pfad …"
-    // Steht vor einem eingetippten Pfad
-    property string pfadText: "Öffnen: "
+    property string aufforderung: qsTr("Befehl, Ort oder Pfad …")
+    // Der Eintrag für einen eingetippten Pfad, %1 ist der Pfad
+    property string pfadText: qsTr("Öffnen: %1")
     // Überschrift über dem Feld, leer: keine
     property string titel: ""
 
@@ -104,7 +104,8 @@ QQC2.Popup {
         let neu = liste.map(t => t.e)
         const pfad = feld.text.trim()
         if (pfad.startsWith("/") || pfad.startsWith("~"))
-            neu.push({ text: pfadText + pfad, symbol: "corner-down-left", gruppe: "Pfad", tun: () => pfadOeffnen(pfad) })
+            neu.push({ text: pfadText.arg(pfad), symbol: "corner-down-left", gruppe: qsTr("Pfad"),
+                       tun: () => pfadOeffnen(pfad) })
         treffer = neu.concat(alle.filter(e => e.immer))
         ansicht.currentIndex = treffer.length > 0 ? 0 : -1
     }
@@ -268,7 +269,7 @@ QQC2.Popup {
                         opacity: 0.7
                     }
                     QQC2.Label {
-                        text: eintrag.modelData.kuerzel || ""
+                        text: eintrag.modelData.kuerzel ? qsTr(eintrag.modelData.kuerzel) : ""
                         visible: text !== ""
                         font: Kirigami.Theme.smallFont
                         opacity: 0.7
@@ -282,7 +283,7 @@ QQC2.Popup {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.largeSpacing
             horizontalAlignment: Text.AlignHCenter
-            text: "Nichts gefunden"
+            text: qsTr("Nichts gefunden")
             opacity: 0.7
         }
     }

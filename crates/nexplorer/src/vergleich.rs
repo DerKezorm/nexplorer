@@ -10,6 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use nex_core::eintrag::aus_kennung;
+use nex_core::t;
 use nex_core::vergleich::{self, Dateivergleich, Stand, Zeilenart};
 use serde_json::{json, Value};
 
@@ -161,7 +162,10 @@ impl qobject::Vergleich {
                             "zahlen": { "gleich": zahlen[0], "anders": zahlen[1], "links": zahlen[2], "rechts": zahlen[3] } })
                 })
             } else if l.is_dir() || r.is_dir() {
-                Err("Eine Datei lässt sich nur mit einer Datei vergleichen, ein Ordner nur mit einem Ordner.".into())
+                Err(t!(
+                    "Eine Datei lässt sich nur mit einer Datei vergleichen, ein Ordner nur mit einem Ordner."
+                )
+                .into())
             } else {
                 vergleich::dateien(&l, &r, &abbruch).map(|v| als_json(&v))
             };

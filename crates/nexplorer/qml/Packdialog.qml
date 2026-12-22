@@ -17,15 +17,16 @@ Dialogfenster {
     property bool eigenerName: false
 
     readonly property var formate: [
-        { kennung: "zip", name: "ZIP", text: "Öffnet überall, auch unter Windows und macOS." },
-        { kennung: "tar.gz", name: "tar.gz", text: "Unter Linux üblich; behält Rechte und Verknüpfungen." },
-        { kennung: "tar.xz", name: "tar.xz", text: "Wie tar.gz, kleiner, braucht länger." },
-        { kennung: "tar.zst", name: "tar.zst", text: "Wie tar.gz, schnell und klein; braucht ein neueres System." },
-        { kennung: "7z", name: "7z", text: "Packt am dichtesten; zum Öffnen braucht man 7-Zip oder Ähnliches." }
+        { kennung: "zip", name: "ZIP", text: qsTr("Öffnet überall, auch unter Windows und macOS.") },
+        { kennung: "tar.gz", name: "tar.gz", text: qsTr("Unter Linux üblich; behält Rechte und Verknüpfungen.") },
+        { kennung: "tar.xz", name: "tar.xz", text: qsTr("Wie tar.gz, kleiner, braucht länger.") },
+        { kennung: "tar.zst", name: "tar.zst",
+          text: qsTr("Wie tar.gz, schnell und klein; braucht ein neueres System.") },
+        { kennung: "7z", name: "7z", text: qsTr("Packt am dichtesten; zum Öffnen braucht man 7-Zip oder Ähnliches.") }
     ]
     readonly property var format: formate[wahl.currentIndex]
 
-    title: "Komprimieren"
+    title: qsTr("Komprimieren")
     preferredWidth: Kirigami.Units.gridUnit * 30
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.NoButton
@@ -63,7 +64,8 @@ Dialogfenster {
     readonly property bool geschuetzt: mitPasswort && passwort.text !== ""
     readonly property string passwortFehler: !geschuetzt ? ""
         : Archivpasswort.pruefen(passwort.text)
-          || (nochmal.text !== "" && !passwort.text.startsWith(nochmal.text) ? "Die beiden Passwörter sind verschieden." : "")
+          || (nochmal.text !== "" && !passwort.text.startsWith(nochmal.text)
+              ? qsTr("Die beiden Passwörter sind verschieden.") : "")
     readonly property bool bereit: feld.text.trim() !== "" && fehler === ""
         && (!geschuetzt || (passwortFehler === "" && nochmal.text === passwort.text))
 
@@ -91,13 +93,13 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Komprimieren"
+            text: qsTr("Komprimieren")
             icon.source: "image://symbol/package"
             enabled: dialog.bereit
             onTriggered: dialog.fertig()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -112,12 +114,13 @@ Dialogfenster {
             opacity: 0.7
             textFormat: Text.PlainText
             text: dialog.pfade.length === 1
-                ? "„" + dialog.pfade[0].split("/").pop() + "“ wird in ein Archiv gepackt, das daneben entsteht."
-                : dialog.pfade.length + " Elemente werden in ein Archiv gepackt, das hier entsteht."
+                ? qsTr("„%1“ wird in ein Archiv gepackt, das daneben entsteht.").arg(dialog.pfade[0].split("/").pop())
+                : qsTr("1 Element wird in ein Archiv gepackt, das hier entsteht.|"
+                    + "%Ln Elemente werden in ein Archiv gepackt, das hier entsteht.", "", dialog.pfade.length)
         }
 
         Gruppe {
-            titel: "Name"
+            titel: qsTr("Name")
             linien: false
             QQC2.TextField {
                 id: feld
@@ -139,7 +142,7 @@ Dialogfenster {
         }
 
         Gruppe {
-            titel: "Format"
+            titel: qsTr("Format")
             linien: false
             Segmente {
                 id: wahl
@@ -169,15 +172,15 @@ Dialogfenster {
         }
 
         Gruppe {
-            titel: "Passwort (wenn du willst)"
+            titel: qsTr("Passwort (wenn du willst)")
             linien: false
             visible: dialog.mitPasswort
             Kirigami.PasswordField {
                 id: passwort
                 Layout.fillWidth: true
                 Layout.margins: Kirigami.Units.smallSpacing
-                placeholderText: "Ohne Passwort kann es jeder öffnen"
-                Accessible.name: "Passwort"
+                placeholderText: qsTr("Ohne Passwort kann es jeder öffnen")
+                Accessible.name: qsTr("Passwort")
                 onAccepted: dialog.geschuetzt ? nochmal.forceActiveFocus() : dialog.fertig()
                 Keys.onEscapePressed: dialog.close()
             }
@@ -187,8 +190,8 @@ Dialogfenster {
                 Layout.fillWidth: true
                 Layout.margins: Kirigami.Units.smallSpacing
                 Layout.topMargin: 0
-                placeholderText: "Passwort wiederholen"
-                Accessible.name: "Passwort wiederholen"
+                placeholderText: qsTr("Passwort wiederholen")
+                Accessible.name: qsTr("Passwort wiederholen")
                 onAccepted: dialog.fertig()
                 Keys.onEscapePressed: dialog.close()
             }
@@ -196,7 +199,7 @@ Dialogfenster {
                 id: namenAuch
                 visible: dialog.geschuetzt && dialog.format.kennung === "7z"
                 Layout.leftMargin: Kirigami.Units.smallSpacing
-                text: "Auch die Dateinamen verstecken"
+                text: qsTr("Auch die Dateinamen verstecken")
                 Keys.onReturnPressed: dialog.fertig()
                 Keys.onEnterPressed: dialog.fertig()
             }
@@ -211,8 +214,9 @@ Dialogfenster {
                 color: dialog.passwortFehler ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
                 text: dialog.passwortFehler
                       || (dialog.format.kennung === "zip"
-                          ? "Die Namen der Dateien bleiben sichtbar. Der Explorer von Windows kann so ein ZIP nicht öffnen, 7-Zip schon. "
-                          : "") + "Vergisst du das Passwort, kommt niemand mehr an den Inhalt."
+                          ? qsTr("Die Namen der Dateien bleiben sichtbar. Der Explorer von Windows kann so ein ZIP "
+                              + "nicht öffnen, 7-Zip schon.") + " "
+                          : "") + qsTr("Vergisst du das Passwort, kommt niemand mehr an den Inhalt.")
             }
         }
     }

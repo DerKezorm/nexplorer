@@ -21,7 +21,7 @@ QQC2.ToolButton {
     display: mitText ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
     Accessible.name: beschriftung
 
-    QQC2.ToolTip.text: kuerzel ? beschriftung + " (" + kuerzel + ")" : beschriftung
+    QQC2.ToolTip.text: kuerzel ? beschriftung + " (" + qsTr(kuerzel) + ")" : beschriftung
     QQC2.ToolTip.visible: hovered && beschriftung !== "" && (!mitText || kuerzel !== "")
     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 

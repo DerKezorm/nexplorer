@@ -15,7 +15,7 @@ Dialogfenster {
     required property var katalog
     required property var standard
 
-    title: "Werkzeugleiste anpassen"
+    title: qsTr("Werkzeugleiste anpassen")
     preferredWidth: Kirigami.Units.gridUnit * 44
 
     readonly property var reihe: {
@@ -106,7 +106,7 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Fertig"
+            text: qsTr("Fertig")
             icon.source: "image://symbol/check"
             onTriggered: dialog.close()
         }
@@ -136,8 +136,8 @@ Dialogfenster {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     opacity: 0.7
-                    text: "Zieh, was du brauchst, in die Leiste und verschieb es dort. Zum Entfernen zieh es heraus oder "
-                          + "klick es unten noch einmal an."
+                    text: qsTr("Zieh, was du brauchst, in die Leiste und verschieb es dort. Zum Entfernen zieh "
+                               + "es heraus oder klick es unten noch einmal an.")
                 }
 
                 // Die Leiste, wie sie im Fenster aussieht
@@ -206,15 +206,22 @@ Dialogfenster {
                     spacing: Kirigami.Units.largeSpacing
 
                     Repeater {
-                        model: ["Gehen", "Ansicht", "Bearbeiten", "Datei", "Platz"]
+                        // `gruppe` wie in Fenster.werkzeugKatalog()
+                        model: [
+                            { gruppe: "Gehen", name: qsTr("Gehen") },
+                            { gruppe: "Ansicht", name: qsTr("Ansicht") },
+                            { gruppe: "Bearbeiten", name: qsTr("Bearbeiten") },
+                            { gruppe: "Datei", name: qsTr("Datei") },
+                            { gruppe: "Platz", name: qsTr("Suche und Abstände") }
+                        ]
                         delegate: ColumnLayout {
                             id: gruppe
-                            required property string modelData
+                            required property var modelData
                             Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
                             QQC2.Label {
                                 Layout.leftMargin: Kirigami.Units.largeSpacing
-                                text: gruppe.modelData === "Platz" ? "Suche und Abstände" : gruppe.modelData
+                                text: gruppe.modelData.name
                                 font.weight: Font.DemiBold
                                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
                                 opacity: 0.7
@@ -233,7 +240,7 @@ Dialogfenster {
                                     width: parent.width - 2 * Kirigami.Units.smallSpacing
                                     spacing: 2
                                     Repeater {
-                                        model: dialog.katalog.filter(e => e.gruppe === gruppe.modelData)
+                                        model: dialog.katalog.filter(e => e.gruppe === gruppe.modelData.gruppe)
                                         delegate: Kachel {
                                             required property var modelData
                                             e: modelData
@@ -251,13 +258,13 @@ Dialogfenster {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.largeSpacing
                 QQC2.Label {
-                    text: "Zeigen"
+                    text: qsTr("Zeigen")
                 }
                 Segmente {
                     id: anzeige
                     Layout.fillWidth: false
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 16
-                    namen: ["Nur Symbole", "Symbole und Text"]
+                    namen: [qsTr("Nur Symbole"), qsTr("Symbole und Text")]
                     currentIndex: dialog.einstellungen.werkzeugText ? 1 : 0
                     onCurrentIndexChanged: dialog.einstellungen.werkzeugText = currentIndex === 1
                     Connections {
@@ -271,7 +278,7 @@ Dialogfenster {
                     Layout.fillWidth: true
                 }
                 QQC2.Button {
-                    text: "Standard wiederherstellen"
+                    text: qsTr("Standard wiederherstellen")
                     icon.source: "image://symbol/undo-2"
                     enabled: dialog.einstellungen.werkzeugleiste.length > 0
                     onClicked: dialog.setzen([])
@@ -302,7 +309,7 @@ Dialogfenster {
                     implicitHeight: implicitWidth
                 }
                 QQC2.Label {
-                    text: !geistReihe.e ? "" : geistReihe.weg ? "Entfernen" : geistReihe.e.text
+                    text: !geistReihe.e ? "" : geistReihe.weg ? qsTr("Entfernen") : geistReihe.e.text
                 }
             }
         }
@@ -381,7 +388,7 @@ Dialogfenster {
                 }
                 QQC2.Label {
                     visible: teil.feld || (dialog.mitText && teil.e.art !== "ansicht" && teil.e.art !== "zurueckvor" && !teil.platz)
-                    text: teil.e.art === "pfad" ? "Pfad" : teil.e.art === "suche" ? "Suchen …" : teil.e.text
+                    text: teil.e.art === "pfad" ? qsTr("Pfad") : teil.e.art === "suche" ? qsTr("Suchen …") : teil.e.text
                     opacity: teil.feld ? 0.5 : 1
                 }
             }
@@ -422,7 +429,8 @@ Dialogfenster {
         implicitWidth: Kirigami.Units.gridUnit * 6.2
         implicitHeight: spalteK.implicitHeight + 2 * Kirigami.Units.smallSpacing
         Accessible.name: e.text
-        QQC2.ToolTip.text: drin ? "Steht schon in der Leiste; ein Klick nimmt es heraus" : "Ein Klick nimmt es in die Leiste"
+        QQC2.ToolTip.text: drin ? qsTr("Steht schon in der Leiste; ein Klick nimmt es heraus")
+                                : qsTr("Ein Klick nimmt es in die Leiste")
         QQC2.ToolTip.visible: hovered && !dialog.zug
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay * 2
 

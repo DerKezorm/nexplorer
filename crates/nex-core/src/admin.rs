@@ -16,6 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{json, Value};
 
 use crate::eintrag::{self, Art, Eintrag};
+use crate::t;
 
 /// Womit der Helfer aufgerufen wird
 pub const SCHALTER: &str = "--admin-helfer";
@@ -109,7 +110,7 @@ pub fn beantworten(auftrag: &str) -> Value {
     }
     match eintrag::ordner_lesen(&pfad) {
         Ok(liste) => json!({ "eintraege": liste.iter().map(eintrag_json).collect::<Vec<_>>() }),
-        Err(e) => json!({ "fehler": e.to_string() }),
+        Err(e) => json!({ "fehler": e.to_string(), "nummer": e.raw_os_error() }),
     }
 }
 
@@ -139,7 +140,7 @@ impl Verbindung {
     /// Startet `befehl` (etwa `pkexec /pfad/nexplorer --admin-helfer`) und wartet, bis er bereit ist. Bricht man
     /// die Passwortabfrage ab, endet pkexec ohne die Zeile „bereit“: dann kommt `PermissionDenied`.
     pub fn starten(befehl: &[&Path]) -> io::Result<Verbindung> {
-        let (programm, rest) = befehl.split_first().ok_or_else(|| io::Error::other("kein Befehl"))?;
+        let (programm, rest) = befehl.split_first().ok_or_else(|| io::Error::other(t!("kein Befehl")))?;
         let mut kind = Command::new(programm)
             .args(rest)
             .stdin(Stdio::piped())
@@ -147,13 +148,13 @@ impl Verbindung {
             .stderr(Stdio::null())
             .spawn()?;
         let ein = kind.stdin.take();
-        let mut aus = BufReader::new(kind.stdout.take().ok_or_else(|| io::Error::other("keine Ausgabe"))?);
+        let mut aus = BufReader::new(kind.stdout.take().ok_or_else(|| io::Error::other(t!("keine Ausgabe")))?);
         let mut erste = String::new();
         aus.read_line(&mut erste)?;
         if erste.trim() != BEREIT {
             drop(ein);
             let _ = kind.wait();
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "Anmeldung als Administrator abgebrochen"));
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, t!("Anmeldung als Administrator abgebrochen")));
         }
         Ok(Verbindung { kind, ein, aus })
     }
@@ -165,18 +166,23 @@ impl Verbindung {
     }
 
     pub fn liste(&mut self, ordner: &Path) -> io::Result<Vec<Eintrag>> {
-        let ein = self.ein.as_mut().ok_or_else(|| io::Error::other("Leitung geschlossen"))?;
+        let ein = self.ein.as_mut().ok_or_else(|| io::Error::other(t!("Leitung geschlossen")))?;
         writeln!(ein, "{}", json!({ "liste": pfad_json(ordner) }))?;
         ein.flush()?;
         let mut zeile = String::new();
         if self.aus.read_line(&mut zeile)? == 0 {
-            return Err(io::Error::new(io::ErrorKind::BrokenPipe, "Der Helfer ist beendet."));
+            return Err(io::Error::new(io::ErrorKind::BrokenPipe, t!("Der Helfer ist beendet.")));
         }
         let v: Value = serde_json::from_str(&zeile).map_err(io::Error::other)?;
+        // Mit der Nummer des Systemfehlers sagt ihn nexplorer selbst, der Helfer kennt die Sprache nicht
+        if let Some(n) = v.get("nummer").and_then(Value::as_i64).and_then(|n| i32::try_from(n).ok()) {
+            return Err(io::Error::from_raw_os_error(n));
+        }
         if let Some(f) = v.get("fehler").and_then(Value::as_str) {
             return Err(io::Error::other(f.to_owned()));
         }
-        let liste = v.get("eintraege").and_then(Value::as_array).ok_or_else(|| io::Error::other("Antwort ohne Einträge"))?;
+        let liste = v.get("eintraege").and_then(Value::as_array);
+        let liste = liste.ok_or_else(|| io::Error::other(t!("Antwort ohne Einträge")))?;
         Ok(liste.iter().filter_map(eintrag_aus).collect())
     }
 }

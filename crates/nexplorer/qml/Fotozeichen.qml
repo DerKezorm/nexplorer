@@ -45,7 +45,8 @@ Rectangle {
         visible: maus.hovered && schild.dateien !== ""
         delay: Kirigami.Units.toolTipDelay
         contentItem: QQC2.Label {
-            text: "Ein Foto, " + schild.dateien.split("\n").length + " Dateien:\n" + schild.dateien
+            text: qsTr("Ein Foto, eine Datei:|Ein Foto, %Ln Dateien:", "", schild.dateien.split("\n").length)
+                  + "\n" + schild.dateien
             textFormat: Text.PlainText
         }
     }

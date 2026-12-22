@@ -23,9 +23,30 @@ Rectangle {
 
     color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.045))
 
-    // Der Abschnitt „Suchen“ heißt in der Oberfläche wie im Finder (der Schlüssel bleibt für die Einstellungen)
-    function bereichName(name) {
-        return name === "Suchen" ? "Intelligente Ordner" : name === "Ablage" ? "Sammelablage" : name
+    // Die Abschnitte sind Kennungen, so stehen sie auch in den Einstellungen (zugeklappt, ausgeblendet); wie sie in der
+    // Oberfläche heißen, steht nur hier (auch für Einstellungsfenster.qml)
+    component Bereichsnamen: QtObject {
+        function anzeige(kennung) {
+            switch (kennung) {
+            case "Favoriten": return qsTr("Favoriten")
+            case "Zuletzt verwendet": return qsTr("Zuletzt verwendet")
+            case "Cloud": return qsTr("Cloud")
+            case "Geräte": return qsTr("Geräte")
+            case "Wechselmedien": return qsTr("Wechselmedien")
+            case "Netzwerk": return qsTr("Netzwerk")
+            case "Suchen": return qsTr("Intelligente Ordner")
+            case "Schlagworte": return qsTr("Schlagworte")
+            case "Ablage": return qsTr("Sammelablage")
+            case "Offen in nexplorer": return qsTr("Offen in nexplorer")
+            case "Letzte Speicherorte": return qsTr("Letzte Speicherorte")
+            }
+            return kennung || ""
+        }
+    }
+    readonly property Bereichsnamen bereichsnamen: Bereichsnamen {}
+
+    function bereichName(kennung) {
+        return bereichsnamen.anzeige(kennung)
     }
 
     // ---- nextrans: die Schubladen des verbundenen Kontos (nextrans.rs) ----
@@ -33,15 +54,21 @@ Rectangle {
     // Die Zeilen des Abschnitts: ohne Verbindung „Verbinden …“, sonst die Schubladen; fehlt die Liste, warum
     function nextransZeilen() {
         if (!Nextrans.verbunden)
-            return [{ gruppe: "nextrans", ntVerbinden: true, name: "Verbinden …", bild: "qrc:/symbole/nextrans.svg", pfad: "" }]
+            return [{ gruppe: "nextrans", ntVerbinden: true, name: qsTr("Verbinden …"),
+                      bild: "qrc:/symbole/nextrans.svg", pfad: "" }]
         const liste = JSON.parse(Nextrans.liste()).map(s => Object.assign(s, {
             gruppe: "nextrans", schublade: s.nummer,
-            unterzeile: s.eigen ? s.ablauf : "von " + (s.besitzer || "?") + (s.recht === "read" ? ", nur lesen" : "") + " · " + s.ablauf }))
+            unterzeile: s.eigen ? s.ablauf : Sprache.fuellen(s.recht === "read" ? qsTr("von %1, nur lesen · %2")
+                                                                                : qsTr("von %1 · %2"),
+                                                             [s.besitzer || "?", s.ablauf]) }))
         if (Nextrans.liste_fehler !== "")
-            return [{ gruppe: "nextrans", ntFehler: true, name: liste.length > 0 ? "Nicht aktuell" : "Nicht erreichbar",
+            return [{ gruppe: "nextrans", ntFehler: true, name: liste.length > 0 ? qsTr("Nicht aktuell")
+                                                                                 : qsTr("Nicht erreichbar"),
                       symbol: "cloud-off", fehler: Nextrans.liste_fehler, pfad: "" }].concat(liste)
         if (liste.length === 0)
-            return [{ gruppe: "nextrans", ntLeer: true, name: Nextrans.liste_laedt || Nextrans.stand === 0 ? "Wird geladen …" : "Keine Schubladen",
+            return [{ gruppe: "nextrans", ntLeer: true,
+                      name: Nextrans.liste_laedt || Nextrans.stand === 0 ? qsTr("Wird geladen …")
+                                                                         : qsTr("Keine Schubladen"),
                       symbol: Nextrans.darf_anlegen ? "plus" : "archive", pfad: "" }]
         return liste
     }
@@ -75,7 +102,7 @@ Rectangle {
             }
             Nextrans.listeLaden()
             fenster.seite.modell.oeffnen("nextrans:/" + a.id)
-            fenster.melden("Schublade „" + (a.name || "") + "“ angelegt.")
+            fenster.melden(qsTr("Schublade „%1“ angelegt.").arg(a.name || ""))
         }
         function onGeaendert(fehler, schublade) {
             if (!schubladeDialog.wartet)
@@ -97,16 +124,18 @@ Rectangle {
                 return
             }
             fenster.seite.modell.textKopieren(adresse)
-            fenster.melden("Link für Gäste kopiert: " + adresse)
+            fenster.melden(qsTr("Link für Gäste kopiert: %1").arg(adresse))
         }
     }
 
     // Wem sie gehört, wie lange noch, was drin ist
     function schubladeBeschreibung(s) {
-        const teile = [s.eigen ? "Meine Schublade" : "Von " + (s.besitzer || "?") + (s.recht === "read" ? ", nur zum Lesen" : ", zum Bearbeiten"),
-                       s.ablauf, s.dateien === 1 ? "1 Datei" : s.dateien + " Dateien"]
+        const teile = [s.eigen ? qsTr("Meine Schublade")
+                       : (s.recht === "read" ? qsTr("Von %1, nur zum Lesen")
+                                             : qsTr("Von %1, zum Bearbeiten")).arg(s.besitzer || "?"),
+                       s.ablauf, qsTr("1 Datei|%Ln Dateien", "", s.dateien)]
         if (s.neu > 0)
-            teile.push(s.neu === 1 ? "1 neue" : s.neu + " neue")
+            teile.push(qsTr("1 neue|%Ln neue", "", s.neu))
         return teile.join(" · ")
     }
 
@@ -162,36 +191,39 @@ Rectangle {
 
     function geraetName(g) {
         if (g.system)
-            return "Systemlaufwerk"
+            return qsTr("Systemlaufwerk")
         if (g.name)
             return g.name
         if (g.verschlossen)
-            return "Verschlüsselt"
-        return g.optisch ? "Disc" : g.wechselbar ? "Wechseldatenträger" : "Laufwerk"
+            return qsTr("Verschlüsselt")
+        return g.optisch ? qsTr("Disc") : g.wechselbar ? qsTr("Wechseldatenträger") : qsTr("Laufwerk")
     }
 
     // Die zweite Zeile eines Geräts: wie viel frei ist, sonst wie groß es ist
     function geraetPlatz(g) {
         if (g.apfel)
-            return g.ort ? "Verbunden" : g.apfel === g.name ? "Zum Verbinden anklicken" : g.apfel
+            return g.ort ? qsTr("Verbunden") : g.apfel === g.name ? qsTr("Zum Verbinden anklicken") : g.apfel
         const groesse = x => Qt.locale().formattedDataSize(x, x >= 1e11 ? 0 : 1)
         if (g.ort && g.gesamt > 0)
-            return groesse(g.frei) + " frei von " + groesse(g.gesamt)
-        return groesse(g.groesse) + (g.ort ? "" : g.verschlossen ? ", gesperrt" : ", nicht eingehängt")
+            return qsTr("%1 frei von %2").arg(groesse(g.frei)).arg(groesse(g.gesamt))
+        return (g.ort ? "%1" : g.verschlossen ? qsTr("%1, gesperrt") : qsTr("%1, nicht eingehängt"))
+            .arg(groesse(g.groesse))
     }
 
     function geraetBeschreibung(g) {
         if (g.apfel)
-            return (g.ort ? "Verbunden" : "Ein Klick verbindet") + ". nexplorer liest dort nur und ändert nichts."
+            return g.ort ? qsTr("Verbunden. nexplorer liest dort nur und ändert nichts.")
+                         : qsTr("Ein Klick verbindet. nexplorer liest dort nur und ändert nichts.")
         const teile = []
         if (g.ort && g.gesamt > 0)
-            teile.push(Qt.locale().formattedDataSize(g.frei, 1) + " frei von " + Qt.locale().formattedDataSize(g.gesamt, 1))
+            teile.push(qsTr("%1 frei von %2").arg(Qt.locale().formattedDataSize(g.frei, 1))
+                                              .arg(Qt.locale().formattedDataSize(g.gesamt, 1)))
         else if (g.verschlossen)
-            teile.push("Verschlüsselt und gesperrt, ein Klick fragt nach dem Passwort")
+            teile.push(qsTr("Verschlüsselt und gesperrt, ein Klick fragt nach dem Passwort"))
         else if (!g.ort)
-            teile.push("Nicht eingehängt, ein Klick hängt es ein")
+            teile.push(qsTr("Nicht eingehängt, ein Klick hängt es ein"))
         if (g.verschluesselt && !g.verschlossen)
-            teile.push("Verschlüsselt, gerade entsperrt")
+            teile.push(qsTr("Verschlüsselt, gerade entsperrt"))
         teile.push([g.dateisystem === "crypto_LUKS" ? "LUKS" : g.dateisystem, g.geraet].filter(t => t).join(", "))
         return teile.join("\n")
     }
@@ -215,8 +247,9 @@ Rectangle {
         }
         ablage.accept(Qt.LinkAction)
         const neu = Ablage.hinzufuegen(pfade)
-        fenster.melden(neu === 0 ? "Schon in der Sammelablage."
-                       : (neu === 1 ? "1 Element" : neu + " Elemente") + " in der Sammelablage; zusammen " + Ablage.anzahl + ".")
+        fenster.melden(neu === 0 ? qsTr("Schon in der Sammelablage.")
+                       : qsTr("1 Element in der Sammelablage; zusammen %1.|%Ln Elemente in der Sammelablage; "
+                              + "zusammen %1.", "", neu).arg(Ablage.anzahl))
     }
 
     // Ordner an die Stelle `vor` der Favoriten; Dateien gehen nicht
@@ -226,7 +259,7 @@ Rectangle {
             if (Favoriten.einreihen(p, vor || ""))
                 dazu++
         if (dazu === 0)
-            fenster.melden("Nur Ordner können zu den Favoriten.")
+            fenster.melden(qsTr("Nur Ordner können zu den Favoriten."))
         return dazu > 0
     }
 
@@ -257,9 +290,9 @@ Rectangle {
                 const marken = JSON.parse(Schlagworte.liste()).map(s => ({ gruppe: "Schlagworte", schlagwort: s.name,
                                                                              name: s.name, farbe: s.farbe,
                                                                              marke: s.symbol || "tag", pfad: "" }))
-                const zuletzt = [{ gruppe: "Zuletzt verwendet", zuletzt: "zuletzt:dateien", name: "Dateien",
+                const zuletzt = [{ gruppe: "Zuletzt verwendet", zuletzt: "zuletzt:dateien", name: qsTr("Dateien"),
                                    symbol: "file-clock", pfad: "" },
-                                 { gruppe: "Zuletzt verwendet", zuletzt: "zuletzt:orte", name: "Orte",
+                                 { gruppe: "Zuletzt verwendet", zuletzt: "zuletzt:orte", name: qsTr("Orte"),
                                    symbol: "folder-clock", pfad: "" }]
                 // Die Ordner der Cloud-Dienste (Nextcloud, Synology Drive, Dropbox, OneDrive, rclone …), wie im Explorer
                 const wolken = JSON.parse(Favoriten.cloud()).map(w => Object.assign(w, { gruppe: "Cloud", wolke: true,
@@ -269,7 +302,7 @@ Rectangle {
                     symbol: a.ordnerZeile ? "folder" : "file" }))
                 // Im Dialog ohne die leere Zeile: hineinziehen geht dort nicht
                 const ablage = gesammelt.length > 0 || leiste.dialog ? gesammelt
-                    : [{ gruppe: "Ablage", ablageLeer: true, name: "Hierher ziehen", symbol: "inbox", pfad: "" }]
+                    : [{ gruppe: "Ablage", ablageLeer: true, name: qsTr("Hierher ziehen"), symbol: "inbox", pfad: "" }]
                 const beschaeftigt = Geraete.beschaeftigt.split(",")
                 const geraete = JSON.parse(Geraete.liste()).map(g => Object.assign(g, {
                     gruppe: g.wechselbar ? "Wechselmedien" : "Geräte", geraetZeile: true, pfad: g.ort,
@@ -290,7 +323,7 @@ Rectangle {
                                     zeigen("Wechselmedien", sichtbar.filter(g => g.wechselbar)),
                                     // Zuerst „Netzwerk“ zum Durchstöbern (wie Dolphins remote:/), dann die
                                     // Laufwerke; Hinzufügen steht als + in der Überschrift
-                                    zeigen("Netzwerk", [{ gruppe: "Netzwerk", umgebung: true, name: "Netzwerk",
+                                    zeigen("Netzwerk", [{ gruppe: "Netzwerk", umgebung: true, name: qsTr("Netzwerk"),
                                                           symbol: "network", pfad: "" }].concat(netz)),
                                     zeigen("Suchen", gesucht), zeigen("Schlagworte", marken), zeigen("Ablage", ablage),
                                     // Die Schubladen von nextrans; im Dialog nicht (dort gäbe es nichts zu wählen)
@@ -368,7 +401,7 @@ Rectangle {
                     Symbolknopf {
                         visible: !leiste.dialog && bereich.section === "Ablage" && Ablage.anzahl > 0
                         icon.source: "image://symbol/ellipsis"
-                        beschriftung: "Sammelablage"
+                        beschriftung: qsTr("Sammelablage")
                         implicitWidth: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 2
                         implicitHeight: implicitWidth
                         padding: Kirigami.Units.smallSpacing
@@ -380,7 +413,7 @@ Rectangle {
                     Symbolknopf {
                         visible: !leiste.dialog && bereich.section === "nextrans" && Nextrans.verbunden && Nextrans.darf_anlegen
                         icon.source: "image://symbol/plus"
-                        beschriftung: "Neue Schublade …"
+                        beschriftung: qsTr("Neue Schublade …")
                         implicitWidth: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 2
                         implicitHeight: implicitWidth
                         padding: Kirigami.Units.smallSpacing
@@ -392,7 +425,7 @@ Rectangle {
                     Symbolknopf {
                         visible: !leiste.dialog && bereich.section === "Netzwerk"
                         icon.source: "image://symbol/plus"
-                        beschriftung: "Netzlaufwerk hinzufügen …"
+                        beschriftung: qsTr("Netzlaufwerk hinzufügen …")
                         implicitWidth: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 2
                         implicitHeight: implicitWidth
                         padding: Kirigami.Units.smallSpacing
@@ -637,16 +670,18 @@ Rectangle {
                             schubladeDialog.zeigen("neu", null)
                     }
                     else if (modelData.ablageLeer)
-                        fenster.melden("Dateien und Ordner hierher ziehen oder über Rechtsklick › Zur Sammelablage: "
-                                           + "Sie bleiben, wo sie sind, bis man sie gesammelt woanders hinbringt.")
+                        fenster.melden(qsTr("Dateien und Ordner hierher ziehen oder über Rechtsklick › Zur "
+                                            + "Sammelablage: Sie bleiben, wo sie sind, bis man sie gesammelt woanders "
+                                            + "hinbringt."))
                     else if (modelData.ablage) {
                         if (modelData.fehlt)
-                            fenster.melden("„" + modelData.name + "“ gibt es dort nicht mehr.")
+                            fenster.melden(qsTr("„%1“ gibt es dort nicht mehr.").arg(modelData.name))
                         else
                             fenster.seite.modell.zeigen(modelData.ordner, [modelData.pfad])
                     }
                     else if (modelData.fehlt)
-                        fenster.melden("„" + modelData.pfad + "“ gibt es nicht (mehr). Rechtsklick entfernt den Favoriten.")
+                        fenster.melden(qsTr("„%1“ gibt es nicht (mehr). Rechtsklick entfernt den "
+                                            + "Favoriten.").arg(modelData.pfad))
                     else {
                         fenster.seite.modell.oeffnen(modelData.pfad)
                         fenster.seite.fokus()
@@ -660,12 +695,12 @@ Rectangle {
                                                   || modelData.ntVerbinden === true)
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 QQC2.ToolTip.text: modelData.schublade !== undefined ? leiste.schubladeBeschreibung(modelData)
-                                 : modelData.ntFehler ? modelData.fehler + " Klick versucht es noch einmal."
-                                 : modelData.ntVerbinden ? "nextrans unter Einstellungen › Verbindungen verbinden"
+                                 : modelData.ntFehler ? qsTr("%1 Klick versucht es noch einmal.").arg(modelData.fehler)
+                                 : modelData.ntVerbinden ? qsTr("nextrans unter Einstellungen › Verbindungen verbinden")
                                  : modelData.ablage || modelData.sprung ? modelData.pfad
                                  : modelData.wolke ? modelData.dienst + " · " + modelData.pfad
                                  : modelData.geraetZeile ? leiste.geraetBeschreibung(modelData)
-                                 : ort.haengt ? "Antwortet nicht" : modelData.fehler || modelData.adresse || ""
+                                 : ort.haengt ? qsTr("Antwortet nicht") : modelData.fehler || modelData.adresse || ""
 
                 // Geräte: auswerfen, und ob gerade daran gearbeitet wird (Symbolknopf: der KDE-Stil fände das eigene
                 // Symbol in einem gewöhnlichen Werkzeugknopf nicht)
@@ -677,7 +712,7 @@ Rectangle {
                     anchors.rightMargin: ort.rightInset + Kirigami.Units.smallSpacing
                     anchors.verticalCenter: parent.verticalCenter
                     icon.source: "image://symbol/eject"
-                    beschriftung: "Auswerfen (danach kann man es abziehen)"
+                    beschriftung: qsTr("Auswerfen (danach kann man es abziehen)")
                     opacity: ort.hovered || hovered ? 1 : 0.7
                     onClicked: fenster.geraetAuswerfen(ort.modelData)
                 }
@@ -839,7 +874,7 @@ Rectangle {
                     fenster.seite.modell.ablegen(Ablage.adressen(p), ziel, verschieben)
                 }
                 Menuepunkt {
-                    text: "Im Ordner zeigen"
+                    text: qsTr("Im Ordner zeigen")
                     icon.source: "image://symbol/folder-open"
                     visible: ablageMenue.eintrag !== null
                     height: visible ? implicitHeight : 0
@@ -847,20 +882,22 @@ Rectangle {
                     onTriggered: fenster.seite.modell.zeigen(ablageMenue.eintrag.ordner, [ablageMenue.eintrag.pfad])
                 }
                 Menuepunkt {
-                    text: ablageMenue.eintrag ? "Hierher kopieren" : "Alle " + Ablage.anzahl + " hierher kopieren"
+                    text: ablageMenue.eintrag ? qsTr("Hierher kopieren")
+                                              : qsTr("Alle %1 hierher kopieren").arg(Ablage.anzahl)
                     icon.source: "image://symbol/copy"
                     enabled: ablageMenue.hierher && (ablageMenue.eintrag === null || !ablageMenue.eintrag.fehlt)
                     onTriggered: ablageMenue.bringen(false)
                 }
                 Menuepunkt {
-                    text: ablageMenue.eintrag ? "Hierher verschieben" : "Alle " + Ablage.anzahl + " hierher verschieben"
+                    text: ablageMenue.eintrag ? qsTr("Hierher verschieben")
+                                              : qsTr("Alle %1 hierher verschieben").arg(Ablage.anzahl)
                     icon.source: "image://symbol/folder-input"
                     enabled: ablageMenue.hierher && (ablageMenue.eintrag === null || !ablageMenue.eintrag.fehlt)
                     onTriggered: ablageMenue.bringen(true)
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: ablageMenue.eintrag ? "Aus der Sammelablage nehmen" : "Sammelablage leeren"
+                    text: ablageMenue.eintrag ? qsTr("Aus der Sammelablage nehmen") : qsTr("Sammelablage leeren")
                     icon.source: "image://symbol/x"
                     onTriggered: ablageMenue.eintrag ? Ablage.entfernen([ablageMenue.eintrag.pfad]) : Ablage.leeren()
                 }
@@ -877,18 +914,18 @@ Rectangle {
                     popup()
                 }
                 Menuepunkt {
-                    text: "Öffnen"
+                    text: qsTr("Öffnen")
                     icon.source: "image://symbol/folder-open"
                     onTriggered: fenster.seite.modell.oeffnen(schubladenMenue.eintrag.pfad)
                 }
                 Menuepunkt {
-                    text: "In neuem Tab öffnen"
+                    text: qsTr("In neuem Tab öffnen")
                     icon.source: "image://symbol/plus"
                     onTriggered: fenster.neuerTab(schubladenMenue.eintrag.pfad, null, false)
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Link für Gäste kopieren"
+                    text: qsTr("Link für Gäste kopieren")
                     icon.source: "image://symbol/link"
                     visible: schubladenMenue.eigen
                     onTriggered: {
@@ -897,7 +934,7 @@ Rectangle {
                     }
                 }
                 Menuepunkt {
-                    text: "In nextrans öffnen"
+                    text: qsTr("In nextrans öffnen")
                     icon.source: "qrc:/symbole/nextrans.svg"
                     onTriggered: Qt.openUrlExternally(Nextrans.schubladeAdresse(schubladenMenue.eintrag.nummer))
                 }
@@ -905,21 +942,21 @@ Rectangle {
                     visible: schubladenMenue.eigen
                 }
                 Menuepunkt {
-                    text: "Umbenennen …"
+                    text: qsTr("Umbenennen …")
                     icon.source: "image://symbol/pencil"
                     visible: schubladenMenue.eigen
                     enabled: Nextrans.darf_anlegen
                     onTriggered: schubladeDialog.zeigen("umbenennen", schubladenMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "Verlängern …"
+                    text: qsTr("Verlängern …")
                     icon.source: "image://symbol/calendar-clock"
                     visible: schubladenMenue.eigen && schubladenMenue.eintrag.dauerhaft !== true
                     enabled: Nextrans.darf_anlegen
                     onTriggered: schubladeDialog.zeigen("verlaengern", schubladenMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "Schublade löschen …"
+                    text: qsTr("Schublade löschen …")
                     icon.source: "image://symbol/circle-x"
                     visible: schubladenMenue.eigen
                     enabled: Nextrans.darf_anlegen
@@ -927,7 +964,7 @@ Rectangle {
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Liste neu laden"
+                    text: qsTr("Liste neu laden")
                     icon.source: "image://symbol/refresh-cw"
                     onTriggered: Nextrans.listeLaden()
                 }
@@ -953,13 +990,16 @@ Rectangle {
                     schubladeDauer.currentIndex = 1
                     open()
                 }
-                titel: art === "neu" ? "Neue Schublade" : art === "umbenennen" ? "Schublade umbenennen"
-                     : art === "verlaengern" ? "„" + (eintrag ? eintrag.name : "") + "“ verlängern"
-                     : "Schublade löschen?"
+                titel: art === "neu" ? qsTr("Neue Schublade") : art === "umbenennen" ? qsTr("Schublade umbenennen")
+                     : art === "verlaengern" ? qsTr("„%1“ verlängern").arg(eintrag ? eintrag.name : "")
+                     : qsTr("Schublade löschen?")
                 text: (art === "loeschen" && eintrag
-                          ? "„" + eintrag.name + "“ wird samt " + (eintrag.dateien === 1 ? "einer Datei" : eintrag.dateien + " Dateien")
-                            + " gelöscht, für alle, mit denen sie geteilt ist. Das lässt sich nicht rückgängig machen."
-                          : art === "verlaengern" && eintrag ? "Jetzt: " + eintrag.ablauf + ". Die neue Zeit zählt ab jetzt." : "")
+                          ? qsTr("„%1“ wird samt einer Datei gelöscht, für alle, mit denen sie geteilt ist. Das lässt "
+                                 + "sich nicht rückgängig machen.|„%1“ wird samt %Ln Dateien gelöscht, für alle, mit "
+                                 + "denen sie geteilt ist. Das lässt sich nicht rückgängig "
+                                 + "machen.", "", eintrag.dateien).arg(eintrag.name)
+                          : art === "verlaengern" && eintrag
+                          ? qsTr("Jetzt: %1. Die neue Zeit zählt ab jetzt.").arg(eintrag.ablauf) : "")
                 onOpened: {
                     if (schubladeName.visible) {
                         schubladeName.forceActiveFocus()
@@ -975,13 +1015,14 @@ Rectangle {
                     if (art === "neu")
                         Nextrans.neueSchublade(name, tage)
                     else if (art === "umbenennen") {
-                        erledigt = "Schublade heißt jetzt „" + name + "“."
+                        erledigt = qsTr("Schublade heißt jetzt „%1“.").arg(name)
                         Nextrans.schubladeUmbenennen(eintrag.nummer, name)
                     } else if (art === "verlaengern") {
-                        erledigt = "„" + eintrag.name + "“ läuft jetzt in " + (tage === 1 ? "einem Tag" : tage + " Tagen") + " ab."
+                        erledigt = qsTr("„%1“ läuft jetzt in einem Tag ab.|„%1“ läuft jetzt in %Ln Tagen ab.", "", tage)
+                                   .arg(eintrag.name)
                         Nextrans.verlaengern(eintrag.nummer, tage)
                     } else {
-                        erledigt = "„" + eintrag.name + "“ ist gelöscht."
+                        erledigt = qsTr("„%1“ ist gelöscht.").arg(eintrag.name)
                         Nextrans.schubladeLoeschen(eintrag.nummer)
                     }
                     close()
@@ -993,30 +1034,31 @@ Rectangle {
                         visible: schubladeDialog.art === "neu" || schubladeDialog.art === "umbenennen"
                         Layout.fillWidth: true
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 18
-                        placeholderText: "Name"
+                        placeholderText: qsTr("Name")
                         onAccepted: schubladeDialog.ausfuehren()
                     }
                     RowLayout {
                         visible: schubladeDialog.art === "neu" || schubladeDialog.art === "verlaengern"
                         QQC2.Label {
-                            text: schubladeDialog.art === "neu" ? "Läuft ab nach" : "Läuft ab in"
+                            text: schubladeDialog.art === "neu" ? qsTr("Läuft ab nach") : qsTr("Läuft ab in")
                         }
                         QQC2.ComboBox {
                             id: schubladeDauer
-                            model: schubladeDialog.dauern.map(t => t === 1 ? "1 Tag" : t + " Tagen")
+                            model: schubladeDialog.dauern.map(t => qsTr("1 Tag|%Ln Tagen", "", t))
                         }
                     }
                 }
                 knoepfe: [
                     Kirigami.Action {
-                        text: schubladeDialog.art === "neu" ? "Anlegen" : schubladeDialog.art === "umbenennen" ? "Umbenennen"
-                            : schubladeDialog.art === "verlaengern" ? "Verlängern" : "Endgültig löschen"
+                        text: schubladeDialog.art === "neu" ? qsTr("Anlegen")
+                            : schubladeDialog.art === "umbenennen" ? qsTr("Umbenennen")
+                            : schubladeDialog.art === "verlaengern" ? qsTr("Verlängern") : qsTr("Endgültig löschen")
                         icon.source: "image://symbol/" + (schubladeDialog.art === "loeschen" ? "circle-x" : "check")
                         enabled: !schubladeName.visible || schubladeName.text.trim() !== ""
                         onTriggered: schubladeDialog.ausfuehren()
                     },
                     Kirigami.Action {
-                        text: "Abbrechen"
+                        text: qsTr("Abbrechen")
                         icon.source: "image://symbol/x"
                         onTriggered: schubladeDialog.close()
                     }
@@ -1035,7 +1077,7 @@ Rectangle {
                     popup()
                 }
                 Menuepunkt {
-                    text: "Ausgeblendete Geräte wieder zeigen (" + bereichMenue.versteckt.length + ")"
+                    text: qsTr("Ausgeblendete Geräte wieder zeigen (%1)").arg(bereichMenue.versteckt.length)
                     icon.source: "image://symbol/eye"
                     visible: bereichMenue.versteckt.length > 0
                     height: visible ? implicitHeight : 0
@@ -1043,14 +1085,14 @@ Rectangle {
                         fenster.einstellungen.ausgeblendet.filter(a => !a.startsWith("geraet:"))
                 }
                 Menuepunkt {
-                    text: "Abschnitt „" + leiste.bereichName(bereichMenue.bereich) + "“ ausblenden"
+                    text: qsTr("Abschnitt „%1“ ausblenden").arg(leiste.bereichName(bereichMenue.bereich))
                     icon.source: "image://symbol/eye-off"
                     visible: bereichMenue.bereich !== "Favoriten"
                     height: visible ? implicitHeight : 0
                     onTriggered: fenster.bereichAusblenden(bereichMenue.bereich)
                 }
                 Menuepunkt {
-                    text: "Seitenleiste einrichten …"
+                    text: qsTr("Seitenleiste einrichten …")
                     icon.source: "image://symbol/settings"
                     onTriggered: fenster.einstellungenZeigen("Seitenleiste")
                 }
@@ -1064,7 +1106,7 @@ Rectangle {
                     popup()
                 }
                 Menuepunkt {
-                    text: "Öffnen"
+                    text: qsTr("Öffnen")
                     icon.source: "image://symbol/folder-open"
                     enabled: !favMenue.eintrag.fehlt
                     onTriggered: {
@@ -1073,19 +1115,19 @@ Rectangle {
                     }
                 }
                 Menuepunkt {
-                    text: "In neuem Tab öffnen"
+                    text: qsTr("In neuem Tab öffnen")
                     icon.source: "image://symbol/square-plus"
                     enabled: !favMenue.eintrag.fehlt
                     onTriggered: fenster.neuerTab(favMenue.eintrag.pfad, null, false)
                 }
                 Menuepunkt {
-                    text: "In neuem Fenster öffnen"
+                    text: qsTr("In neuem Fenster öffnen")
                     icon.source: "image://symbol/app-window"
                     enabled: !favMenue.eintrag.fehlt
                     onTriggered: fenster.app.neuesFenster(favMenue.eintrag.pfad)
                 }
                 Menuepunkt {
-                    text: "Im anderen Bereich öffnen"
+                    text: qsTr("Im anderen Bereich öffnen")
                     icon.source: "image://symbol/columns-2"
                     visible: fenster.geteilt
                     height: visible ? implicitHeight : 0
@@ -1094,7 +1136,7 @@ Rectangle {
                 }
                 // Wie in Dolphin und im Finder: den Papierkorb gleich hier leeren
                 Menuepunkt {
-                    text: "Papierkorb leeren …"
+                    text: qsTr("Papierkorb leeren …")
                     icon.source: "image://symbol/trash"
                     visible: favMenue.eintrag.pfad === "trash:/"
                     height: visible ? implicitHeight : 0
@@ -1102,14 +1144,14 @@ Rectangle {
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Bearbeiten …"
+                    text: qsTr("Bearbeiten …")
                     icon.source: "image://symbol/pencil"
                     visible: !favMenue.eintrag.wolke
                     height: visible ? implicitHeight : 0
                     onTriggered: fenster.favoritBearbeiten(favMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "Aus den Favoriten entfernen"
+                    text: qsTr("Aus den Favoriten entfernen")
                     icon.source: "image://symbol/star-off"
                     visible: !favMenue.eintrag.wolke
                     height: visible ? implicitHeight : 0
@@ -1117,14 +1159,14 @@ Rectangle {
                 }
                 // Cloud-Ordner stehen von selbst da; als Favorit lassen sie sich umbenennen und umsortieren
                 Menuepunkt {
-                    text: "Zu den Favoriten hinzufügen"
+                    text: qsTr("Zu den Favoriten hinzufügen")
                     icon.source: "image://symbol/star"
                     visible: favMenue.eintrag.wolke === true
                     height: visible ? implicitHeight : 0
                     onTriggered: leiste.zuFavoriten([favMenue.eintrag.pfad], "")
                 }
                 Menuepunkt {
-                    text: "Seitenleiste einrichten …"
+                    text: qsTr("Seitenleiste einrichten …")
                     icon.source: "image://symbol/settings"
                     onTriggered: fenster.einstellungenZeigen("Seitenleiste")
                 }
@@ -1138,34 +1180,37 @@ Rectangle {
                     popup()
                 }
                 Menuepunkt {
-                    text: geraetMenue.eintrag.ort ? "Öffnen" : geraetMenue.eintrag.apfel ? "Verbinden und öffnen" : geraetMenue.eintrag.verschlossen ? "Entsperren und öffnen" : "Einhängen und öffnen"
+                    text: geraetMenue.eintrag.ort ? qsTr("Öffnen")
+                        : geraetMenue.eintrag.apfel ? qsTr("Verbinden und öffnen")
+                        : geraetMenue.eintrag.verschlossen ? qsTr("Entsperren und öffnen")
+                        : qsTr("Einhängen und öffnen")
                     icon.source: "image://symbol/folder-open"
                     enabled: !geraetMenue.eintrag.arbeitet
                     onTriggered: fenster.geraetOeffnen(geraetMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "In neuem Tab öffnen"
+                    text: qsTr("In neuem Tab öffnen")
                     icon.source: "image://symbol/square-plus"
                     visible: !!geraetMenue.eintrag.ort
                     height: visible ? implicitHeight : 0
                     onTriggered: fenster.neuerTab(geraetMenue.eintrag.ort, null, false)
                 }
                 Menuepunkt {
-                    text: "In neuem Fenster öffnen"
+                    text: qsTr("In neuem Fenster öffnen")
                     icon.source: "image://symbol/app-window"
                     visible: !!geraetMenue.eintrag.ort
                     height: visible ? implicitHeight : 0
                     onTriggered: fenster.app.neuesFenster(geraetMenue.eintrag.ort)
                 }
                 Menuepunkt {
-                    text: "Im anderen Bereich öffnen"
+                    text: qsTr("Im anderen Bereich öffnen")
                     icon.source: "image://symbol/columns-2"
                     visible: fenster.geteilt && !!geraetMenue.eintrag.ort
                     height: visible ? implicitHeight : 0
                     onTriggered: fenster.andere.modell.oeffnen(geraetMenue.eintrag.ort)
                 }
                 Menuepunkt {
-                    text: "Fotos importieren …"
+                    text: qsTr("Fotos importieren …")
                     icon.source: "image://symbol/import"
                     visible: !!geraetMenue.eintrag.fotos
                     height: visible ? implicitHeight : 0
@@ -1176,8 +1221,9 @@ Rectangle {
                     height: visible ? implicitHeight : 0
                 }
                 Menuepunkt {
-                    text: geraetMenue.eintrag.ort ? (geraetMenue.eintrag.verschluesselt ? "Aushängen und sperren" : "Aushängen")
-                          : geraetMenue.eintrag.verschlossen ? "Entsperren" : "Einhängen"
+                    text: geraetMenue.eintrag.ort ? (geraetMenue.eintrag.verschluesselt ? qsTr("Aushängen und sperren")
+                                                                                        : qsTr("Aushängen"))
+                          : geraetMenue.eintrag.verschlossen ? qsTr("Entsperren") : qsTr("Einhängen")
                     icon.source: "image://symbol/" + (geraetMenue.eintrag.ort ? "circle-stop" : "hard-drive-download")
                     visible: !geraetMenue.eintrag.system && !geraetMenue.eintrag.apfel
                     height: visible ? implicitHeight : 0
@@ -1186,7 +1232,7 @@ Rectangle {
                                                          : fenster.geraetEinhaengen(geraetMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "Auswerfen"
+                    text: qsTr("Auswerfen")
                     icon.source: "image://symbol/eject"
                     visible: !!geraetMenue.eintrag.wechselbar
                     height: visible ? implicitHeight : 0
@@ -1194,17 +1240,18 @@ Rectangle {
                     onTriggered: fenster.geraetAuswerfen(geraetMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "Gemerktes Passwort löschen"
+                    text: qsTr("Gemerktes Passwort löschen")
                     icon.source: "image://symbol/key-round"
                     visible: !!geraetMenue.eintrag.verschluesselt && Geraete.kannMerken()
                     height: visible ? implicitHeight : 0
                     onTriggered: {
                         Geraete.passwortVergessen(geraetMenue.eintrag.kennung)
-                        fenster.melden("Im Schlüsselbund steht kein Passwort mehr für „" + geraetMenue.eintrag.name + "“.")
+                        fenster.melden(qsTr("Im Schlüsselbund steht kein Passwort mehr für „%1“.")
+                                       .arg(geraetMenue.eintrag.name))
                     }
                 }
                 Menuepunkt {
-                    text: "Mit der Partitionsverwaltung bearbeiten …"
+                    text: qsTr("Mit der Partitionsverwaltung bearbeiten …")
                     icon.source: "image://symbol/hard-drive"
                     visible: Geraete.kannPartitionieren() && !!geraetMenue.eintrag.platte
                     height: visible ? implicitHeight : 0
@@ -1216,7 +1263,7 @@ Rectangle {
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Eigenschaften"
+                    text: qsTr("Eigenschaften")
                     icon.source: "image://symbol/info"
                     visible: !!geraetMenue.eintrag.ort
                     height: visible ? implicitHeight : 0
@@ -1224,7 +1271,7 @@ Rectangle {
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Ausblenden"
+                    text: qsTr("Ausblenden")
                     icon.source: "image://symbol/eye-off"
                     onTriggered: {
                         const a = fenster.einstellungen.ausgeblendet.slice()
@@ -1233,12 +1280,12 @@ Rectangle {
                     }
                 }
                 Menuepunkt {
-                    text: "Abschnitt „" + (geraetMenue.eintrag.gruppe || "") + "“ ausblenden"
+                    text: qsTr("Abschnitt „%1“ ausblenden").arg(leiste.bereichName(geraetMenue.eintrag.gruppe))
                     icon.source: "image://symbol/eye-off"
                     onTriggered: fenster.bereichAusblenden(geraetMenue.eintrag.gruppe)
                 }
                 Menuepunkt {
-                    text: "Seitenleiste einrichten …"
+                    text: qsTr("Seitenleiste einrichten …")
                     icon.source: "image://symbol/settings"
                     onTriggered: fenster.einstellungenZeigen("Seitenleiste")
                 }
@@ -1252,12 +1299,12 @@ Rectangle {
                     popup()
                 }
                 Menuepunkt {
-                    text: "Öffnen"
+                    text: qsTr("Öffnen")
                     icon.source: "image://symbol/folder-search"
                     onTriggered: leiste.gesuchtZeigen(suchMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "In neuem Tab öffnen"
+                    text: qsTr("In neuem Tab öffnen")
                     icon.source: "image://symbol/square-plus"
                     onTriggered: {
                         const e = suchMenue.eintrag
@@ -1266,23 +1313,23 @@ Rectangle {
                     }
                 }
                 Menuepunkt {
-                    text: "Bearbeiten …"
+                    text: qsTr("Bearbeiten …")
                     icon.source: "image://symbol/pencil"
                     onTriggered: fenster.intelligentBearbeiten(suchMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "Nach oben"
+                    text: qsTr("Nach oben", "verschieben")
                     icon.source: "image://symbol/chevron-up"
                     onTriggered: Suchen.verschieben(suchMenue.eintrag.gesucht, leiste.suchStelle(suchMenue.eintrag.gesucht) - 1)
                 }
                 Menuepunkt {
-                    text: "Nach unten"
+                    text: qsTr("Nach unten", "verschieben")
                     icon.source: "image://symbol/chevron-down"
                     onTriggered: Suchen.verschieben(suchMenue.eintrag.gesucht, leiste.suchStelle(suchMenue.eintrag.gesucht) + 1)
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Entfernen"
+                    text: qsTr("Entfernen")
                     icon.source: "image://symbol/trash-2"
                     onTriggered: Suchen.entfernen(suchMenue.eintrag.gesucht)
                 }
@@ -1296,28 +1343,28 @@ Rectangle {
                     popup()
                 }
                 Menuepunkt {
-                    text: "Alle zeigen"
+                    text: qsTr("Alle zeigen")
                     icon.source: "image://symbol/search"
                     onTriggered: leiste.schlagwortZeigen(markenMenue.eintrag.schlagwort)
                 }
                 Menuepunkt {
-                    text: "Bearbeiten …"
+                    text: qsTr("Bearbeiten …")
                     icon.source: "image://symbol/pencil"
                     onTriggered: fenster.markeBearbeiten(markenMenue.eintrag.schlagwort)
                 }
                 Menuepunkt {
-                    text: "Nach oben"
+                    text: qsTr("Nach oben", "verschieben")
                     icon.source: "image://symbol/chevron-up"
                     onTriggered: Schlagworte.verschieben(markenMenue.eintrag.schlagwort, leiste.markenStelle(markenMenue.eintrag.schlagwort) - 1)
                 }
                 Menuepunkt {
-                    text: "Nach unten"
+                    text: qsTr("Nach unten", "verschieben")
                     icon.source: "image://symbol/chevron-down"
                     onTriggered: Schlagworte.verschieben(markenMenue.eintrag.schlagwort, leiste.markenStelle(markenMenue.eintrag.schlagwort) + 1)
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Entfernen …"
+                    text: qsTr("Entfernen …")
                     icon.source: "image://symbol/trash-2"
                     onTriggered: fenster.markeEntfernenFragen(markenMenue.eintrag.schlagwort)
                 }
@@ -1334,20 +1381,20 @@ Rectangle {
                     popup()
                 }
                 Menuepunkt {
-                    text: netzMenue.da ? "Öffnen" : "Verbinden"
+                    text: netzMenue.da ? qsTr("Öffnen") : qsTr("Verbinden")
                     icon.source: "image://symbol/plug"
                     visible: netzMenue.da || !netzMenue.eintrag.system
                     onTriggered: fenster.netzOeffnen(netzMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "Bearbeiten …"
+                    text: qsTr("Bearbeiten …")
                     icon.source: "image://symbol/pencil"
                     visible: !netzMenue.eintrag.system
                     onTriggered: fenster.netzBearbeiten(netzMenue.eintrag.id)
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Dateinamen merken"
+                    text: qsTr("Dateinamen merken")
                     checkable: true
                     checked: netzMenue.namen.an
                     onTriggered: {
@@ -1357,20 +1404,22 @@ Rectangle {
                     }
                 }
                 Menuepunkt {
-                    text: "In gemerkten Namen suchen …"
+                    text: qsTr("In gemerkten Namen suchen …")
                     icon.source: "image://symbol/search"
                     visible: netzMenue.namen.stand !== "" && netzMenue.namen.ort !== ""
                     onTriggered: fenster.namenSuchen(netzMenue.eintrag)
                 }
                 Menuepunkt {
-                    text: "Namen neu einlesen" + (netzMenue.namen.stand ? " (Stand: " + netzMenue.namen.stand + ")" : "")
+                    text: netzMenue.namen.stand ? qsTr("Namen neu einlesen (Stand: %1)").arg(netzMenue.namen.stand)
+                                                : qsTr("Namen neu einlesen")
                     icon.source: "image://symbol/refresh-cw"
                     visible: netzMenue.namen.an && !netzMenue.namen.liest
                     enabled: netzMenue.da
                     onTriggered: Namen.einlesen(netzMenue.eintrag.id)
                 }
                 Menuepunkt {
-                    text: "Einlesen abbrechen (" + netzMenue.namen.gelesen.toLocaleString(Qt.locale(), "f", 0) + " Namen bisher)"
+                    text: qsTr("Einlesen abbrechen (1 Name bisher)|Einlesen abbrechen (%Ln Namen bisher)", "",
+                               netzMenue.namen.gelesen)
                     icon.source: "image://symbol/circle-stop"
                     visible: netzMenue.namen.liest
                     onTriggered: Namen.abbrechen(netzMenue.eintrag.id)
@@ -1379,7 +1428,7 @@ Rectangle {
                     visible: !netzMenue.eintrag.system
                 }
                 Menuepunkt {
-                    text: "Entfernen …"
+                    text: qsTr("Entfernen …")
                     icon.source: "image://symbol/trash-2"
                     visible: !netzMenue.eintrag.system
                     onTriggered: fenster.netzEntfernenFragen(netzMenue.eintrag)

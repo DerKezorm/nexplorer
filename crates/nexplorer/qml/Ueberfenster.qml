@@ -13,7 +13,7 @@ Dialogfenster {
     readonly property string quelltext: "https://github.com/DerKezorm/nexplorer"
     readonly property var teile: JSON.parse(Ueber.bausteine())
 
-    title: "Über nexplorer"
+    title: qsTr("Über nexplorer")
     preferredWidth: Kirigami.Units.gridUnit * 34
     padding: Kirigami.Units.largeSpacing * 2
 
@@ -140,12 +140,12 @@ Dialogfenster {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
-                    text: "Dateimanager für KDE Plasma"
+                    text: qsTr("Dateimanager für KDE Plasma")
                     wrapMode: Text.Wrap
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
-                    text: "Version " + Ueber.fassung()
+                    text: qsTr("Version %1").arg(Ueber.fassung())
                     textFormat: Text.PlainText
                     opacity: 0.7
                     elide: Text.ElideRight
@@ -155,7 +155,7 @@ Dialogfenster {
 
         Segmente {
             id: reiter
-            namen: ["Über", "Bibliotheken", "Hilfsprogramme"]
+            namen: [qsTr("Über"), qsTr("Bibliotheken"), qsTr("Hilfsprogramme")]
         }
 
         // Feste Höhe, damit das Fenster beim Wechseln der Reiter ruhig stehen bleibt
@@ -167,7 +167,7 @@ Dialogfenster {
             Blatt {
                 Gruppe {
                     Angabe {
-                        beschriftung: "Quelltext"
+                        beschriftung: qsTr("Quelltext")
                         Verweis {
                             text: "github.com/DerKezorm/nexplorer"
                             adresse: fenster.quelltext
@@ -175,15 +175,15 @@ Dialogfenster {
                         Item { Layout.fillWidth: true }
                     }
                     Angabe {
-                        beschriftung: "Fehler melden"
+                        beschriftung: qsTr("Fehler melden")
                         Verweis {
-                            text: "Neues Issue schreiben"
+                            text: qsTr("Neues Issue schreiben")
                             adresse: fenster.quelltext + "/issues/new"
                         }
                         Item { Layout.fillWidth: true }
                     }
                     Angabe {
-                        beschriftung: "Lizenz"
+                        beschriftung: qsTr("Lizenz")
                         Verweis {
                             text: "GPL-3.0-or-later"
                             adresse: fenster.quelltext + "/blob/main/LICENSE"
@@ -192,12 +192,13 @@ Dialogfenster {
                     }
                 }
                 Gruppe {
-                    titel: "Dein System"
+                    titel: qsTr("Dein System")
                     Repeater {
                         model: Ueber.umgebung().split("\n")
                         delegate: Angabe {
                             required property string modelData
-                            beschriftung: modelData.slice(0, modelData.indexOf(": "))
+                            readonly property string was: modelData.slice(0, modelData.indexOf(": "))
+                            beschriftung: was === "Sitzung" ? qsTr("Sitzung") : was
                             text: modelData.slice(modelData.indexOf(": ") + 2)
                         }
                     }
@@ -205,7 +206,7 @@ Dialogfenster {
             }
             Blatt {
                 Bausteine {
-                    titel: "Oberfläche und System"
+                    titel: qsTr("Oberfläche und System")
                     liste: fenster.teile.oberflaeche
                 }
                 Bausteine {
@@ -213,7 +214,8 @@ Dialogfenster {
                     liste: fenster.teile.bibliotheken
                 }
                 Hinweis {
-                    text: "Diese Bibliotheken bringen selbst weitere mit, auch unter: " + fenster.teile.weitere + "."
+                    text: qsTr("Diese Bibliotheken bringen selbst weitere mit, auch unter: "
+                               + "%1.").arg(fenster.teile.weitere)
                 }
             }
             Blatt {
@@ -221,7 +223,8 @@ Dialogfenster {
                     liste: fenster.teile.programme
                 }
                 Hinweis {
-                    text: "Eigenständige Programme, die nexplorer benutzt. Fehlt eines, fehlt nur die Funktion dazu."
+                    text: qsTr("Eigenständige Programme, die nexplorer benutzt. Fehlt eines, fehlt nur die Funktion "
+                               + "dazu.")
                 }
             }
         }
@@ -234,7 +237,7 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: kopiert.running ? "Kopiert" : "Angaben kopieren"
+            text: kopiert.running ? qsTr("Kopiert") : qsTr("Angaben kopieren")
             icon.source: "image://symbol/" + (kopiert.running ? "check" : "copy")
             onTriggered: {
                 Ueber.angabenKopieren()
@@ -242,7 +245,7 @@ Dialogfenster {
             }
         },
         Kirigami.Action {
-            text: "Schließen"
+            text: qsTr("Schließen")
             onTriggered: fenster.close()
         }
     ]

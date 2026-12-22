@@ -14,6 +14,7 @@ use std::process::{Command, Stdio};
 use serde_json::Value;
 
 use crate::archivpasswort::Geheim;
+use crate::{merk, sprache, t};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Geraet {
@@ -216,7 +217,7 @@ fn udisks(args: &[&str]) -> Result<String, String> {
         .args(args)
         .stdin(Stdio::null())
         .output()
-        .map_err(|_| "udisksctl fehlt (Paket udisks2).".to_string())?;
+        .map_err(|_| t!("udisksctl fehlt (Paket udisks2).").to_string())?;
     if aus.status.success() {
         return Ok(String::from_utf8_lossy(&aus.stdout).trim().to_string());
     }
@@ -224,7 +225,8 @@ fn udisks(args: &[&str]) -> Result<String, String> {
 }
 
 /// Die Meldung, wenn ein Programm das Gerät noch festhält (danach fragt nexplorer, welches: `nutzer`)
-pub const BELEGT: &str = "Das Gerät wird noch benutzt. Schließ, was darauf geöffnet ist, und versuch es noch einmal.";
+pub const BELEGT: &str =
+    merk!("Das Gerät wird noch benutzt. Schließ, was darauf geöffnet ist, und versuch es noch einmal.");
 
 /// Wo das Gerät eingehängt ist, beim Auswerfen samt den anderen Partitionen derselben Platte
 pub fn orte_von(geraet: &str, alle: &[Geraet]) -> Vec<PathBuf> {
@@ -239,18 +241,18 @@ pub fn orte_von(geraet: &str, alle: &[Geraet]) -> Vec<PathBuf> {
 pub fn fehlersatz(text: &str) -> String {
     let t = text.trim();
     if t.contains("DeviceBusy") || t.contains("target is busy") {
-        BELEGT.into()
+        sprache::t(BELEGT).into()
     } else if t.contains("NotAuthorized") || t.contains("Not authorized") {
-        "Das ist nicht erlaubt (abgelehnt oder abgebrochen).".into()
+        t!("Das ist nicht erlaubt (abgelehnt oder abgebrochen).").into()
     } else if t.contains("AlreadyMounted") {
-        "Das Gerät ist schon eingehängt.".into()
+        t!("Das Gerät ist schon eingehängt.").into()
     } else if t.contains("NotMounted") {
-        "Das Gerät ist nicht eingehängt.".into()
+        t!("Das Gerät ist nicht eingehängt.").into()
     } else if t.contains("wrong fs type") || t.contains("unknown filesystem") {
-        "Das Dateisystem auf dem Gerät kann dieses System nicht lesen.".into()
+        t!("Das Dateisystem auf dem Gerät kann dieses System nicht lesen.").into()
     } else {
         let rest = t.rsplit(": ").next().unwrap_or(t);
-        if rest.is_empty() { "Das Gerät antwortet nicht.".into() } else { rest.to_string() }
+        if rest.is_empty() { t!("Das Gerät antwortet nicht.").into() } else { rest.to_string() }
     }
 }
 
@@ -261,7 +263,8 @@ pub fn partitionsprogramm() -> Option<&'static str> {
 
 /// Öffnet die Platte im Partitionsprogramm
 pub fn partitionen_bearbeiten(platte: &str) -> std::io::Result<()> {
-    let programm = partitionsprogramm().ok_or_else(|| std::io::Error::other("Keine Partitionsverwaltung installiert"))?;
+    let programm = partitionsprogramm()
+        .ok_or_else(|| std::io::Error::other(t!("Keine Partitionsverwaltung installiert")))?;
     let schalter = if programm == "partitionmanager" { "--device" } else { "--block-device" };
     let mut befehl = vec![programm.to_string()];
     if !platte.is_empty() {
@@ -282,7 +285,7 @@ pub fn einhaengen(geraet: &str) -> Result<PathBuf, String> {
         .into_iter()
         .find(|g| g.geraet == geraet)
         .and_then(|g| g.eingehaengt)
-        .ok_or_else(|| "Eingehängt, aber der Ort ist unbekannt.".to_string())
+        .ok_or_else(|| t!("Eingehängt, aber der Ort ist unbekannt.").to_string())
 }
 
 /// Warum ein Laufwerk zu bleibt
@@ -303,7 +306,7 @@ pub fn entsperren(container: &str, passwort: &Geheim) -> Result<PathBuf, Zu> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|_| Zu::Fehler("udisksctl fehlt (Paket udisks2).".into()))?;
+        .map_err(|_| Zu::Fehler(t!("udisksctl fehlt (Paket udisks2).").into()))?;
     if let Some(mut ein) = kind.stdin.take() {
         let _ = ein.write_all(passwort.text().as_bytes());
     }
@@ -318,7 +321,8 @@ pub fn entsperren(container: &str, passwort: &Geheim) -> Result<PathBuf, Zu> {
     }
     // „Unlocked /dev/sdb1 as /dev/dm-3.“
     let innen = text.rsplit_once(" as ").map(|(_, g)| g.trim().trim_end_matches('.').to_string());
-    let innen = innen.filter(|g| g.starts_with("/dev/")).ok_or_else(|| Zu::Fehler("Das Gerät antwortet nicht.".into()))?;
+    let innen = innen.filter(|g| g.starts_with("/dev/"));
+    let innen = innen.ok_or_else(|| Zu::Fehler(t!("Das Gerät antwortet nicht.").into()))?;
     einhaengen(&innen).map_err(|e| {
         // Sonst bliebe es entsperrt, ohne dass man es sieht
         let _ = sperren(container);

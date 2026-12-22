@@ -19,6 +19,7 @@ use std::sync::Mutex;
 
 use crate::dateiop::{self, Bericht, Stand, Steuerung};
 use crate::papierkorb::{self, ImPapierkorb, Weggelegt};
+use crate::{merk, sprache, t, tf};
 
 /// Eine Drehung über die Angabe in der Datei, mit dem, woran sie sich beim Rückgängigmachen wiedererkennen lässt
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,7 +102,7 @@ pub fn drehen(
                 bericht.ziele.push(quelle.clone());
                 bericht.erledigt += 1;
             }
-            Err(text) => bericht.fehler.push(format!("„{}“: {text}", name(quelle))),
+            Err(text) => bericht.fehler.push(tf!("„{}“: {}", name(quelle), text)),
         }
         stand.dateien += 1;
         melden(&stand);
@@ -123,7 +124,9 @@ pub fn zurueck(drehungen: &[Drehung], steuerung: &Steuerung) -> (Bericht, Vec<Dr
         let ergebnis = match fs::metadata(&d.pfad) {
             Err(e) => Err(dateiop::fehlertext(&e)),
             // Inzwischen etwas anderes unter diesem Namen: nicht anfassen
-            Ok(m) if (m.len(), (m.mtime(), m.mtime_nsec())) != (d.groesse, d.zeit) => Err("wurde inzwischen geändert".into()),
+            Ok(m) if (m.len(), (m.mtime(), m.mtime_nsec())) != (d.groesse, d.zeit) => {
+                Err(t!("wurde inzwischen geändert").into())
+            }
             Ok(_) => angabe_drehen(&d.pfad, 4 - d.viertel % 4).inspect_err(|_| rest.push(d.clone())),
         };
         match ergebnis {
@@ -133,7 +136,7 @@ pub fn zurueck(drehungen: &[Drehung], steuerung: &Steuerung) -> (Bericht, Vec<Dr
                 bericht.erledigt += 1;
                 gegen.push(g);
             }
-            Err(text) => bericht.fehler.push(format!("„{}“: {text}", name(&d.pfad))),
+            Err(text) => bericht.fehler.push(tf!("„{}“: {}", name(&d.pfad), text)),
         }
     }
     (bericht, gegen, rest)
@@ -159,34 +162,40 @@ fn art(pfad: &Path) -> Result<Art, String> {
     }
     if kopf.starts_with(b"II*\0") || kopf.starts_with(b"MM\0*") {
         // Dasselbe Gerüst nehmen die meisten Kameras für ihre Rohdaten; die bleiben, wie sie aus der Kamera kamen
-        return if matches!(endung.as_str(), "tif" | "tiff") { Ok(Art::Tiff) } else { Err(ROHDATEN.into()) };
+        return if matches!(endung.as_str(), "tif" | "tiff") { Ok(Art::Tiff) } else { Err(sprache::t(ROHDATEN).into()) };
     }
     if kopf.starts_with(b"\x89PNG\r\n\x1a\n") {
         let (bewegt, daten) = png_abschnitte(&mut datei).map_err(io_text)?;
-        return if bewegt { Err(BEWEGT.into()) } else { Ok(Art::Neu { format: "png", daten }) };
+        return if bewegt { Err(sprache::t(BEWEGT).into()) } else { Ok(Art::Neu { format: "png", daten }) };
     }
     if kopf.starts_with(b"RIFF") && kopf.get(8..12) == Some(b"WEBP") {
         // Erweiterter Kopf: Bit 1 bewegt, Bit 2 XMP, Bit 3 EXIF
         let merkmale = if kopf.get(12..16) == Some(b"VP8X") { kopf.get(20).copied().unwrap_or(0) } else { 0 };
-        return if merkmale & 0x02 != 0 { Err(BEWEGT.into()) } else { Ok(Art::Neu { format: "webp", daten: merkmale & 0x0c != 0 }) };
+        if merkmale & 0x02 != 0 {
+            return Err(sprache::t(BEWEGT).into());
+        }
+        return Ok(Art::Neu { format: "webp", daten: merkmale & 0x0c != 0 });
     }
     if kopf.starts_with(b"BM") && endung == "bmp" {
         return Ok(Art::Neu { format: "bmp", daten: false });
     }
     if kopf.get(4..8) == Some(b"ftyp") {
         return Err(match kopf.get(8..12) {
-            Some(b"crx ") => ROHDATEN.into(),
-            _ => "HEIC und AVIF kann nexplorer nicht ohne Verlust drehen. Wandle das Bild erst in JPEG um.".into(),
+            Some(b"crx ") => sprache::t(ROHDATEN).into(),
+            _ => t!("HEIC und AVIF kann nexplorer nicht ohne Verlust drehen. Wandle das Bild erst in JPEG um.").into(),
         });
     }
     if kopf.starts_with(b"GIF8") {
-        return Err("GIF kann nexplorer nicht drehen.".into());
+        return Err(t!("GIF kann nexplorer nicht drehen.").into());
     }
-    Err(if RAW.contains(&endung.as_str()) { ROHDATEN.into() } else { "Dieses Bildformat kann nexplorer nicht drehen.".into() })
+    if RAW.contains(&endung.as_str()) {
+        return Err(sprache::t(ROHDATEN).into());
+    }
+    Err(t!("Dieses Bildformat kann nexplorer nicht drehen.").into())
 }
 
-const ROHDATEN: &str = "RAW-Fotos dreht nexplorer nicht, sie bleiben, wie sie aus der Kamera kamen.";
-const BEWEGT: &str = "Bewegte Bilder kann nexplorer nicht drehen.";
+const ROHDATEN: &str = merk!("RAW-Fotos dreht nexplorer nicht, sie bleiben, wie sie aus der Kamera kamen.");
+const BEWEGT: &str = merk!("Bewegte Bilder kann nexplorer nicht drehen.");
 const RAW: [&str; 14] = ["cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "dng", "x3f"];
 
 /// Ob ein PNG bewegt ist (acTL) und ob Aufnahmedaten darin stehen (eXIf, XMP)
@@ -244,7 +253,7 @@ fn angabe_drehen(pfad: &Path, viertel: u8) -> Result<Drehung, String> {
     let stuecke = match art(pfad)? {
         Art::Jpeg => jpeg_plan(&mut quelle, vorher.len(), viertel)?,
         Art::Tiff => tiff_plan(&mut quelle, vorher.len(), viertel)?,
-        Art::Neu { .. } => return Err("wurde inzwischen geändert".into()),
+        Art::Neu { .. } => return Err(t!("wurde inzwischen geändert").into()),
     };
     let zwischen = zwischenname(pfad, None);
     let ergebnis = (|| {
@@ -252,7 +261,7 @@ fn angabe_drehen(pfad: &Path, viertel: u8) -> Result<Drehung, String> {
         zusammensetzen(&mut quelle, &mut ziel, &stuecke).map_err(io_text)?;
         ziel.sync_all().map_err(io_text)?;
         if !stimmt(&mut quelle, &mut ziel, &stuecke).map_err(io_text)? {
-            return Err("Beim Schreiben ging etwas schief, das Foto bleibt, wie es war.".to_string());
+            return Err(t!("Beim Schreiben ging etwas schief, das Foto bleibt, wie es war.").to_string());
         }
         uebernehmen(&quelle, &ziel, &vorher).map_err(io_text)?;
         // Hat es inzwischen jemand anders geändert, gilt das
@@ -260,7 +269,7 @@ fn angabe_drehen(pfad: &Path, viertel: u8) -> Result<Drehung, String> {
         if (jetzt.ino(), jetzt.len(), jetzt.mtime(), jetzt.mtime_nsec())
             != (vorher.ino(), vorher.len(), vorher.mtime(), vorher.mtime_nsec())
         {
-            return Err("wurde inzwischen geändert".to_string());
+            return Err(t!("wurde inzwischen geändert").to_string());
         }
         fs::rename(&zwischen, pfad).map_err(io_text)?;
         let m = ziel.metadata().map_err(io_text)?;
@@ -327,10 +336,11 @@ fn stimmt(quelle: &mut File, ziel: &mut File, stuecke: &[Stueck]) -> io::Result<
     Ok(ziel.read(&mut [0u8; 1])? == 0)
 }
 
-const KAPUTT: &str = "Das Foto ist beschädigt oder ungewöhnlich aufgebaut, nexplorer lässt es, wie es ist.";
+const KAPUTT: &str =
+    merk!("Das Foto ist beschädigt oder ungewöhnlich aufgebaut, nexplorer lässt es, wie es ist.");
 
 fn jpeg_plan(datei: &mut File, laenge: u64, viertel: u8) -> Result<Vec<Stueck>, String> {
-    let kaputt = |_| KAPUTT.to_string();
+    let kaputt = |_| sprache::t(KAPUTT).to_string();
     // Die Abschnitte bis zu den Bilddaten: (Kennung, Stelle des FF, Länge samt Kennung)
     let mut abschnitte: Vec<(u8, u64, u64)> = Vec::new();
     let mut stelle = 2u64;
@@ -339,7 +349,7 @@ fn jpeg_plan(datei: &mut File, laenge: u64, viertel: u8) -> Result<Vec<Stueck>, 
         let mut k = [0u8; 4];
         datei.read_exact(&mut k).map_err(kaputt)?;
         if k[0] != 0xff {
-            return Err(KAPUTT.into());
+            return Err(sprache::t(KAPUTT).into());
         }
         // Füllbytes vor der Kennung sind erlaubt
         if k[1] == 0xff {
@@ -351,7 +361,7 @@ fn jpeg_plan(datei: &mut File, laenge: u64, viertel: u8) -> Result<Vec<Stueck>, 
         }
         let l = u64::from(u16::from_be_bytes([k[2], k[3]])) + 2;
         if l < 4 || stelle + l > laenge || abschnitte.len() > 10_000 || matches!(k[1], 0x00 | 0x01 | 0xd0..=0xd9) {
-            return Err(KAPUTT.into());
+            return Err(sprache::t(KAPUTT).into());
         }
         abschnitte.push((k[1], stelle, l));
         stelle += l;
@@ -411,7 +421,7 @@ fn jpeg_plan(datei: &mut File, laenge: u64, viertel: u8) -> Result<Vec<Stueck>, 
     // Der Bildkatalog (MPF) zählt ab seiner eigenen Stelle: Davor darf etwas wachsen, dahinter nicht
     if let Some(m) = mpf {
         if eingriffe.iter().any(|(ab, l, n)| *ab > m && *l != n.len() as u64) {
-            return Err(KAPUTT.into());
+            return Err(sprache::t(KAPUTT).into());
         }
     }
     Ok(einsetzen(eingriffe, laenge))
@@ -420,7 +430,7 @@ fn jpeg_plan(datei: &mut File, laenge: u64, viertel: u8) -> Result<Vec<Stueck>, 
 /// Ein Abschnitt APP1 mit Kennung und Länge
 fn app1(kopf: &[u8], inhalt: &[u8]) -> Result<Vec<u8>, String> {
     let l = u16::try_from(kopf.len() + inhalt.len() + 2)
-        .map_err(|_| "In den Aufnahmedaten dieses Fotos ist kein Platz mehr für die Drehung.".to_string())?;
+        .map_err(|_| t!("In den Aufnahmedaten dieses Fotos ist kein Platz mehr für die Drehung.").to_string())?;
     let mut b = vec![0xff, 0xe1];
     b.extend_from_slice(&l.to_be_bytes());
     b.extend_from_slice(kopf);
@@ -485,7 +495,7 @@ impl Stellen for File {
 /// andere bleibt an seiner Stelle, weil Kameras in ihren eigenen Daten auf feste Stellen verweisen.
 #[allow(clippy::type_complexity)]
 fn verzeichnis_aendern(d: &mut dyn Stellen, laenge: u64, viertel: u8) -> Result<(Vec<(u64, Vec<u8>)>, u16), String> {
-    let kaputt = || KAPUTT.to_string();
+    let kaputt = || sprache::t(KAPUTT).to_string();
     let kopf = d.an(0, 8).ok_or_else(kaputt)?;
     let klein = match &kopf[..4] {
         b"II*\0" => true,
@@ -511,7 +521,7 @@ fn verzeichnis_aendern(d: &mut dyn Stellen, laenge: u64, viertel: u8) -> Result<
         for (i, e) in eintraege.chunks_exact(12).enumerate() {
             if z16(e) == AUSRICHTUNG {
                 if z16(&e[2..]) != 3 || z32(&e[4..]) != 1 {
-                    return Err(KAPUTT.into());
+                    return Err(sprache::t(KAPUTT).into());
                 }
                 gefunden.push((ab + 2 + i as u64 * 12 + 8, z16(&e[8..])));
             }
@@ -537,7 +547,7 @@ fn verzeichnis_aendern(d: &mut dyn Stellen, laenge: u64, viertel: u8) -> Result<
         block.extend_from_slice(&b16(alle.len() as u16));
         block.extend_from_slice(&alle.concat());
         block.extend_from_slice(&b32(naechstes));
-        let ende = u32::try_from(ende).map_err(|_| "Das Bild ist zu groß.".to_string())?;
+        let ende = u32::try_from(ende).map_err(|_| t!("Das Bild ist zu groß.").to_string())?;
         aenderungen.push((4, b32(ende).to_vec()));
         aenderungen.push((laenge, block));
     } else {
@@ -566,7 +576,7 @@ fn neu_schreiben(
     steuerung: &Steuerung,
 ) -> Result<Weggelegt, String> {
     if daten && !crate::bildwandel::exiv2_da() {
-        return Err("Damit die Aufnahmedaten erhalten bleiben, braucht nexplorer das Programm exiv2.".into());
+        return Err(t!("Damit die Aufnahmedaten erhalten bleiben, braucht nexplorer das Programm exiv2.").into());
     }
     let quelle = File::open(pfad).map_err(io_text)?;
     let vorher = quelle.metadata().map_err(io_text)?;
@@ -579,7 +589,7 @@ fn neu_schreiben(
             crate::bildwandel::metadaten_mitnehmen(pfad, &zwischen);
         }
         if !(werkzeug.gleich)(pfad, &zwischen, viertel) {
-            return Err("Das Bild lässt sich nicht ohne Verlust drehen, es bleibt, wie es war.".to_string());
+            return Err(t!("Das Bild lässt sich nicht ohne Verlust drehen, es bleibt, wie es war.").to_string());
         }
         let ziel = File::options().write(true).open(&zwischen).map_err(io_text)?;
         ziel.sync_all().map_err(io_text)?;
@@ -596,7 +606,7 @@ fn neu_schreiben(
             };
             match papierkorb::zuruecklegen(&eintrag) {
                 Ok(_) => io_text(e),
-                Err(_) => format!("{} Das Original liegt im Papierkorb.", io_text(e)),
+                Err(_) => tf!("{} Das Original liegt im Papierkorb.", io_text(e)),
             }
         })?;
         Ok(weg)

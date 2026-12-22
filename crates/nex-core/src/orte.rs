@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::t;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ort {
     pub name: String,
@@ -37,15 +39,15 @@ pub fn standard() -> Vec<Ort> {
             continue;
         }
         let name = if symbol == "user-home" {
-            "Persönlicher Ordner".to_string()
+            t!("Persönlicher Ordner").to_string()
         } else {
             pfad.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
         };
         orte.push(Ort { name, pfad, symbol });
     }
-    orte.push(Ort { name: "Root".into(), pfad: "/".into(), symbol: "folder-root" });
+    orte.push(Ort { name: t!("Root").into(), pfad: "/".into(), symbol: "folder-root" });
     // Kein echter Ordner: das Modell versteht die Adresse wie Dolphin
-    orte.push(Ort { name: "Papierkorb".into(), pfad: "trash:/".into(), symbol: "user-trash" });
+    orte.push(Ort { name: t!("Papierkorb").into(), pfad: "trash:/".into(), symbol: "user-trash" });
     orte
 }
 

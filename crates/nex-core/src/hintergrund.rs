@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 
 use crate::adresse;
 use crate::programme;
+use crate::{t, tf};
 
 /// Die Bildarten, die Plasma als Hintergrund nimmt (wie in Plasmas Aktion)
 pub const ARTEN: [&str; 12] = [
@@ -73,17 +74,17 @@ pub fn befehle(bild: &Path, wo: Wo) -> Vec<Vec<String>> {
 /// Setzt das Bild; der Fehler als Satz
 pub fn setzen(bild: &Path, wo: Wo) -> Result<(), String> {
     if !bild.is_file() {
-        return Err("Das Bild gibt es nicht mehr.".into());
+        return Err(t!("Das Bild gibt es nicht mehr.").into());
     }
     for b in befehle(bild, wo) {
         let aus = Command::new(&b[0])
             .args(&b[1..])
             .stdin(Stdio::null())
             .output()
-            .map_err(|e| format!("{} ließ sich nicht starten: {e}", b[0]))?;
+            .map_err(|e| tf!("{} ließ sich nicht starten: {e}", b[0], e))?;
         if !aus.status.success() {
             let text = String::from_utf8_lossy(&aus.stderr);
-            return Err(format!("Das Hintergrundbild ließ sich nicht setzen: {}", text.trim()));
+            return Err(tf!("Das Hintergrundbild ließ sich nicht setzen: {}", text.trim()));
         }
     }
     Ok(())

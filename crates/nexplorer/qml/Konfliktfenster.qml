@@ -24,7 +24,7 @@ Window {
         Auftragsliste.antworten(nummer, entscheidung, fuerAlle.visible && fuerAlle.checked)
     }
 
-    title: ordner ? "Ordner gibt es schon" : "Datei gibt es schon"
+    title: ordner ? qsTr("Ordner gibt es schon") : qsTr("Datei gibt es schon")
     flags: Qt.Dialog
     modality: Qt.WindowModal
     transientParent: besitzer
@@ -72,7 +72,7 @@ Window {
     }
 
     function beschreibung(groesse, zeit) {
-        const teile = [groesse < 0 ? "Ordner" : Qt.locale().formattedDataSize(groesse, 1), wann(zeit)]
+        const teile = [groesse < 0 ? qsTr("Ordner") : Qt.locale().formattedDataSize(groesse, 1), wann(zeit)]
         return teile.filter(t => t.length > 0).join(" · ")
     }
 
@@ -107,8 +107,9 @@ Window {
             level: 3
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            text: (dialog.ordner ? "Den Ordner „%1“ gibt es in „%2“ schon." : "„%1“ gibt es in „%2“ schon.")
-                .arg(Auftragsliste.frageName).arg(Auftragsliste.frageOrdner)
+            text: Sprache.fuellen(dialog.ordner ? qsTr("Den Ordner „%1“ gibt es in „%2“ schon.")
+                                                : qsTr("„%1“ gibt es in „%2“ schon."),
+                                  [Auftragsliste.frageName, Auftragsliste.frageOrdner])
         }
         QQC2.Label {
             Layout.fillWidth: true
@@ -123,13 +124,14 @@ Window {
             visible: Auftragsliste.frageDateien > 1
             wrapMode: Text.Wrap
             font.weight: Font.DemiBold
-            text: "Das Foto besteht aus " + Auftragsliste.frageDateien + " Dateien. Die Antwort gilt für alle zusammen."
+            text: qsTr("Das Foto besteht aus %1 Dateien. Die Antwort gilt für alle zusammen.")
+                .arg(Auftragsliste.frageDateien)
         }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: Auftragsliste.frageVerschieden
             type: Kirigami.MessageType.Information
-            text: "Der Inhalt ist anders als am Ziel. Dateien mit gleichem Inhalt werden still übersprungen."
+            text: qsTr("Der Inhalt ist anders als am Ziel. Dateien mit gleichem Inhalt werden still übersprungen.")
         }
 
         GridLayout {
@@ -141,10 +143,10 @@ Window {
 
             Repeater {
                 model: [
-                    { titel: "Neu", pfad: Auftragsliste.frageQuelle, symbol: Auftragsliste.frageQuelleSymbol,
+                    { titel: qsTr("Neu"), pfad: Auftragsliste.frageQuelle, symbol: Auftragsliste.frageQuelleSymbol,
                       groesse: Auftragsliste.frageQuelleGroesse, zeit: Auftragsliste.frageQuelleZeit,
                       neuer: dialog.vergleich > 0 && !dialog.ordner },
-                    { titel: "Vorhanden", pfad: Auftragsliste.frageZiel, symbol: Auftragsliste.frageZielSymbol,
+                    { titel: qsTr("Vorhanden"), pfad: Auftragsliste.frageZiel, symbol: Auftragsliste.frageZielSymbol,
                       groesse: Auftragsliste.frageZielGroesse, zeit: Auftragsliste.frageZielZeit,
                       neuer: dialog.vergleich < 0 && !dialog.ordner }
                 ]
@@ -193,7 +195,7 @@ Window {
                             }
                             QQC2.Label {
                                 visible: seite.modelData.neuer
-                                text: "neuer"
+                                text: qsTr("neuer")
                                 color: Kirigami.Theme.positiveTextColor
                                 font: Kirigami.Theme.smallFont
                             }
@@ -219,7 +221,8 @@ Window {
         QQC2.CheckBox {
             id: fuerAlle
             visible: Auftragsliste.frageMehr
-            text: dialog.ordner ? "Für alle weiteren Ordner in diesem Auftrag" : "Für alle weiteren Dateien in diesem Auftrag"
+            text: dialog.ordner ? qsTr("Für alle weiteren Ordner in diesem Auftrag")
+                                : qsTr("Für alle weiteren Dateien in diesem Auftrag")
         }
 
         QQC2.Label {
@@ -228,9 +231,11 @@ Window {
             opacity: 0.7
             font: Kirigami.Theme.smallFont
             text: dialog.ordner
-                ? "Zusammenführen legt den Inhalt in den vorhandenen Ordner; was es darin schon gibt, wird wieder gefragt."
-                : "Ersetztes kommt in den Papierkorb und lässt sich mit Strg+Z zurückholen."
-                  + (regelKnopf.visible ? " Eine Regel gilt für diese und alle weiteren Dateien im Auftrag." : "")
+                ? qsTr("Zusammenführen legt den Inhalt in den vorhandenen Ordner; was es darin schon gibt, wird "
+                    + "wieder gefragt.")
+                : qsTr("Ersetztes kommt in den Papierkorb und lässt sich mit Strg+Z zurückholen.")
+                  + (regelKnopf.visible ? " " + qsTr("Eine Regel gilt für diese und alle weiteren Dateien im Auftrag.")
+                                        : "")
         }
 
         RowLayout {
@@ -239,29 +244,29 @@ Window {
             spacing: Kirigami.Units.smallSpacing
 
             Knopf {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onClicked: dialog.antworten(4)
             }
             Knopf {
                 id: regelKnopf
                 visible: !dialog.ordner && Auftragsliste.frageMehr
-                text: "Regel …"
+                text: qsTr("Regel …")
                 onClicked: regelMenue.popup(regelKnopf, 0, regelKnopf.height)
             }
             Menue {
                 id: regelMenue
                 Menuepunkt {
-                    text: "Neuere behalten, ältere überspringen"
+                    text: qsTr("Neuere behalten, ältere überspringen")
                     onTriggered: dialog.antworten(5)
                 }
                 Menuepunkt {
-                    text: "Größere behalten, kleinere überspringen"
+                    text: qsTr("Größere behalten, kleinere überspringen")
                     onTriggered: dialog.antworten(6)
                 }
                 Menuepunkt {
                     visible: !Auftragsliste.frageVerschieden
-                    text: "Gleiche überspringen, bei anderen fragen"
+                    text: qsTr("Gleiche überspringen, bei anderen fragen")
                     onTriggered: dialog.antworten(7)
                 }
             }
@@ -269,19 +274,19 @@ Window {
                 Layout.fillWidth: true
             }
             Knopf {
-                text: "Überspringen"
+                text: qsTr("Überspringen")
                 onClicked: dialog.antworten(3)
             }
             Knopf {
                 id: beideKnopf
                 highlighted: !dialog.ordner
-                text: "Beide behalten"
+                text: qsTr("Beide behalten")
                 onClicked: dialog.antworten(2)
             }
             Knopf {
                 id: hauptknopf
                 highlighted: dialog.ordner
-                text: dialog.ordner ? "Zusammenführen" : "Ersetzen"
+                text: dialog.ordner ? qsTr("Zusammenführen") : qsTr("Ersetzen")
                 onClicked: dialog.antworten(dialog.ordner ? 1 : 0)
             }
         }

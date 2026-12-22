@@ -34,12 +34,12 @@ Dialogfenster {
     readonly property string ordner: orte.length ? orte[0] : heim
     readonly property string text: bedingungen.text
 
-    title: alt ? "Intelligenter Ordner „" + alt + "“" : "Neuer intelligenter Ordner"
+    title: alt ? qsTr("Intelligenter Ordner „%1“").arg(alt) : qsTr("Neuer intelligenter Ordner")
     preferredWidth: Kirigami.Units.gridUnit * 38
     padding: Kirigami.Units.largeSpacing
 
     function ortsName(o) {
-        return o === heim ? "Persönlicher Ordner" : o === "/" ? "root"
+        return o === heim ? qsTr("Persönlicher Ordner") : o === "/" ? "root"
             : o.startsWith(heim + "/") ? "~" + o.slice(heim.length) : o
     }
     // Aus einem Suchtext (und dem Ordner, in dem er sucht) die Zeilen
@@ -94,7 +94,7 @@ Dialogfenster {
     function fertig() {
         const name = feld.text.trim()
         if (!name) {
-            fehler = "Bitte einen Namen eingeben."
+            fehler = qsTr("Bitte einen Namen eingeben.")
             feld.forceActiveFocus()
             return
         }
@@ -133,7 +133,7 @@ Dialogfenster {
 
     QD.FolderDialog {
         id: ordnerwahl
-        title: "Ordner zum Durchsuchen"
+        title: qsTr("Ordner zum Durchsuchen")
         currentFolder: "file://" + (dialog.seite && !dialog.seite.modell.netz ? dialog.seite.modell.ordner : dialog.heim)
         onAccepted: {
             const p = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, "")).replace(/(.)\/$/, "$1")
@@ -144,13 +144,13 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Sichern"
+            text: qsTr("Sichern")
             icon.source: "image://symbol/check"
             enabled: dialog.text !== "" && dialog.fehler === ""
             onTriggered: dialog.fertig()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -162,7 +162,7 @@ Dialogfenster {
         // ── Wo ──
         Kirigami.Heading {
             level: 4
-            text: "Suchen in"
+            text: qsTr("Suchen in")
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -184,18 +184,18 @@ Dialogfenster {
                         Layout.fillWidth: true
                         elide: Text.ElideMiddle
                         textFormat: Text.PlainText
-                        text: ort.modelData === "" ? "Persönlicher Ordner" : dialog.ortsName(ort.modelData)
+                        text: ort.modelData === "" ? qsTr("Persönlicher Ordner") : dialog.ortsName(ort.modelData)
                         opacity: ort.modelData === "" ? 0.7 : 1
                     }
                     QQC2.Label {
                         visible: ort.modelData === ""
-                        text: "(ohne eigene Wahl)"
+                        text: qsTr("(ohne eigene Wahl)")
                         opacity: 0.7
                     }
                     Symbolknopf {
                         visible: ort.modelData !== ""
                         icon.source: "image://symbol/minus"
-                        beschriftung: "Ordner entfernen"
+                        beschriftung: qsTr("Ordner entfernen")
                         onClicked: dialog.orte = dialog.orte.filter((_, i) => i !== ort.index)
                     }
                 }
@@ -204,7 +204,7 @@ Dialogfenster {
                 Layout.topMargin: Kirigami.Units.smallSpacing
                 mitText: true
                 icon.source: "image://symbol/folder-plus"
-                beschriftung: "Ordner hinzufügen …"
+                beschriftung: qsTr("Ordner hinzufügen …")
                 onClicked: ordnerwahl.open()
             }
             QQC2.Label {
@@ -213,8 +213,8 @@ Dialogfenster {
                 wrapMode: Text.Wrap
                 opacity: 0.7
                 font: Kirigami.Theme.smallFont
-                text: "Gesucht wird auch in allen Ordnern darin. Netzlaufwerke und Ordner außerhalb des Persönlichen "
-                    + "Ordners werden bei jeder Suche gelesen, das dauert länger."
+                text: qsTr("Gesucht wird auch in allen Ordnern darin. Netzlaufwerke und Ordner außerhalb des "
+                           + "Persönlichen Ordners werden bei jeder Suche gelesen, das dauert länger.")
             }
         }
 
@@ -242,13 +242,13 @@ Dialogfenster {
                 Layout.fillWidth: true
                 opacity: 0.8
                 readonly property int anzahl: probe.ordneranzahl + probe.dateianzahl
-                text: dialog.text === "" ? "Noch keine Regel: ohne Regel passt nichts."
-                    : probe.sucht ? "Sucht …"
+                text: dialog.text === "" ? qsTr("Noch keine Regel: ohne Regel passt nichts.")
+                    : probe.sucht ? qsTr("Sucht …")
                     : probe.suche !== dialog.text ? ""
-                    : probe.abgeschnitten ? "Passt auf mehr als " + anzahl.toLocaleString(Qt.locale(), "f", 0) + " Elemente"
-                    : anzahl === 0 ? "Passt zurzeit auf nichts"
-                    : anzahl === 1 ? "Passt zurzeit auf ein Element"
-                    : "Passt zurzeit auf " + anzahl.toLocaleString(Qt.locale(), "f", 0) + " Elemente"
+                    : probe.abgeschnitten ? qsTr("Passt auf mehr als 1 Element"
+                                                 + "|Passt auf mehr als %Ln Elemente", "", anzahl)
+                    : anzahl === 0 ? qsTr("Passt zurzeit auf nichts")
+                    : qsTr("Passt zurzeit auf ein Element|Passt zurzeit auf %Ln Elemente", "", anzahl)
             }
         }
 
@@ -265,7 +265,7 @@ Dialogfenster {
                 implicitHeight: implicitWidth
                 hoverEnabled: true
                 onClicked: dialog.aussehenOffen = !dialog.aussehenOffen
-                QQC2.ToolTip.text: "Symbol und Farbe"
+                QQC2.ToolTip.text: qsTr("Symbol und Farbe")
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 background: Rectangle {
@@ -279,14 +279,14 @@ Dialogfenster {
             QQC2.TextField {
                 id: feld
                 Layout.fillWidth: true
-                placeholderText: "Name in der Seitenleiste"
+                placeholderText: qsTr("Name in der Seitenleiste")
                 onTextEdited: dialog.fehler = text.trim() ? Suchen.pruefen(text, dialog.alt) : ""
                 onAccepted: dialog.fertig()
             }
             Symbolknopf {
                 mitText: true
                 icon.source: "image://symbol/" + (dialog.aussehenOffen ? "chevron-up" : "palette")
-                beschriftung: "Symbol und Farbe"
+                beschriftung: qsTr("Symbol und Farbe")
                 onClicked: dialog.aussehenOffen = !dialog.aussehenOffen
             }
         }
@@ -303,7 +303,7 @@ Dialogfenster {
         Farbreihe {
             visible: dialog.aussehenOffen
             Layout.fillWidth: true
-            titel: "Farbe des Symbols"
+            titel: qsTr("Farbe des Symbols")
             farben: dialog.farben
             farbe: dialog.farbe
             onGewaehlt: f => dialog.farbe = f
@@ -317,7 +317,7 @@ Dialogfenster {
             symbol: dialog.symbol
             ton: dialog.farbe.slice(1)
             ohneSymbol: "folder-search"
-            ohneText: "Ordner mit Lupe (wie üblich)"
+            ohneText: qsTr("Ordner mit Lupe (wie üblich)")
             onGewaehlt: s => dialog.symbol = s
         }
     }

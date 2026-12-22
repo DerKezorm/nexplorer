@@ -20,16 +20,16 @@ Dialogfenster {
     // Gespeichert; beim Hinzufügen wird danach gleich verbunden
     signal gespeichert(string vid, bool neu)
 
-    title: vid ? "Netzlaufwerk bearbeiten" : "Netzlaufwerk hinzufügen"
+    title: vid ? qsTr("Netzlaufwerk bearbeiten") : qsTr("Netzlaufwerk hinzufügen")
     preferredWidth: Kirigami.Units.gridUnit * 30
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.NoButton
 
     readonly property var arten: [
-        { text: "SMB (Windows-Freigabe, NAS)", art: "smb", port: 445 },
+        { text: qsTr("SMB (Windows-Freigabe, NAS)"), art: "smb", port: 445 },
         { text: "SFTP (SSH)", art: "sftp", port: 22 },
         { text: "WebDAV", art: "webdav", port: 80 },
-        { text: "WebDAV über HTTPS", art: "webdavs", port: 443 }
+        { text: qsTr("WebDAV über HTTPS"), art: "webdavs", port: 443 }
     ]
     readonly property string art: arten[artWahl.currentIndex].art
 
@@ -99,13 +99,13 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: dialog.vid ? "Speichern" : "Verbinden"
+            text: dialog.vid ? qsTr("Speichern") : qsTr("Verbinden")
             icon.source: dialog.vid ? "image://symbol/check" : "image://symbol/plug"
             enabled: dialog.vorschau.fehler === ""
             onTriggered: dialog.fertig()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -122,7 +122,7 @@ Dialogfenster {
 
             RowLayout {
                 QQC2.Label {
-                    text: "Im Netzwerk"
+                    text: qsTr("Im Netzwerk")
                     font.bold: true
                     Layout.fillWidth: true
                 }
@@ -134,7 +134,7 @@ Dialogfenster {
                 }
                 QQC2.ToolButton {
                     visible: !Netzwerk.sucht
-                    text: "Neu suchen"
+                    text: qsTr("Neu suchen")
                     onClicked: Netzwerk.suchen()
                 }
             }
@@ -144,9 +144,9 @@ Dialogfenster {
                 visible: dialog.funde.length === 0
                 wrapMode: Text.WordWrap
                 opacity: 0.7
-                text: Netzwerk.sucht ? "Suche nach Geräten mit SMB, SFTP oder WebDAV …"
-                    : "Kein Gerät hat sich gemeldet. Viele NAS kündigen sich nicht an; dann unten den Namen oder die "
-                      + "IP-Adresse eintragen, oder eine Adresse wie smb://nas/Fotos einfügen."
+                text: Netzwerk.sucht ? qsTr("Suche nach Geräten mit SMB, SFTP oder WebDAV …")
+                    : qsTr("Kein Gerät hat sich gemeldet. Viele NAS kündigen sich nicht an; dann unten den Namen oder "
+                           + "die IP-Adresse eintragen, oder eine Adresse wie smb://nas/Fotos einfügen.")
             }
             Repeater {
                 model: dialog.funde
@@ -176,14 +176,14 @@ Dialogfenster {
 
             QQC2.ComboBox {
                 id: artWahl
-                Kirigami.FormData.label: "Art:"
+                Kirigami.FormData.label: qsTr("Art:")
                 model: dialog.arten
                 textRole: "text"
             }
             QQC2.TextField {
                 id: server
-                Kirigami.FormData.label: "Server:"
-                placeholderText: "nas.local oder 192.168.1.10"
+                Kirigami.FormData.label: qsTr("Server:")
+                placeholderText: qsTr("nas.local oder 192.168.1.10")
                 // Eine ganze Adresse eingefügt: auf die Felder verteilen
                 onTextEdited: {
                     if (text.indexOf("://") < 0)
@@ -195,31 +195,32 @@ Dialogfenster {
             }
             QQC2.TextField {
                 id: port
-                Kirigami.FormData.label: "Port:"
-                placeholderText: String(dialog.arten[artWahl.currentIndex].port) + " (Standard)"
+                Kirigami.FormData.label: qsTr("Port:")
+                placeholderText: qsTr("%1 (Standard)").arg(dialog.arten[artWahl.currentIndex].port)
                 validator: IntValidator { bottom: 1; top: 65535 }
                 implicitWidth: Kirigami.Units.gridUnit * 8
             }
             QQC2.TextField {
                 id: ordner
-                Kirigami.FormData.label: dialog.art === "smb" ? "Freigabe:" : "Ordner:"
-                placeholderText: dialog.art === "smb" ? "z. B. Fotos oder Fotos/2026" : "leer: ganz oben"
+                Kirigami.FormData.label: dialog.art === "smb" ? qsTr("Freigabe:") : qsTr("Ordner:")
+                placeholderText: dialog.art === "smb" ? qsTr("z. B. Fotos oder Fotos/2026") : qsTr("leer: ganz oben")
             }
             QQC2.TextField {
                 id: benutzer
-                Kirigami.FormData.label: "Benutzer:"
-                placeholderText: dialog.art === "sftp" ? "leer: wie hier angemeldet" : "leer: ohne Anmeldung oder gefragt"
+                Kirigami.FormData.label: qsTr("Benutzer:")
+                placeholderText: dialog.art === "sftp" ? qsTr("leer: wie hier angemeldet")
+                                                       : qsTr("leer: ohne Anmeldung oder gefragt")
             }
             QQC2.TextField {
                 id: name
-                Kirigami.FormData.label: "Name:"
-                placeholderText: dialog.vorschau.name || "so heißt es in der Seitenleiste"
+                Kirigami.FormData.label: qsTr("Name:")
+                placeholderText: dialog.vorschau.name || qsTr("so heißt es in der Seitenleiste")
                 onAccepted: if (dialog.vorschau.fehler === "") dialog.fertig()
             }
             QQC2.CheckBox {
                 id: namenMerken
-                Kirigami.FormData.label: "Suche:"
-                text: "Dateinamen merken"
+                Kirigami.FormData.label: qsTr("Suche:")
+                text: qsTr("Dateinamen merken")
             }
         }
         QQC2.Label {
@@ -228,8 +229,9 @@ Dialogfenster {
             wrapMode: Text.WordWrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
-            text: "Dann findet die Suche hier sofort etwas, auch wenn das Gerät aus ist. nexplorer merkt sich dafür Namen, "
-                + "Größe und Datum auf diesem Computer und frischt sie höchstens einmal am Tag auf."
+            text: qsTr("Dann findet die Suche hier sofort etwas, auch wenn das Gerät aus ist. nexplorer merkt sich "
+                       + "dafür Namen, Größe und Datum auf diesem Computer und frischt sie höchstens einmal am Tag "
+                       + "auf.")
         }
 
         QQC2.Label {
@@ -240,7 +242,7 @@ Dialogfenster {
             opacity: 0.7
             visible: dialog.vorschau.adresse !== ""
             textFormat: Text.PlainText
-            text: "Adresse: " + dialog.vorschau.adresse
+            text: qsTr("Adresse: %1").arg(dialog.vorschau.adresse)
         }
         // Kein Verbot: im eigenen Heimnetz ist das oft gewollt
         Kirigami.InlineMessage {
@@ -248,8 +250,8 @@ Dialogfenster {
             Layout.preferredWidth: Kirigami.Units.gridUnit * 20
             type: Kirigami.MessageType.Warning
             visible: dialog.art === "webdav"
-            text: "Ohne Verschlüsselung: Passwort und Dateien kann jeder im selben Netz mitlesen. Nimm das nur im eigenen "
-                + "Netz, sonst „WebDAV über HTTPS“."
+            text: qsTr("Ohne Verschlüsselung: Passwort und Dateien kann jeder im selben Netz mitlesen. Nimm das nur im "
+                       + "eigenen Netz, sonst „WebDAV über HTTPS“.")
         }
         Kirigami.InlineMessage {
             Layout.fillWidth: true

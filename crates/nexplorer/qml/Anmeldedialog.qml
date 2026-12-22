@@ -17,7 +17,7 @@ Dialogfenster {
     // Abgebrochen: das Fenster wartet nicht mehr auf diese Verbindung
     signal abgebrochen(string vid)
 
-    title: "Anmelden bei „" + (angaben.name || "") + "“"
+    title: qsTr("Anmelden bei „%1“").arg(angaben.name || "")
     preferredWidth: Kirigami.Units.gridUnit * 24
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.NoButton
@@ -53,13 +53,13 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Anmelden"
+            text: qsTr("Anmelden")
             icon.source: "image://symbol/key-round"
             enabled: passwort.text !== ""
             onTriggered: dialog.anmelden()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -87,17 +87,17 @@ Dialogfenster {
             Layout.fillWidth: true
             QQC2.TextField {
                 id: benutzer
-                Kirigami.FormData.label: "Benutzer:"
+                Kirigami.FormData.label: qsTr("Benutzer:")
                 onAccepted: passwort.forceActiveFocus()
             }
             Kirigami.PasswordField {
                 id: passwort
-                Kirigami.FormData.label: "Passwort:"
+                Kirigami.FormData.label: qsTr("Passwort:")
                 onAccepted: if (text !== "") dialog.anmelden()
             }
             QQC2.CheckBox {
                 id: merken
-                text: "Im Schlüsselbund merken"
+                text: qsTr("Im Schlüsselbund merken")
                 checked: true
             }
         }

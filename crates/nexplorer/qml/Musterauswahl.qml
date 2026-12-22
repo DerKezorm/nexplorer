@@ -17,8 +17,9 @@ Frage {
     // Wie viele davon schon ausgewählt sind
     property int davonGewaehlt: 0
 
-    titel: "Nach Muster auswählen"
-    text: "* steht für beliebig viele Zeichen, ? für eines. Ohne sie zählt, was im Namen vorkommt. Mehrere trennst du mit Semikolon."
+    titel: qsTr("Nach Muster auswählen")
+    text: qsTr("* steht für beliebig viele Zeichen, ? für eines. Ohne sie zählt, was im Namen vorkommt. "
+               + "Mehrere trennst du mit Semikolon.")
     zeichen: "list-checks"
     // Vier Knöpfe brauchen mehr Platz als sonst
     width: Math.min(Kirigami.Units.gridUnit * 29, parent ? parent.width - 2 * Kirigami.Units.gridUnit : Kirigami.Units.gridUnit * 29)
@@ -70,7 +71,7 @@ Frage {
         id: feld
         Layout.fillWidth: true
         placeholderText: "*.jpg; *.png"
-        Accessible.name: "Muster"
+        Accessible.name: qsTr("Muster")
         onTextChanged: frage.uhr.restart()
         onAccepted: frage.anwenden(0)
     }
@@ -82,29 +83,30 @@ Frage {
         opacity: frage.treffer < 0 ? 1 : 0.75
         text: frage.treffer < 0 ? frage.liste.modell.musterFehler(feld.text)
             : feld.text.trim() === "" ? " "
-            : frage.treffer === 0 ? "Nichts in dieser Liste passt."
-            : (frage.treffer === 1 ? "1 Eintrag passt" : frage.treffer.toLocaleString(Qt.locale(), "f", 0) + " Einträge passen")
-              + (frage.davonGewaehlt > 0 ? ", " + frage.davonGewaehlt.toLocaleString(Qt.locale(), "f", 0) + " davon ausgewählt." : ".")
+            : frage.treffer === 0 ? qsTr("Nichts in dieser Liste passt.")
+            : frage.davonGewaehlt === 0 ? qsTr("1 Eintrag passt.|%Ln Einträge passen.", "", frage.treffer)
+            : qsTr("1 Eintrag passt, %1 davon ausgewählt.|%Ln Einträge passen, %1 davon ausgewählt.", "", frage.treffer)
+                .arg(frage.davonGewaehlt.toLocaleString(Qt.locale(), "f", 0))
     }
 
     knoepfe: [
         Kirigami.Action {
-            text: "Auswählen"
+            text: qsTr("Auswählen")
             enabled: frage.treffer > 0
             onTriggered: frage.anwenden(0)
         },
         Kirigami.Action {
-            text: "Zur Auswahl dazu"
+            text: qsTr("Zur Auswahl dazu")
             enabled: frage.treffer > frage.davonGewaehlt
             onTriggered: frage.anwenden(1)
         },
         Kirigami.Action {
-            text: "Abwählen"
+            text: qsTr("Abwählen")
             enabled: frage.davonGewaehlt > 0
             onTriggered: frage.anwenden(2)
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             onTriggered: frage.close()
         }
     ]

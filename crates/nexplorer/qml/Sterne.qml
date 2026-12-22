@@ -19,8 +19,9 @@ Row {
 
     spacing: 2
     Accessible.role: Accessible.Slider
-    Accessible.name: "Bewertung"
-    Accessible.description: wert === 0 ? "keine" : (wert / 2) + " von 5 Sternen"
+    Accessible.name: qsTr("Bewertung")
+    Accessible.description: wert === 0 ? qsTr("keine", "Sterne")
+        : qsTr("%1 von 5 Sternen").arg((wert / 2).toLocaleString(Qt.locale(), "f", wert % 2))
 
     Repeater {
         model: 5

@@ -5,6 +5,8 @@
 use std::cmp::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::{merk, sprache, t, tk, tn};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Nach {
     Name,
@@ -97,7 +99,8 @@ pub fn tag(zeit: SystemTime) -> Tag {
 }
 
 const MONATE: [&str; 12] = [
-    "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember",
+    merk!("Januar"), merk!("Februar"), merk!("März"), merk!("April"), merk!("Mai"), merk!("Juni"),
+    merk!("Juli"), merk!("August"), merk!("September"), merk!("Oktober"), merk!("November"), merk!("Dezember"),
 ];
 
 /// Die Gruppen eines Eintrags; mehrere nur bei Schlagworten (dann steht er in jeder)
@@ -108,13 +111,12 @@ pub fn gruppen(nach: Nach, a: &Angaben, heute: Tag) -> Vec<Gruppe> {
         Nach::Groesse => nach_groesse(a.ordner, a.groesse),
         Nach::Geaendert | Nach::Erstellt | Nach::Zugriff => nach_datum(a.zeit.map(tag), heute),
         Nach::Bewertung => match a.bewertung.min(10).div_ceil(2) {
-            0 => Gruppe::neu(10, "Ohne Bewertung"),
-            1 => Gruppe::neu(4, "1 Stern"),
-            n => Gruppe::neu(5 - i64::from(n), format!("{n} Sterne")),
+            0 => Gruppe::neu(10, t!("Ohne Bewertung")),
+            n => Gruppe::neu(5 - i64::from(n), tn!(n, "1 Stern|{n} Sterne")),
         },
         Nach::Schlagworte => {
             if a.schlagworte.is_empty() {
-                Gruppe::neu(1, "Ohne Schlagwort")
+                Gruppe::neu(1, t!("Ohne Schlagwort"))
             } else {
                 return a.schlagworte.iter().map(|s| Gruppe::neu(0, s.clone())).collect();
             }
@@ -122,14 +124,14 @@ pub fn gruppen(nach: Nach, a: &Angaben, heute: Tag) -> Vec<Gruppe> {
         Nach::Kommentar => {
             let erste = a.kommentar.lines().map(str::trim).find(|z| !z.is_empty()).unwrap_or("");
             if erste.is_empty() {
-                Gruppe::neu(1, "Ohne Kommentar")
+                Gruppe::neu(1, t!("Ohne Kommentar"))
             } else {
                 Gruppe::neu(0, erste.chars().take(60).collect::<String>())
             }
         }
         Nach::Wert => {
             if a.wert.is_empty() {
-                Gruppe::neu(1, "Ohne Angabe")
+                Gruppe::neu(1, t!("Ohne Angabe"))
             } else {
                 Gruppe::neu(0, a.wert)
             }
@@ -138,12 +140,12 @@ pub fn gruppen(nach: Nach, a: &Angaben, heute: Tag) -> Vec<Gruppe> {
 }
 
 fn nach_name(name: &str) -> Gruppe {
-    let Some(erster) = name.trim_start_matches('.').chars().next() else { return Gruppe::neu(3, "Sonstige") };
+    let Some(erster) = name.trim_start_matches('.').chars().next() else { return Gruppe::neu(3, t!("Sonstige")) };
     if erster.is_ascii_digit() {
         return Gruppe::neu(0, "0–9");
     }
     if !erster.is_alphabetic() {
-        return Gruppe::neu(3, "Sonstige");
+        return Gruppe::neu(3, t!("Sonstige"));
     }
     // Umlaute stehen beim Grundbuchstaben, wie im Telefonbuch
     let gross = match erster.to_uppercase().next().unwrap_or(erster) {
@@ -158,8 +160,18 @@ fn nach_name(name: &str) -> Gruppe {
 }
 
 /// Die Arten, in der Reihenfolge, in der sie stehen
-pub const ARTEN: [&str; 8] =
-    ["Ordner", "Dokumente", "Bilder", "Videos", "Musik", "Archive", "Programme und Skripte", "Andere"];
+fn art_name(rang: usize) -> &'static str {
+    match rang {
+        0 => tk!("mehrere", "Ordner"),
+        1 => t!("Dokumente"),
+        2 => t!("Bilder"),
+        3 => t!("Videos"),
+        4 => t!("Musik"),
+        5 => t!("Archive"),
+        6 => t!("Programme und Skripte"),
+        _ => t!("Andere"),
+    }
+}
 
 fn nach_art(ordner: bool, mime: &str) -> Gruppe {
     let i = if ordner || mime == "inode/directory" {
@@ -207,46 +219,46 @@ fn nach_art(ordner: bool, mime: &str) -> Gruppe {
     } else {
         7
     };
-    Gruppe::neu(i as i64, ARTEN[i])
+    Gruppe::neu(i as i64, art_name(i))
 }
 
 fn nach_groesse(ordner: bool, groesse: u64) -> Gruppe {
     const KB: u64 = 1000;
     let (rang, name) = if ordner {
-        (0, "Ordner")
+        (0, tk!("mehrere", "Ordner"))
     } else if groesse == 0 {
-        (1, "Leer")
+        (1, t!("Leer"))
     } else if groesse < 10 * KB {
-        (2, "Winzig (unter 10 KB)")
+        (2, t!("Winzig (unter 10 KB)"))
     } else if groesse < KB * KB {
-        (3, "Klein (unter 1 MB)")
+        (3, t!("Klein (unter 1 MB)"))
     } else if groesse < 100 * KB * KB {
-        (4, "Mittel (unter 100 MB)")
+        (4, t!("Mittel (unter 100 MB)"))
     } else if groesse < KB * KB * KB {
-        (5, "Groß (unter 1 GB)")
+        (5, t!("Groß (unter 1 GB)"))
     } else {
-        (6, "Riesig (ab 1 GB)")
+        (6, t!("Riesig (ab 1 GB)"))
     };
     Gruppe::neu(rang, name)
 }
 
 fn nach_datum(t: Option<Tag>, heute: Tag) -> Gruppe {
-    let Some(t) = t else { return Gruppe::neu(i64::MAX, "Unbekannt") };
+    let Some(t) = t else { return Gruppe::neu(i64::MAX, t!("Unbekannt")) };
     let alter = heute.nummer - t.nummer;
     if alter < 0 {
-        return Gruppe::neu(-1, "In der Zukunft");
+        return Gruppe::neu(-1, t!("In der Zukunft"));
     }
     match alter {
-        0 => return Gruppe::neu(0, "Heute"),
-        1 => return Gruppe::neu(1, "Gestern"),
-        2..=6 => return Gruppe::neu(2, "Letzte 7 Tage"),
-        7..=29 => return Gruppe::neu(3, "Letzte 30 Tage"),
+        0 => return Gruppe::neu(0, t!("Heute")),
+        1 => return Gruppe::neu(1, t!("Gestern")),
+        2..=6 => return Gruppe::neu(2, t!("Letzte 7 Tage")),
+        7..=29 => return Gruppe::neu(3, t!("Letzte 30 Tage")),
         _ => {}
     }
     // Danach Monate (die letzten zwölf), dann ganze Jahre
     let monate = i64::from(heute.jahr - t.jahr) * 12 + i64::from(heute.monat) - i64::from(t.monat);
     if monate < 12 {
-        Gruppe::neu(100 + monate, format!("{} {}", MONATE[t.monat as usize - 1], t.jahr))
+        Gruppe::neu(100 + monate, format!("{} {}", sprache::t(MONATE[t.monat as usize - 1]), t.jahr))
     } else {
         Gruppe::neu(1000 + i64::from(heute.jahr - t.jahr), t.jahr.to_string())
     }

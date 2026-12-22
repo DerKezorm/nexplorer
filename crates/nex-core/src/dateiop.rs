@@ -18,6 +18,7 @@ use crate::kopieren::{self, kopieren, lohnt_noch_einmal, nochmal, nummer, Entfer
 use crate::papierkorb::Weggelegt;
 use crate::teile::{kuerzen, Teile};
 use crate::verbindung::{nicht_da, stoerung, Wacht, Weg};
+use crate::{t, tf};
 
 /// Anhalten und Abbrechen eines laufenden Auftrags, von außen gesetzt
 #[derive(Debug, Default)]
@@ -316,7 +317,7 @@ pub(crate) fn uebertragen_voll(
     match melder.erreichbar(ziel) {
         Ok(Ok(())) if ziel.is_dir() => {}
         Ok(_) => {
-            bericht.fehler.push(format!("„{}“ ist kein Ordner.", ziel.display()));
+            bericht.fehler.push(tf!("„{}“ ist kein Ordner.", ziel.display()));
             return bericht;
         }
         Err(_) => {
@@ -330,7 +331,7 @@ pub(crate) fn uebertragen_voll(
     let mut eintraege = Vec::new();
     for quelle in quellen {
         let Some(name) = quelle.file_name() else {
-            bericht.fehler.push(format!("„{}“ lässt sich nicht übertragen.", quelle.display()));
+            bericht.fehler.push(tf!("„{}“ lässt sich nicht übertragen.", quelle.display()));
             continue;
         };
         let eigene = loop {
@@ -347,7 +348,7 @@ pub(crate) fn uebertragen_voll(
             }
         };
         let Some(eigene) = eigene else {
-            bericht.fehler.push(format!("„{}“ gibt es nicht mehr.", quelle.display()));
+            bericht.fehler.push(tf!("„{}“ gibt es nicht mehr.", quelle.display()));
             continue;
         };
         if art == Art::Verschieben && liegt_in(quelle, ziel) {
@@ -355,7 +356,7 @@ pub(crate) fn uebertragen_voll(
             continue;
         }
         if ziel.starts_with(quelle) || darueber.contains(&eigene) {
-            bericht.fehler.push(format!("„{}“ kann nicht in sich selbst landen.", name.to_string_lossy()));
+            bericht.fehler.push(tf!("„{}“ kann nicht in sich selbst landen.", name.to_string_lossy()));
             continue;
         }
         eintraege.push((quelle.clone(), name.to_os_string()));
@@ -672,9 +673,11 @@ impl Lauf<'_, '_> {
             }
             let name = dateien[0].file_name().unwrap_or_default().to_string_lossy();
             if !zurueck {
-                self.bericht.fehler.push(format!("Vom Foto „{name}“ liegt ein Teil am neuen, der Rest noch am alten Ort."));
+                let text = tf!("Vom Foto „{name}“ liegt ein Teil am neuen, der Rest noch am alten Ort.", name);
+                self.bericht.fehler.push(text);
             } else if unvollstaendig {
-                self.bericht.fehler.push(format!("Vom Foto „{name}“ ging nicht alles mit. Am alten Ort ist es noch vollständig."));
+                let text = tf!("Vom Foto „{name}“ ging nicht alles mit. Am alten Ort ist es noch vollständig.", name);
+                self.bericht.fehler.push(text);
             }
         }
         self.vielleicht_abschliessen();
@@ -801,7 +804,7 @@ impl Lauf<'_, '_> {
                 let name = pfad.file_name().unwrap_or(pfad.as_os_str()).to_string_lossy();
                 // [`schon_da`] nennt den Namen selbst
                 let satz = e.kind() == io::ErrorKind::AlreadyExists && e.raw_os_error().is_none();
-                self.bericht.fehler.push(if satz { e.to_string() } else { format!("„{name}“: {}", fehlertext(&e)) });
+                self.bericht.fehler.push(if satz { e.to_string() } else { tf!("„{}“: {}", name, fehlertext(&e)) });
                 Ok(())
             }
         }
@@ -991,7 +994,11 @@ impl Lauf<'_, '_> {
         if let Some(w) = self.melder.wacht.take() {
             for (quelle, ziel, grund) in w.verloren {
                 let name = quelle.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                self.bericht.fehler.push(format!("„{name}“ ist vielleicht nicht heil angekommen, als die Verbindung weg war: {grund}"));
+                self.bericht.fehler.push(tf!(
+                    "„{}“ ist vielleicht nicht heil angekommen, als die Verbindung weg war: {grund}",
+                    name,
+                    grund
+                ));
                 if !self.nur_genau {
                     self.bericht.gescheitert.push(Gescheitert { oben: quelle.clone(), quelle, ziel });
                 }
@@ -1019,7 +1026,7 @@ impl Lauf<'_, '_> {
         let abgebrochen = fest.as_ref().is_err_and(|e| e.kind() == io::ErrorKind::Interrupted);
         self.bericht.abgebrochen |= abgebrochen;
         if let (Err(e), false) = (&fest, abgebrochen) {
-            self.bericht.fehler.push(format!(
+            self.bericht.fehler.push(tf!(
                 "Die Kopien ließen sich nicht fest auf den Datenträger schreiben ({}). Am alten Ort ist noch alles da.",
                 fehlertext(e)
             ));
@@ -1064,7 +1071,7 @@ impl Lauf<'_, '_> {
         let oben = quelle.parent().and_then(|p| fs::canonicalize(p).ok()).unwrap_or_default();
         if quelle.starts_with(ziel) || oben.ancestors().any(|o| nummer(o) == vorhanden) {
             let name = quelle.file_name().unwrap_or_default().to_string_lossy();
-            self.bericht.fehler.push(format!("„{name}“ liegt in dem, was es ersetzen soll."));
+            self.bericht.fehler.push(tf!("„{}“ liegt in dem, was es ersetzen soll.", name));
             return Ok(());
         }
         let ordner = ziel.parent().unwrap_or(Path::new("/"));
@@ -1118,7 +1125,7 @@ impl Lauf<'_, '_> {
                     return Err(Ende);
                 }
                 let name = ziel.file_name().unwrap_or_default().to_string_lossy();
-                self.bericht.fehler.push(format!("„{name}“ ließ sich nicht in den Papierkorb legen: {}", fehlertext(&e)));
+                self.bericht.fehler.push(tf!("„{}“ ließ sich nicht in den Papierkorb legen: {}", name, fehlertext(&e)));
                 return Ok(());
             }
         };
@@ -1258,7 +1265,7 @@ pub fn verschieben_nach(quelle: &Path, ziel: &Path, steuerung: &Steuerung, melde
         return Ok(());
     }
     // Wer hier fragt, nennt den Eintrag selbst
-    let name = format!("„{}“: ", quelle.file_name().unwrap_or_default().to_string_lossy());
+    let name = tf!("„{}“: ", quelle.file_name().unwrap_or_default().to_string_lossy());
     Err(match bericht.fehler.into_iter().next() {
         Some(f) => io::Error::other(f.strip_prefix(&name).unwrap_or(&f).to_string()),
         None => io::Error::new(io::ErrorKind::Interrupted, "abgebrochen"),
@@ -1309,7 +1316,7 @@ fn umbenennen_roh(von: &Path, nach: &Path) -> io::Result<()> {
 
 fn schon_da(pfad: &Path) -> io::Error {
     let name = pfad.file_name().unwrap_or(pfad.as_os_str()).to_string_lossy();
-    io::Error::new(io::ErrorKind::AlreadyExists, format!("„{name}“ gibt es dort schon"))
+    io::Error::new(io::ErrorKind::AlreadyExists, tf!("„{}“ gibt es dort schon", name))
 }
 
 /// Löscht eine Datei, eine Verknüpfung oder einen Ordner mit allem darin. Eigene Ordner ohne Schreibrecht (Go legt so
@@ -1351,7 +1358,7 @@ pub fn loeschen(pfade: &[PathBuf]) -> Bericht {
     for p in pfade {
         match entfernen(p) {
             Ok(()) => bericht.erledigt += 1,
-            Err(e) => bericht.fehler.push(format!("„{}“: {}", p.display(), fehlertext(&e))),
+            Err(e) => bericht.fehler.push(tf!("„{}“: {}", p.display(), fehlertext(&e))),
         }
     }
     bericht
@@ -1375,7 +1382,7 @@ pub fn wegwerfen_in(pfade: &[PathBuf], heim: Option<&Path>) -> Bericht {
                 bericht.weggelegt.push(w);
                 bericht.erledigt += 1;
             }
-            Err(e) => bericht.fehler.push(format!("„{}“: {}", p.display(), fehlertext(&e))),
+            Err(e) => bericht.fehler.push(tf!("„{}“: {}", p.display(), fehlertext(&e))),
         }
     }
     bericht
@@ -1399,7 +1406,7 @@ pub(crate) fn weglegen_in(
                 bericht.abgebrochen = true;
                 break;
             }
-            Err(e) => bericht.fehler.push(format!("„{}“: {}", p.display(), fehlertext(&e))),
+            Err(e) => bericht.fehler.push(tf!("„{}“: {}", p.display(), fehlertext(&e))),
         }
     }
     bericht
@@ -1409,16 +1416,16 @@ pub(crate) fn weglegen_in(
 pub fn name_pruefen(name: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("Der Name darf nicht leer sein.".into());
+        return Err(t!("Der Name darf nicht leer sein.").into());
     }
     if name == "." || name == ".." {
-        return Err("„.“ und „..“ gehen nicht als Name.".into());
+        return Err(t!("„.“ und „..“ gehen nicht als Name.").into());
     }
     if name.contains('/') || name.contains('\0') {
-        return Err("Ein Name darf keinen Schrägstrich enthalten.".into());
+        return Err(t!("Ein Name darf keinen Schrägstrich enthalten.").into());
     }
     if name.len() > 255 {
-        return Err("Der Name ist zu lang.".into());
+        return Err(t!("Der Name ist zu lang.").into());
     }
     Ok(name.to_string())
 }
@@ -1443,7 +1450,7 @@ pub fn umbenennen(pfad: &Path, neuer_name: &str) -> Bericht {
         }
     };
     let Some(ordner) = pfad.parent() else {
-        bericht.fehler.push("Root (/) lässt sich nicht umbenennen.".into());
+        bericht.fehler.push(t!("Root (/) lässt sich nicht umbenennen.").into());
         return bericht;
     };
     let ziel = ordner.join(&name);
@@ -1453,13 +1460,13 @@ pub fn umbenennen(pfad: &Path, neuer_name: &str) -> Bericht {
     }
     let gleicher = nur_schreibweise(pfad, &ziel);
     if fs::symlink_metadata(&ziel).is_ok() && !gleicher {
-        bericht.fehler.push(format!("„{name}“ gibt es hier schon."));
+        bericht.fehler.push(tf!("„{}“ gibt es hier schon.", name));
         return bericht;
     }
     let ergebnis = if gleicher { fs::rename(pfad, &ziel) } else { umbenennen_sicher(pfad, &ziel) };
     match ergebnis {
         Ok(()) => bericht.geschafft(pfad, ziel),
-        Err(e) => bericht.fehler.push(format!("„{}“: {}", pfad.display(), fehlertext(&e))),
+        Err(e) => bericht.fehler.push(tf!("„{}“: {}", pfad.display(), fehlertext(&e))),
     }
     bericht
 }
@@ -1480,7 +1487,7 @@ pub fn neuer_ordner(ordner: &Path, name: &str) -> Bericht {
             bericht.ziele.push(ziel);
             bericht.erledigt += 1;
         }
-        Err(e) => bericht.fehler.push(format!("Neuer Ordner: {}", fehlertext(&e))),
+        Err(e) => bericht.fehler.push(tf!("Neuer Ordner: {}", fehlertext(&e))),
     }
     bericht
 }
@@ -1515,7 +1522,7 @@ pub fn neue_datei(ordner: &Path, name: &str, vorlage: Option<&Path>) -> Bericht 
             if vorlage.is_some() {
                 let _ = fs::remove_file(&ziel);
             }
-            bericht.fehler.push(format!("Neue Datei: {}", fehlertext(&e)))
+            bericht.fehler.push(tf!("Neue Datei: {}", fehlertext(&e)))
         }
     }
     bericht
@@ -1544,7 +1551,7 @@ pub fn datei_mit_inhalt(ordner: &Path, name: &str, inhalt: &[u8]) -> Bericht {
             bericht.ziele.push(ziel);
             bericht.erledigt += 1;
         }
-        Err(e) => bericht.fehler.push(format!("„{name}“: {}", fehlertext(&e))),
+        Err(e) => bericht.fehler.push(tf!("„{}“: {}", name, fehlertext(&e))),
     }
     bericht
 }
@@ -1555,11 +1562,11 @@ pub fn verknuepfen(quellen: &[PathBuf], ziel: &Path) -> Bericht {
     let mut bericht = Bericht::default();
     for quelle in quellen {
         let Some(name) = quelle.file_name() else {
-            bericht.fehler.push(format!("„{}“ lässt sich nicht verknüpfen.", quelle.display()));
+            bericht.fehler.push(tf!("„{}“ lässt sich nicht verknüpfen.", quelle.display()));
             continue;
         };
         if fs::symlink_metadata(quelle).is_err() {
-            bericht.fehler.push(format!("„{}“ gibt es nicht mehr.", quelle.display()));
+            bericht.fehler.push(tf!("„{}“ gibt es nicht mehr.", quelle.display()));
             continue;
         }
         let neu = freier_name(ziel, name);
@@ -1570,9 +1577,10 @@ pub fn verknuepfen(quellen: &[PathBuf], ziel: &Path) -> Bericht {
             }
             // FAT und exFAT kennen keine Verknüpfungen und sagen nur „nicht erlaubt“
             Err(e) if e.raw_os_error() == Some(libc::EPERM) || e.raw_os_error() == Some(libc::EOPNOTSUPP) => {
-                bericht.fehler.push(format!("„{}“: Auf diesem Laufwerk gibt es keine Verknüpfungen.", name.to_string_lossy()));
+                let name = name.to_string_lossy();
+                bericht.fehler.push(tf!("„{}“: Auf diesem Laufwerk gibt es keine Verknüpfungen.", name));
             }
-            Err(e) => bericht.fehler.push(format!("„{}“: {}", name.to_string_lossy(), fehlertext(&e))),
+            Err(e) => bericht.fehler.push(tf!("„{}“: {}", name.to_string_lossy(), fehlertext(&e))),
         }
     }
     bericht
@@ -1606,10 +1614,10 @@ pub fn freier_name(ordner: &Path, name: &OsStr) -> PathBuf {
 
 pub fn fehlertext(e: &io::Error) -> String {
     match e.kind() {
-        io::ErrorKind::PermissionDenied => "keine Berechtigung".into(),
-        io::ErrorKind::NotFound => "nicht gefunden".into(),
-        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "kein Platz mehr".into(),
-        io::ErrorKind::ReadOnlyFilesystem => "Laufwerk ist schreibgeschützt".into(),
+        io::ErrorKind::PermissionDenied => t!("keine Berechtigung").into(),
+        io::ErrorKind::NotFound => t!("nicht gefunden").into(),
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => t!("kein Platz mehr").into(),
+        io::ErrorKind::ReadOnlyFilesystem => t!("Laufwerk ist schreibgeschützt").into(),
         _ => e.to_string(),
     }
 }

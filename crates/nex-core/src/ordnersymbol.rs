@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::begrenzt;
 use crate::dateiop::{self, Bericht};
+use crate::tf;
 
 const DATEI: &str = ".directory";
 const GRUPPE: &str = "[Desktop Entry]";
@@ -57,10 +58,10 @@ pub fn setzen(ordner: &Path, symbol: Option<&str>) -> io::Result<()> {
         Err(e) => return Err(e),
         // Durch eine Verknüpfung hindurch schriebe man in eine fremde Datei
         Ok(m) if !m.is_file() => {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{DATEI} ist keine gewöhnliche Datei")));
+            return Err(io::Error::new(io::ErrorKind::InvalidData, tf!("{DATEI} ist keine gewöhnliche Datei", DATEI)));
         }
         Ok(_) => String::from_utf8(begrenzt::datei(&datei, GRENZE)?)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, format!("{DATEI} ist kein Text")))?,
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, tf!("{DATEI} ist kein Text", DATEI)))?,
     };
     let neu = einsetzen(&alt, symbol);
     if neu.trim().is_empty() {
@@ -144,7 +145,7 @@ pub fn anwenden(aenderungen: &[Aenderung]) -> (Bericht, Vec<Aenderung>) {
             }
             Err(e) => {
                 let name = ordner.file_name().unwrap_or(ordner.as_os_str()).to_string_lossy();
-                bericht.fehler.push(format!("„{name}“: {}", dateiop::fehlertext(&e)));
+                bericht.fehler.push(tf!("„{}“: {}", name, dateiop::fehlertext(&e)));
             }
         }
     }

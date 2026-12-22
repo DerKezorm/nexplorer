@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 
+use crate::t;
+
 /// So viel liest die zweite Stufe vom Anfang jeder Datei
 pub const ANFANG: u64 = 64 * 1024;
 
@@ -108,7 +110,7 @@ fn aufteilen(
         let mut nach_summe: HashMap<[u8; 32], Vec<Kandidat>> = HashMap::new();
         for k in gruppe {
             if abbruch.load(Ordering::Relaxed) {
-                return Err("Abgebrochen.".into());
+                return Err(t!("Abgebrochen.").into());
             }
             if let Some(s) = pruefsumme(&k, hoechstens, abbruch, gelesen) {
                 nach_summe.entry(s).or_default().push(k);
@@ -117,7 +119,7 @@ fn aufteilen(
         aus.extend(nach_summe.into_values().filter(|g| g.len() > 1));
     }
     if abbruch.load(Ordering::Relaxed) {
-        return Err("Abgebrochen.".into());
+        return Err(t!("Abgebrochen.").into());
     }
     Ok(aus)
 }

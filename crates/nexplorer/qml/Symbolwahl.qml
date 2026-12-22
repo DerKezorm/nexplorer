@@ -14,7 +14,7 @@ ColumnLayout {
     // Farbe der Symbole im Raster (#rrggbb ohne #), leer: Textfarbe
     property string ton: ""
     property string ohneSymbol: "circle-off"
-    property string ohneText: "Ohne Symbol"
+    property string ohneText: qsTr("Ohne Symbol")
     property real rasterhoehe: Kirigami.Units.gridUnit * 13
     signal gewaehlt(string symbol)
 
@@ -30,7 +30,7 @@ ColumnLayout {
     Kirigami.SearchField {
         id: suchfeld
         Layout.fillWidth: true
-        placeholderText: "Symbol suchen, etwa Musik, Kamera, Geld, code …"
+        placeholderText: qsTr("Symbol suchen, etwa Musik, Kamera, Geld, code …")
         onTextChanged: raster.positionViewAtBeginning()
         Keys.onDownPressed: raster.forceActiveFocus()
     }
@@ -82,8 +82,8 @@ ColumnLayout {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.gridUnit * 4
             visible: raster.count === 0
-            text: "Kein Symbol für „" + suchfeld.text + "“"
-            explanation: "Lucide benennt seine Symbole englisch; deutsch kennt die Suche nur die gängigen Wörter."
+            text: qsTr("Kein Symbol für „%1“").arg(suchfeld.text)
+            explanation: qsTr("Lucide benennt seine Symbole englisch; deutsch kennt die Suche nur die gängigen Wörter.")
         }
     }
 }

@@ -11,9 +11,10 @@ import dev.nexapps.nexplorer
 ColumnLayout {
     id: bedingungen
 
-    property string ueberschrift: "Regeln"
-    // Wie eine Zeile heißt, für die Tooltips
+    property string ueberschrift: qsTr("Regeln")
+    // Wie eine Zeile heißt: „Regel“, mit jedem anderen Wort Bedingung (eine Kennung, so nicht zu sehen)
     property string wort: "Regel"
+    readonly property bool alsRegel: wort === "Regel"
     property string woerter: ""
     property bool oder: false
     // Regeln für Ordner gelten nur für Dateien
@@ -37,31 +38,43 @@ ColumnLayout {
     readonly property bool vollstaendig: liste.every(r => Suchen.textAus(JSON.stringify({ woerter: "", orte: [], oder: false, regeln: [r] })) !== "")
 
     readonly property var marken: { Schlagworte.stand; return JSON.parse(Schlagworte.liste()).map(m => m.name) }
-    readonly property var zeiten: [["heute", "heute"], ["gestern", "gestern"], ["letzte", "in den letzten"],
-                                   ["aelter", "vor mehr als"], ["nach", "nach dem"], ["vor", "vor dem"]]
+    readonly property var zeiten: [["heute", qsTr("heute")], ["gestern", qsTr("gestern")],
+                                   ["letzte", qsTr("in den letzten")], ["aelter", qsTr("vor mehr als")],
+                                   ["nach", qsTr("nach dem")], ["vor", qsTr("vor dem")]]
     readonly property var merkmale: [
-        { id: "name", name: "Name", bedingungen: [["enthaelt", "enthält"], ["beginnt", "beginnt mit"]], eingabe: "text",
-          hinweis: "Text", neu: { b: "enthaelt", w: "", e: "" } },
-        { id: "inhalt", name: "Inhalt", bedingungen: [["enthaelt", "enthält"]], eingabe: "text",
-          hinweis: "Wörter im Text (alle müssen vorkommen)", neu: { b: "enthaelt", w: "", e: "" } },
-        { id: "art", name: "Art", bedingungen: [["ist", "ist"]], eingabe: "art", neu: { b: "ist", w: "bilder", e: "" } },
-        { id: "endung", name: "Dateiendung", bedingungen: [["ist", "ist eine von"]], eingabe: "text",
-          hinweis: "etwa pdf, docx", neu: { b: "ist", w: "", e: "" } },
-        { id: "bewertung", name: "Bewertung", bedingungen: [["ab", "mindestens"], ["bis", "höchstens"], ["genau", "genau"]],
+        { id: "name", name: qsTr("Name"),
+          bedingungen: [["enthaelt", qsTr("enthält")], ["beginnt", qsTr("beginnt mit")]], eingabe: "text",
+          hinweis: qsTr("Text"), neu: { b: "enthaelt", w: "", e: "" } },
+        { id: "inhalt", name: qsTr("Inhalt"), bedingungen: [["enthaelt", qsTr("enthält")]], eingabe: "text",
+          hinweis: qsTr("Wörter im Text (alle müssen vorkommen)"), neu: { b: "enthaelt", w: "", e: "" } },
+        { id: "art", name: qsTr("Art"), bedingungen: [["ist", qsTr("ist")]], eingabe: "art",
+          neu: { b: "ist", w: "bilder", e: "" } },
+        { id: "endung", name: qsTr("Dateiendung"), bedingungen: [["ist", qsTr("ist eine von")]], eingabe: "text",
+          hinweis: qsTr("etwa pdf, docx"), neu: { b: "ist", w: "", e: "" } },
+        { id: "bewertung", name: qsTr("Bewertung"),
+          bedingungen: [["ab", qsTr("mindestens")], ["bis", qsTr("höchstens")], ["genau", qsTr("genau")]],
           eingabe: "sterne", neu: { b: "ab", w: "3", e: "" } },
-        { id: "groesse", name: "Größe", bedingungen: [["groesser", "größer als"], ["kleiner", "kleiner als"]],
+        { id: "groesse", name: qsTr("Größe"),
+          bedingungen: [["groesser", qsTr("größer als")], ["kleiner", qsTr("kleiner als")]],
           eingabe: "groesse", neu: { b: "groesser", w: "10", e: "MB" } },
-        { id: "geaendert", name: "Geändert", bedingungen: zeiten, eingabe: "zeit", neu: { b: "letzte", w: "7", e: "t" } },
-        { id: "erstellt", name: "Erstellt", bedingungen: zeiten, eingabe: "zeit", neu: { b: "letzte", w: "30", e: "t" } },
-        { id: "geoeffnet", name: "Zuletzt geöffnet", bedingungen: zeiten, eingabe: "zeit", neu: { b: "letzte", w: "7", e: "t" } },
-        { id: "schlagwort", name: "Schlagwort", bedingungen: [["hat", "ist gesetzt"], ["hatnicht", "ist nicht gesetzt"]],
+        { id: "geaendert", name: qsTr("Geändert"), bedingungen: zeiten, eingabe: "zeit",
+          neu: { b: "letzte", w: "7", e: "t" } },
+        { id: "erstellt", name: qsTr("Erstellt"), bedingungen: zeiten, eingabe: "zeit",
+          neu: { b: "letzte", w: "30", e: "t" } },
+        { id: "geoeffnet", name: qsTr("Zuletzt geöffnet"), bedingungen: zeiten, eingabe: "zeit",
+          neu: { b: "letzte", w: "7", e: "t" } },
+        { id: "schlagwort", name: qsTr("Schlagwort"),
+          bedingungen: [["hat", qsTr("ist gesetzt")], ["hatnicht", qsTr("ist nicht gesetzt")]],
           eingabe: "schlagwort", neu: { b: "hat", w: "", e: "" } }
     ]
-    readonly property var arten: [["bilder", "Bilder"], ["videos", "Videos"], ["musik", "Musik"], ["dokumente", "Dokumente"],
-                                  ["pdf", "PDF"], ["tabellen", "Tabellen"], ["praesentationen", "Präsentationen"],
-                                  ["archive", "Archive"], ["code", "Code"]]
-        .concat(nurDateien ? [] : [["dateien", "Dateien"], ["ordner", "Ordner"]])
-    readonly property var einheiten: [["t", "Tagen"], ["w", "Wochen"], ["m", "Monaten"], ["j", "Jahren"], ["h", "Stunden"]]
+    readonly property var arten: [["bilder", qsTr("Bilder")], ["videos", qsTr("Videos")],
+                                  ["musik", qsTr("Musik")], ["dokumente", qsTr("Dokumente")],
+                                  ["pdf", "PDF"], ["tabellen", qsTr("Tabellen")],
+                                  ["praesentationen", qsTr("Präsentationen")],
+                                  ["archive", qsTr("Archive")], ["code", qsTr("Code")]]
+        .concat(nurDateien ? [] : [["dateien", qsTr("Dateien")], ["ordner", qsTr("Ordner", "mehrere")]])
+    readonly property var einheiten: [["t", qsTr("Tagen")], ["w", qsTr("Wochen")], ["m", qsTr("Monaten")],
+                                      ["j", qsTr("Jahren")], ["h", qsTr("Stunden")]]
     readonly property var groessen: ["B", "KB", "MB", "GB", "TB"]
 
     function merkmal(id) {
@@ -75,7 +88,7 @@ ColumnLayout {
     // „2026-01-31“ aus dem Suchtext lesbar als „31.01.2026“
     function datumLesbar(d) {
         const m = d.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-        return m ? m[3] + "." + m[2] + "." + m[1] : d
+        return m ? qsTr("dd.MM.yyyy").replace("yyyy", m[1]).replace("MM", m[2]).replace("dd", m[3]) : d
     }
 
     // Die Zeilen aus einem Suchtext; gibt ihn zerlegt zurück
@@ -85,7 +98,8 @@ ColumnLayout {
         oder = z.oder
         zeilen.clear()
         for (const r of z.regeln) {
-            const w = r.b === "nach" || r.b === "vor" ? datumLesbar(r.w) : r.w
+            const w = r.b === "nach" || r.b === "vor" ? datumLesbar(r.w)
+                    : r.m === "groesse" ? r.w.replace(",", Qt.locale().decimalPoint) : r.w
             zeilen.append({ m: r.m, b: r.b, w: w, e: r.e })
         }
         stand++
@@ -121,19 +135,16 @@ ColumnLayout {
         }
         QQC2.Label {
             visible: zeilen.count > 1
-            text: "Passt, wenn"
+            text: qsTr("Passt, wenn")
             opacity: 0.7
         }
         QQC2.ComboBox {
             visible: zeilen.count > 1
-            model: ["alle " + bedingungen.wort + (bedingungen.wort === "Regel" ? "n" : "en"), "mindestens eine " + bedingungen.wort]
+            model: bedingungen.alsRegel ? [qsTr("alle Regeln zutreffen"), qsTr("mindestens eine Regel zutrifft")]
+                                        : [qsTr("alle Bedingungen zutreffen"),
+                                           qsTr("mindestens eine Bedingung zutrifft")]
             currentIndex: bedingungen.oder ? 1 : 0
             onActivated: i => bedingungen.oder = i === 1
-        }
-        QQC2.Label {
-            visible: zeilen.count > 1
-            text: "zutreffen"
-            opacity: 0.7
         }
     }
 
@@ -142,13 +153,13 @@ ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
         QQC2.Label {
             Layout.preferredWidth: Kirigami.Units.gridUnit * 8
-            text: "Suchbegriff"
+            text: qsTr("Suchbegriff")
         }
         QQC2.TextField {
             id: begriff
             Layout.fillWidth: true
             text: bedingungen.woerter
-            placeholderText: "Wörter im Namen (alle müssen vorkommen), leer: egal"
+            placeholderText: qsTr("Wörter im Namen (alle müssen vorkommen), leer: egal")
             onTextEdited: bedingungen.woerter = text
         }
     }
@@ -192,7 +203,7 @@ ColumnLayout {
                     const datum = x => x === "nach" || x === "vor"
                     const dauer = x => x === "letzte" || x === "aelter"
                     if (datum(nb) && !datum(war))
-                        felder.w = Qt.formatDate(new Date(), "dd.MM.yyyy")
+                        felder.w = Qt.formatDate(new Date(), qsTr("dd.MM.yyyy"))
                     else if (dauer(nb) && !dauer(war)) {
                         felder.w = "7"
                         felder.e = "t"
@@ -213,7 +224,7 @@ ColumnLayout {
                 visible: zeile.mm.eingabe === "text" || zeile.mm.eingabe === "zeit" && (zeile.b === "nach" || zeile.b === "vor")
                 Layout.fillWidth: true
                 text: zeile.w
-                placeholderText: zeile.mm.eingabe === "zeit" ? "TT.MM.JJJJ" : zeile.mm.hinweis || ""
+                placeholderText: zeile.mm.eingabe === "zeit" ? qsTr("TT.MM.JJJJ") : zeile.mm.hinweis || ""
                 onTextEdited: bedingungen.aendern(zeile.index, { w: text })
             }
             QQC2.ComboBox {
@@ -278,12 +289,12 @@ ColumnLayout {
 
             Symbolknopf {
                 icon.source: "image://symbol/minus"
-                beschriftung: bedingungen.wort + " entfernen"
+                beschriftung: bedingungen.alsRegel ? qsTr("Regel entfernen") : qsTr("Bedingung entfernen")
                 onClicked: bedingungen.entfernen(zeile.index)
             }
             Symbolknopf {
                 icon.source: "image://symbol/plus"
-                beschriftung: bedingungen.wort + " hinzufügen"
+                beschriftung: bedingungen.alsRegel ? qsTr("Regel hinzufügen") : qsTr("Bedingung hinzufügen")
                 onClicked: bedingungen.hinzufuegen(zeile.index)
             }
         }
@@ -292,7 +303,7 @@ ColumnLayout {
         visible: zeilen.count === 0
         mitText: true
         icon.source: "image://symbol/plus"
-        beschriftung: bedingungen.wort + " hinzufügen"
+        beschriftung: bedingungen.alsRegel ? qsTr("Regel hinzufügen") : qsTr("Bedingung hinzufügen")
         onClicked: bedingungen.hinzufuegen(-1)
     }
 }

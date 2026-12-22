@@ -35,6 +35,7 @@ use nex_core::schlagworte;
 use nex_core::sortierung::{self, Sortierung, Spalte};
 use nex_core::suche;
 use nex_core::verbindung::laufwerk_da;
+use nex_core::{merk, sprache, t, tf};
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -577,14 +578,16 @@ fn ist_webadresse(adresse: &str) -> bool {
     adresse.starts_with("https://") || adresse.starts_with("http://")
 }
 
-const AUS_SCHUBLADE: &str = "Aus einer Schublade erst herunterladen: Rechtsklick › Herunterladen, oder Umschalt+F5 in den anderen Bereich.";
+const AUS_SCHUBLADE: &str = merk!(
+    "Aus einer Schublade erst herunterladen: Rechtsklick › Herunterladen, oder Umschalt+F5 in den anderen Bereich."
+);
 
 /// Pfade als JSON-Liste (für QML)
 fn json_liste(pfade: &[PathBuf]) -> String {
     serde_json::to_string(&pfade.iter().map(|p| kennung(p)).collect::<Vec<_>>()).unwrap_or_else(|_| "[]".into())
 }
 
-const NUR_LESEN: &str = "Archive zeigt nexplorer nur zum Lesen. Zum Ändern erst entpacken.";
+const NUR_LESEN: &str = merk!("Archive zeigt nexplorer nur zum Lesen. Zum Ändern erst entpacken.");
 
 /// Adresse des Papierkorbs, wie Dolphin sie schreibt
 const PAPIERKORB: &str = "trash:/";
@@ -1365,7 +1368,7 @@ impl qobject::Ordnermodell {
         let basis = (!self.pfad.as_os_str().is_empty()).then(|| self.pfad.clone());
         let text = eingabe.to_string();
         let Some(ziel) = adresse::aus_eingabe(&text, basis.as_deref()) else {
-            self.meldung(qs("Diese Adresse kann nexplorer noch nicht öffnen."));
+            self.meldung(qs(t!("Diese Adresse kann nexplorer noch nicht öffnen.")));
             return;
         };
         // Pfade aus der Liste kommen als Kennung; Adressen (file://) nennen ihre Bytes schon selbst
@@ -1399,7 +1402,7 @@ impl qobject::Ordnermodell {
                 self.datei_oeffnen(&ziel);
             }
         } else {
-            self.meldung(QString::from(format!("„{}“ gibt es nicht.", ziel.display()).as_str()));
+            self.meldung(qs(&tf!("„{}“ gibt es nicht.", ziel.display())));
         }
     }
 
@@ -1411,9 +1414,9 @@ impl qobject::Ordnermodell {
         let Ok(eintrag) = Eintrag::lesen(datei) else { return };
         let name = eintrag.name.clone();
         if !self.versteckte && eintrag.versteckt() {
-            self.meldung(qs(&format!("„{name}“ ist versteckt; Strg+H zeigt versteckte Dateien.")));
+            self.meldung(qs(&tf!("„{name}“ ist versteckt; Strg+H zeigt versteckte Dateien.", name)));
         } else if !self.wahlsicht.nur_ordner && !self.wahlsicht.zeigt(&Zeile::bilden(eintrag)) {
-            self.meldung(qs(&format!("„{name}“ hat einen anderen Typ als den gewählten.")));
+            self.meldung(qs(&tf!("„{name}“ hat einen anderen Typ als den gewählten.", name)));
         }
     }
 
@@ -1459,7 +1462,7 @@ impl qobject::Ordnermodell {
         if fehlt(&ziel) {
             self.as_mut().ankommen(ordner);
             let name = ziel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            self.meldung(qs(&format!("Den Ordner „{name}“ gibt es nicht mehr.")));
+            self.meldung(qs(&tf!("Den Ordner „{name}“ gibt es nicht mehr.", name)));
         } else {
             self.oeffnen(ordner);
         }
@@ -1470,7 +1473,7 @@ impl qobject::Ordnermodell {
         if archivordner::zerlegen(&pfad).is_some() {
             self.gehe_zu(pfad, true, None);
         } else {
-            self.meldung(qs("Das ist kein Archiv, das nexplorer öffnen kann."));
+            self.meldung(qs(t!("Das ist kein Archiv, das nexplorer öffnen kann.")));
         }
     }
 
@@ -1512,7 +1515,7 @@ impl qobject::Ordnermodell {
             let gewollt = steuerung.abgebrochen();
             let _ = faden.queue(move |m| match ergebnis {
                 Ok(echt) => danach(m, echt),
-                Err(_) if gewollt => m.meldung(qs("Abgebrochen.")),
+                Err(_) if gewollt => m.meldung(qs(t!("Abgebrochen."))),
                 Err(f) => m.gescheitert(qs(&f)),
             });
         });
@@ -1521,26 +1524,26 @@ impl qobject::Ordnermodell {
     /// Im Archiv geht nur Lesen: dann sagen, wie es geht, und `true`
     fn nur_lesen(self: Pin<&mut Self>) -> bool {
         if nex_core::apfel::geschuetzt(&self.pfad) {
-            self.meldung(qs(nex_core::apfel::NUR_LESEN));
+            self.meldung(qs(sprache::t(nex_core::apfel::NUR_LESEN)));
             return true;
         }
         if self.archiv.is_empty() {
             return false;
         }
-        self.meldung(qs(NUR_LESEN));
+        self.meldung(qs(sprache::t(NUR_LESEN)));
         true
     }
 
     /// Wie `nur_lesen`, für ein Ziel, das auch woanders liegen kann (Ablegen, andere Seite)
     fn ziel_nur_lesen(self: Pin<&mut Self>, ziel: &Path) -> bool {
         if nex_core::apfel::geschuetzt(ziel) {
-            self.meldung(qs(nex_core::apfel::NUR_LESEN));
+            self.meldung(qs(sprache::t(nex_core::apfel::NUR_LESEN)));
             return true;
         }
         if !archivordner::ist_drin(ziel) {
             return false;
         }
-        self.meldung(qs(NUR_LESEN));
+        self.meldung(qs(sprache::t(NUR_LESEN)));
         true
     }
 
@@ -1556,9 +1559,9 @@ impl qobject::Ordnermodell {
     fn hochladen(self: Pin<&mut Self>, uris: &QStringList, ort: &QString) {
         let quellen: Vec<PathBuf> = uris.iter().filter_map(|u| adresse::aus_uri(&u.to_string())).collect();
         if quellen.iter().any(|q| schublade::ist_drin(q)) {
-            self.meldung(qs("Von Schublade zu Schublade geht nur in nextrans selbst."));
+            self.meldung(qs(t!("Von Schublade zu Schublade geht nur in nextrans selbst.")));
         } else if quellen.is_empty() {
-            self.meldung(qs("Nur Dateien und Ordner dieses Rechners lassen sich in eine Schublade legen."));
+            self.meldung(qs(t!("Nur Dateien und Ordner dieses Rechners lassen sich in eine Schublade legen.")));
         } else {
             self.schublade_auftrag(qs("hochladen"), ort.clone(), qs(&json_liste(&quellen)));
         }
@@ -1628,7 +1631,7 @@ impl qobject::Ordnermodell {
     pub fn zeigen(mut self: Pin<&mut Self>, ordner: &QString, pfade: &QStringList) {
         let ziel = pfad_von(ordner);
         if !netz::ist_netz(&ziel) && !schublade::ist_drin(&ziel) && !ziel.is_dir() {
-            self.meldung(QString::from(format!("„{}“ gibt es nicht.", ziel.display()).as_str()));
+            self.meldung(qs(&tf!("„{}“ gibt es nicht.", ziel.display())));
             return;
         }
         let markieren: Vec<PathBuf> = pfade.iter().map(pfad_von).collect();
@@ -1668,9 +1671,9 @@ impl qobject::Ordnermodell {
                     n => {
                         let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
                         satz.get_or_insert(if n == Nachgesehen::Fehlt {
-                            format!("„{name}“ gibt es dort nicht mehr. Die gemerkten Namen sind von {stand}.")
+                            tf!("„{name}“ gibt es dort nicht mehr. Die gemerkten Namen sind von {stand}.", name, stand)
                         } else {
-                            format!("„{name}“ lässt sich gerade nicht öffnen: Das Netzlaufwerk ist nicht erreichbar.")
+                            tf!("„{name}“ lässt sich gerade nicht öffnen: Das Netzlaufwerk ist nicht erreichbar.", name)
                         });
                         // Beim nächsten hieße es wieder warten
                         if n == Nachgesehen::NichtErreichbar {
@@ -1724,7 +1727,7 @@ impl qobject::Ordnermodell {
             self.gehe_zu(pfad, true, None);
         } else if self.schublade != 0 {
             if z.eintrag.art == eintrag::Art::Sonstiges {
-                self.gescheitert(qs("Diese Datei fehlt auf dem Server von nextrans."));
+                self.gescheitert(qs(t!("Diese Datei fehlt auf dem Server von nextrans.")));
             } else {
                 self.schublade_auftrag(qs("oeffnen"), QString::default(), qs(&json_liste(&[pfad])));
             }
@@ -1829,7 +1832,8 @@ impl qobject::Ordnermodell {
     fn datei_oeffnen(self: Pin<&mut Self>, pfad: &Path) {
         // Als Administrator geöffnete Ordner: die Programme laufen mit den eigenen Rechten
         if self.admin && std::fs::File::open(pfad).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) {
-            self.gescheitert(qs("Diese Datei kann nur der Administrator lesen; nexplorer öffnet sie mit deinen Rechten."));
+            let text = t!("Diese Datei kann nur der Administrator lesen; nexplorer öffnet sie mit deinen Rechten.");
+            self.gescheitert(qs(text));
             return;
         }
         let art = qobject::nex_mime(&qs(&pfad.to_string_lossy()), false).to_string();
@@ -1841,7 +1845,7 @@ impl qobject::Ordnermodell {
             }
         }
         if !qobject::nex_oeffnen(&qs(&adresse::zu_uri(pfad))) {
-            self.gescheitert(QString::from(format!("Kein Programm zum Öffnen von „{}“ gefunden.", pfad.display()).as_str()));
+            self.gescheitert(qs(&tf!("Kein Programm zum Öffnen von „{}“ gefunden.", pfad.display())));
         }
     }
 
@@ -2038,10 +2042,11 @@ impl qobject::Ordnermodell {
             let faden = self.qt_thread();
             thread::spawn(move || {
                 let ergebnis: Ergebnis = (|| {
-                    let mut l = leitung.lock().map_err(|_| "Der Helfer ist nicht mehr da.".to_string())?;
+                    let mut l = leitung.lock().map_err(|_| t!("Der Helfer ist nicht mehr da.").to_string())?;
                     if l.is_none() {
                         // Wartet, bis das Passwort eingegeben oder die Abfrage abgebrochen ist
-                        *l = Some(nex_core::admin::Verbindung::als_admin().map_err(|_| ADMIN_ABGEBROCHEN.to_string())?);
+                        let v = nex_core::admin::Verbindung::als_admin();
+                        *l = Some(v.map_err(|_| sprache::t(ADMIN_ABGEBROCHEN).to_string())?);
                     }
                     let liste = l.as_mut().map(|v| v.liste(&pfad)).transpose().map_err(|e| fehlertext(&e))?;
                     let mut zeilen: Vec<Zeile> = liste.unwrap_or_default().into_iter().map(Zeile::bilden).collect();
@@ -2049,7 +2054,7 @@ impl qobject::Ordnermodell {
                     Ok(zeilen)
                 })();
                 let _ = faden.queue(move |mut m| {
-                    if matches!(&ergebnis, Err(f) if f == ADMIN_ABGEBROCHEN) {
+                    if matches!(&ergebnis, Err(f) if f == sprache::t(ADMIN_ABGEBROCHEN)) {
                         m.as_mut().admin_aus();
                     }
                     m.uebernehmen(generation, neu, ergebnis)
@@ -2269,7 +2274,7 @@ impl qobject::Ordnermodell {
                     m.as_mut().set_namen_stand(qs(&stand));
                     if nicht_da {
                         m.as_mut().rust_mut().genau = false;
-                        m.as_mut().meldung(qs("Das Netzlaufwerk ist gerade nicht erreichbar."));
+                        m.as_mut().meldung(qs(t!("Das Netzlaufwerk ist gerade nicht erreichbar.")));
                     }
                 }
                 m.uebernehmen(generation, neu, Ok(zeilen));
@@ -2289,7 +2294,7 @@ impl qobject::Ordnermodell {
             Ok(alle) => (alle, String::new()),
             Err(f) => (Vec::new(), f),
         };
-        let kein_zugriff = fehler == FEHLER_RECHTE && !self.admin && !self.netz;
+        let kein_zugriff = fehler == sprache::t(FEHLER_RECHTE) && !self.admin && !self.netz;
         self.as_mut().set_kein_zugriff(kein_zugriff);
         self.as_mut().set_fehler(qs(&fehler));
         let mut alle = alle;
@@ -2524,7 +2529,8 @@ impl qobject::Ordnermodell {
     /// Umbenennen eines Fotos: Alle Dateien bekommen denselben neuen Namen, ihre Endungen bleiben
     fn foto_umbenennen(self: Pin<&mut Self>, foto: &Fotodateien, eingabe: &str) {
         let paare = dateiop::name_pruefen(fotogruppe::stamm_aus_eingabe(&foto.dateien, eingabe)).and_then(|stamm| {
-            let paare = fotogruppe::mit_stamm(&foto.dateien, stamm.as_ref()).ok_or("Die Dateien heißen nicht mehr gleich.")?;
+            let paare = fotogruppe::mit_stamm(&foto.dateien, stamm.as_ref());
+            let paare = paare.ok_or(t!("Die Dateien heißen nicht mehr gleich."))?;
             for (_, neu) in &paare {
                 dateiop::name_pruefen(&neu.file_name().unwrap_or_default().to_string_lossy())?;
             }
@@ -2739,7 +2745,11 @@ impl qobject::Ordnermodell {
                 if m.git == stand {
                     return;
                 }
-                let zweig = stand.as_ref().map(|s| if s.zweig.is_empty() { "(losgelöst)".to_string() } else { s.zweig.clone() });
+                let name = |s: &git::Stand| match s.zweig.as_str() {
+                    "" => t!("(losgelöst)").to_string(),
+                    zweig => zweig.to_string(),
+                };
+                let zweig = stand.as_ref().map(name);
                 m.as_mut().set_git_zweig(qs(&zweig.unwrap_or_default()));
                 m.as_mut().rust_mut().git = stand;
                 m.as_mut().alle_geaendert();
@@ -2750,7 +2760,9 @@ impl qobject::Ordnermodell {
     /// Vertraut dem fraglichen Arbeitsverzeichnis mit seinen jetzigen Einstellungen und fragt nach dem Stand. Leer,
     /// wenn es ging, sonst der Fehler.
     pub fn git_vertrauen(mut self: Pin<&mut Self>, wurzel: &QString) -> QString {
-        let Some(datei) = nex_core::git::vertraut_datei() else { return qs("Es gibt keinen Ort für Einstellungen.") };
+        let Some(datei) = nex_core::git::vertraut_datei() else {
+            return qs(t!("Es gibt keinen Ort für Einstellungen."));
+        };
         if let Err(e) = nex_core::git::vertrauen(Path::new(&wurzel.to_string()), &datei) {
             return qs(&dateiop::fehlertext(&e));
         }
@@ -3262,7 +3274,7 @@ impl qobject::Ordnermodell {
             return;
         }
         if self.schublade != 0 {
-            self.meldung(qs(AUS_SCHUBLADE));
+            self.meldung(qs(sprache::t(AUS_SCHUBLADE)));
             return;
         }
         if !self.archiv.is_empty() {
@@ -3279,11 +3291,11 @@ impl qobject::Ordnermodell {
             return;
         }
         if self.schublade != 0 {
-            self.meldung(qs(AUS_SCHUBLADE));
+            self.meldung(qs(sprache::t(AUS_SCHUBLADE)));
             return;
         }
         if !self.archiv.is_empty() {
-            self.as_mut().meldung(qs("Aus einem Archiv lässt sich nur kopieren; es bleibt, wie es ist."));
+            self.as_mut().meldung(qs(t!("Aus einem Archiv lässt sich nur kopieren; es bleibt, wie es ist.")));
             self.kopieren(pfade);
             return;
         }
@@ -3300,7 +3312,8 @@ impl qobject::Ordnermodell {
             return;
         }
         if self.ist_zuletzt() {
-            self.meldung(qs("„Zuletzt verwendet“ ist eine Liste und kein Ordner. Öffne erst den Ordner, in den es soll."));
+            let text = t!("„Zuletzt verwendet“ ist eine Liste und kein Ordner. Öffne erst den Ordner, in den es soll.");
+            self.meldung(qs(text));
             return;
         }
         let inhalt = qobject::nex_einfuegen();
@@ -3373,16 +3386,16 @@ impl qobject::Ordnermodell {
     fn ablage_als_datei(self: Pin<&mut Self>) {
         let art = qobject::nex_ablage_art().to_string();
         if art == "geheim" {
-            self.meldung(qs("In der Zwischenablage liegt ein Passwort. Das legt nexplorer nicht als Datei ab."));
+            self.meldung(qs(t!("In der Zwischenablage liegt ein Passwort. Das legt nexplorer nicht als Datei ab.")));
             return;
         }
         if self.schublade != 0 {
-            self.meldung(qs("In eine Schublade lassen sich nur Dateien einfügen."));
+            self.meldung(qs(t!("In eine Schublade lassen sich nur Dateien einfügen.")));
             return;
         }
         let inhalt = qobject::nex_ablage_inhalt();
         if inhalt.is_empty() {
-            self.meldung(qs("In der Zwischenablage liegt nichts, was sich einfügen lässt."));
+            self.meldung(qs(t!("In der Zwischenablage liegt nichts, was sich einfügen lässt.")));
             return;
         }
         let name = qobject::nex_ablage_name().to_string();
@@ -3397,7 +3410,7 @@ impl qobject::Ordnermodell {
         }
         let quellen: Vec<PathBuf> = uris.iter().filter_map(|u| adresse::aus_uri(&u.to_string())).collect();
         if quellen.len() < uris.len() as usize || schublade::ist_drin(&ziel) || quellen.iter().any(|q| archivordner::zerlegen(q).is_some()) {
-            self.meldung(qs("Verknüpfen geht nur mit Dateien und Ordnern, die auf diesem Rechner liegen."));
+            self.meldung(qs(t!("Verknüpfen geht nur mit Dateien und Ordnern, die auf diesem Rechner liegen.")));
             return;
         }
         self.auftrag(Arbeit::Verknuepfen { quellen, ziel }, false);
@@ -3427,7 +3440,7 @@ impl qobject::Ordnermodell {
         // Aus einer Schublade auf die andere Seite: herunterladen; in eine Schublade: hochladen
         if self.schublade != 0 {
             if schublade::ist_drin(&pfad_von(ziel)) {
-                self.meldung(qs("Von Schublade zu Schublade geht nur in nextrans selbst."));
+                self.meldung(qs(t!("Von Schublade zu Schublade geht nur in nextrans selbst.")));
             } else if !quellen.is_empty() {
                 self.schublade_auftrag(qs("herunterladen"), ziel.clone(), qs(&json_liste(&quellen)));
             }
@@ -3445,13 +3458,13 @@ impl qobject::Ordnermodell {
         }
         if !self.archiv.is_empty() {
             if verschieben {
-                self.as_mut().meldung(qs("Aus einem Archiv lässt sich nur kopieren; es bleibt, wie es ist."));
+                self.as_mut().meldung(qs(t!("Aus einem Archiv lässt sich nur kopieren; es bleibt, wie es ist.")));
             }
             self.auftrag(Arbeit::Herausholen { quellen, ziel: Some(ziel) }, false);
             return;
         }
         if quellen.iter().all(|q| q.parent() == Some(ziel.as_path())) {
-            self.meldung(qs("Beide Bereiche zeigen denselben Ordner."));
+            self.meldung(qs(t!("Beide Bereiche zeigen denselben Ordner.")));
             return;
         }
         let art = if verschieben { dateiop::Art::Verschieben } else { dateiop::Art::Kopieren };
@@ -3461,7 +3474,10 @@ impl qobject::Ordnermodell {
     fn uebertragen(self: Pin<&mut Self>, uris: &QStringList, ziel: &QString, verschieben: bool, ablage_leeren: bool) {
         let quellen: Vec<PathBuf> = uris.iter().filter_map(|u| adresse::aus_uri(&u.to_string())).collect();
         if quellen.len() < uris.len() as usize {
-            self.meldung(qs("Von dieser Netzwerkadresse kann nexplorer nicht kopieren. Öffne den Server in nexplorer und kopiere von dort."));
+            self.meldung(qs(t!(
+                "Von dieser Netzwerkadresse kann nexplorer nicht kopieren. \
+                 Öffne den Server in nexplorer und kopiere von dort."
+            )));
             return;
         }
         let ziel = pfad_von(ziel);
@@ -3474,7 +3490,7 @@ impl qobject::Ordnermodell {
             let name = name.to_string();
             let neu = schublade::pfad(n, &weg).with_file_name(&name);
             self.in_schublade(n, Some(neu), move |i| {
-                let p = i.finden(&weg).ok_or("Das gibt es in der Schublade nicht mehr.")?;
+                let p = i.finden(&weg).ok_or(t!("Das gibt es in der Schublade nicht mehr."))?;
                 if p.name == name {
                     return Ok(());
                 }
@@ -3572,7 +3588,7 @@ impl qobject::Ordnermodell {
             let name = name.to_string().trim().to_string();
             let neu = self.pfad.join(&name);
             self.in_schublade(n, Some(neu), move |i| {
-                let eltern = i.ordner(&weg).ok_or("Den Ordner gibt es in der Schublade nicht mehr.")?;
+                let eltern = i.ordner(&weg).ok_or(t!("Den Ordner gibt es in der Schublade nicht mehr."))?;
                 crate::nextrans::ordner_anlegen(n, eltern, &name)
             });
             return;
@@ -3671,7 +3687,7 @@ impl qobject::Ordnermodell {
         match nex_core::archivpasswort::Geheim::neu(passwort.to_string()) {
             Some(passwort) => self.packen_mit(pfade, name, format, Some(archiv::Schutz { passwort, namen })),
             // Nie stillschweigend offen packen
-            None => self.gescheitert(qs("Dieses Passwort geht nicht. Es wurde nichts gepackt.")),
+            None => self.gescheitert(qs(t!("Dieses Passwort geht nicht. Es wurde nichts gepackt."))),
         }
     }
 
@@ -3704,7 +3720,7 @@ impl qobject::Ordnermodell {
             Some(z) => archivordner::ist_drin(z),
         };
         if drin || ziel_drin {
-            self.meldung(qs(NUR_LESEN));
+            self.meldung(qs(sprache::t(NUR_LESEN)));
             return;
         }
         if let Some(ordner) = ziel {
@@ -3748,7 +3764,7 @@ impl qobject::Ordnermodell {
 
     pub fn wegwerfen(mut self: Pin<&mut Self>, pfade: &QStringList) {
         if self.schublade != 0 {
-            self.meldung(qs("In nextrans gibt es keinen Papierkorb: Löschen fragt vorher und löscht endgültig."));
+            self.meldung(qs(t!("In nextrans gibt es keinen Papierkorb: Löschen fragt vorher und löscht endgültig.")));
             return;
         }
         if self.as_mut().nur_lesen() {
@@ -3818,19 +3834,19 @@ impl qobject::Ordnermodell {
 
     pub fn rueckgaengig(self: Pin<&mut Self>) {
         if !auftraege::umkehren(true, self.besitzer()) {
-            self.meldung(qs("Es gibt nichts rückgängig zu machen."));
+            self.meldung(qs(t!("Es gibt nichts rückgängig zu machen.")));
         }
     }
 
     pub fn zuruecknehmen(self: Pin<&mut Self>, nummer: i32, rueckgaengig: bool) {
         if !auftraege::umkehren_nummer(nummer as u64, rueckgaengig, self.besitzer()) {
-            self.meldung(qs("Diesen Schritt gibt es nicht mehr."));
+            self.meldung(qs(t!("Diesen Schritt gibt es nicht mehr.")));
         }
     }
 
     pub fn wiederholen(self: Pin<&mut Self>) {
         if !auftraege::umkehren(false, self.besitzer()) {
-            self.meldung(qs("Es gibt nichts zu wiederholen."));
+            self.meldung(qs(t!("Es gibt nichts zu wiederholen.")));
         }
     }
 
@@ -3882,7 +3898,7 @@ impl qobject::Ordnermodell {
     ) {
         match crate::lucide::ablegen(&symbol.to_string(), &farbe.to_string(), &symbolfarbe.to_string()) {
             Ok(bild) => self.ordnersymbol_setzen(pfade, &qs(&bild.to_string_lossy())),
-            Err(e) => self.gescheitert(qs(&format!("Das Bild ließ sich nicht anlegen: {e}"))),
+            Err(e) => self.gescheitert(qs(&tf!("Das Bild ließ sich nicht anlegen: {e}", e))),
         }
     }
 
@@ -4006,7 +4022,7 @@ impl qobject::Ordnermodell {
             return 0;
         }
         if self.schublade != 0 {
-            self.meldung(qs(AUS_SCHUBLADE));
+            self.meldung(qs(sprache::t(AUS_SCHUBLADE)));
             return 0;
         }
         if !self.archiv.is_empty() {
@@ -4016,9 +4032,9 @@ impl qobject::Ordnermodell {
             return match archivordner::bereitstellen(&quellen, Zweck::Kopie, &dateiop::Steuerung::default(), &mut |_| {}) {
                 Ok(echt) => qobject::nex_ziehen(&echt.iter().map(|p| qs(&adresse::zu_uri(p))).collect(), true),
                 // Mitten im Ziehen lässt sich nichts eingeben: erst das Passwort, dann noch einmal ziehen
-                Err(f) if f == nex_core::archivpasswort::PASSWORT => {
+                Err(f) if f == sprache::t(nex_core::archivpasswort::PASSWORT) => {
                     self.bereitstellen_dann(quellen, Zweck::Kopie, |m, _| {
-                        m.meldung(qs("Das Passwort stimmt. Jetzt kannst du die Dateien herausziehen."));
+                        m.meldung(qs(t!("Das Passwort stimmt. Jetzt kannst du die Dateien herausziehen.")));
                     });
                     0
                 }
@@ -4111,14 +4127,14 @@ impl qobject::Ordnermodell {
     }
 }
 
-const FEHLER_RECHTE: &str = "Keine Berechtigung, diesen Ordner zu lesen.";
-const ADMIN_ABGEBROCHEN: &str = "Ohne Anmeldung als Administrator bleibt dieser Ordner zu.";
+const FEHLER_RECHTE: &str = merk!("Keine Berechtigung, diesen Ordner zu lesen.");
+const ADMIN_ABGEBROCHEN: &str = merk!("Ohne Anmeldung als Administrator bleibt dieser Ordner zu.");
 
 fn fehlertext(e: &std::io::Error) -> String {
     match e.kind() {
-        std::io::ErrorKind::PermissionDenied => FEHLER_RECHTE.into(),
-        std::io::ErrorKind::NotFound => "Diesen Ordner gibt es nicht mehr.".into(),
-        _ => format!("Ordner lässt sich nicht lesen: {e}"),
+        std::io::ErrorKind::PermissionDenied => sprache::t(FEHLER_RECHTE).into(),
+        std::io::ErrorKind::NotFound => t!("Diesen Ordner gibt es nicht mehr.").into(),
+        _ => tf!("Ordner lässt sich nicht lesen: {e}", e),
     }
 }
 

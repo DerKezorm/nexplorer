@@ -84,7 +84,7 @@ Rectangle {
         Knopf {
             icon.source: "image://symbol/copy"
             pfeil: mitte.nachRechts ? "arrow-right" : "arrow-left"
-            beschriftung: mitte.nachRechts ? "Auswahl nach rechts kopieren" : "Auswahl nach links kopieren"
+            beschriftung: mitte.nachRechts ? qsTr("Auswahl nach rechts kopieren") : qsTr("Auswahl nach links kopieren")
             kuerzel: "Umschalt+F5"
             enabled: mitte.kannHinueber
             onClicked: mitte.fenster.hinueber(false)
@@ -92,7 +92,8 @@ Rectangle {
         Knopf {
             icon.source: "image://symbol/scissors"
             pfeil: mitte.nachRechts ? "arrow-right" : "arrow-left"
-            beschriftung: mitte.nachRechts ? "Auswahl nach rechts verschieben" : "Auswahl nach links verschieben"
+            beschriftung: mitte.nachRechts ? qsTr("Auswahl nach rechts verschieben")
+                                           : qsTr("Auswahl nach links verschieben")
             kuerzel: "Umschalt+F6"
             enabled: mitte.kannVerschieben
             onClicked: mitte.fenster.hinueber(true)
@@ -107,19 +108,21 @@ Rectangle {
         Knopf {
             icon.source: "image://symbol/folder-open"
             pfeil: mitte.nachRechts ? "arrow-right" : "arrow-left"
-            beschriftung: mitte.nachRechts ? "Diesen Ordner auch rechts öffnen" : "Diesen Ordner auch links öffnen"
+            beschriftung: mitte.nachRechts ? qsTr("Diesen Ordner auch rechts öffnen")
+                                           : qsTr("Diesen Ordner auch links öffnen")
             kuerzel: "Strg+Umschalt+O"
             onClicked: mitte.fenster.angleichen()
         }
         Knopf {
             icon.source: "image://symbol/arrow-left-right"
-            beschriftung: "Bereiche tauschen"
+            beschriftung: qsTr("Bereiche tauschen")
             kuerzel: "Strg+U"
             onClicked: mitte.fenster.tauschen()
         }
         Knopf {
             icon.source: "image://symbol/" + (mitte.fenster.gemeinsam ? "link" : "unlink")
-            beschriftung: mitte.fenster.gemeinsam ? "Gehen gemeinsam (Klick: wieder getrennt)" : "Gemeinsam durch die Ordner gehen"
+            beschriftung: mitte.fenster.gemeinsam ? qsTr("Gehen gemeinsam (Klick: wieder getrennt)")
+                                                  : qsTr("Gemeinsam durch die Ordner gehen")
             checked: mitte.fenster.gemeinsam
             onClicked: mitte.fenster.gemeinsamUmschalten()
         }
@@ -132,7 +135,7 @@ Rectangle {
 
         Knopf {
             icon.source: "image://symbol/panel-right-close"
-            beschriftung: "Teilung aufheben"
+            beschriftung: qsTr("Teilung aufheben")
             kuerzel: "F3"
             onClicked: mitte.fenster.teilen()
         }

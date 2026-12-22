@@ -14,6 +14,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::dateiop::{self, Bericht};
+use crate::{t, tf};
 
 pub const ATTRIBUT: &str = "user.xdg.tags";
 
@@ -78,9 +79,9 @@ pub fn lesen_ohne_folgen(pfad: &Path) -> Vec<String> {
     attribut(pfad, ATTRIBUT, false).map(|w| zerlegen(&w)).unwrap_or_default()
 }
 
-/// Setzt ein Attribut (bei Verknüpfungen am Ziel); `None` oder leer entfernt es. `was` nennt in der Meldung, was das
-/// Laufwerk nicht speichern kann.
-pub(crate) fn attribut_setzen(pfad: &Path, name: &str, wert: Option<&[u8]>, was: &str) -> io::Result<()> {
+/// Setzt ein Attribut (bei Verknüpfungen am Ziel); `None` oder leer entfernt es. `geht_nicht` ist die Meldung, wenn
+/// das Laufwerk es nicht speichern kann.
+pub(crate) fn attribut_setzen(pfad: &Path, name: &str, wert: Option<&[u8]>, geht_nicht: &str) -> io::Result<()> {
     let p = c_pfad(pfad)?;
     let n = CString::new(name).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
     let wert = wert.filter(|w| !w.is_empty());
@@ -95,7 +96,7 @@ pub(crate) fn attribut_setzen(pfad: &Path, name: &str, wert: Option<&[u8]>, was:
     if r < 0 {
         let e = io::Error::last_os_error();
         return Err(match e.raw_os_error() {
-            Some(libc::ENOTSUP) => io::Error::new(e.kind(), format!("Dieses Laufwerk kann keine {was} speichern")),
+            Some(libc::ENOTSUP) => io::Error::new(e.kind(), geht_nicht.to_string()),
             _ => e,
         });
     }
@@ -117,7 +118,7 @@ pub fn setzen(pfad: &Path, schlagworte: &[String]) -> io::Result<()> {
     if r < 0 {
         let e = io::Error::last_os_error();
         return Err(match e.raw_os_error() {
-            Some(libc::ENOTSUP) => io::Error::new(e.kind(), "Dieses Laufwerk kann keine Schlagworte speichern"),
+            Some(libc::ENOTSUP) => io::Error::new(e.kind(), t!("Dieses Laufwerk kann keine Schlagworte speichern")),
             _ => e,
         });
     }
@@ -151,7 +152,7 @@ pub fn bearbeiten(pfade: &[PathBuf], mut aendern: impl FnMut(&[String]) -> Vec<S
         if nachher != vorher {
             if let Err(e) = setzen(pfad, &nachher) {
                 let name = pfad.file_name().unwrap_or(pfad.as_os_str()).to_string_lossy();
-                bericht.fehler.push(format!("„{name}“: {}", dateiop::fehlertext(&e)));
+                bericht.fehler.push(tf!("„{}“: {}", name, dateiop::fehlertext(&e)));
                 continue;
             }
             aenderungen.push((pfad.clone(), vorher, nachher));
@@ -187,7 +188,7 @@ pub fn zuruecksetzen(aenderungen: &[Aenderung]) -> (Bericht, Vec<Aenderung>) {
             }
             Err(e) => {
                 let name = pfad.file_name().unwrap_or(pfad.as_os_str()).to_string_lossy();
-                bericht.fehler.push(format!("„{name}“: {}", dateiop::fehlertext(&e)));
+                bericht.fehler.push(tf!("„{}“: {}", name, dateiop::fehlertext(&e)));
             }
         }
     }

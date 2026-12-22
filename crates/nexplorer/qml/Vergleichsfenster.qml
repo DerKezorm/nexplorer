@@ -56,8 +56,8 @@ QQC2.ApplicationWindow {
     color: Kirigami.Theme.backgroundColor
     // Wie die beiden Seiten heißen, wenn ihre Namen nichts sagen (zwei Fassungen derselben Datei); sonst leer
     property var namen: []
-    title: "Vergleich: " + (namen.length ? name(vergleich.rechts) + ", " + namen.join(" ↔ ")
-                                         : name(vergleich.links) + " ↔ " + name(vergleich.rechts))
+    title: qsTr("Vergleich: %1").arg(namen.length ? name(vergleich.rechts) + ", " + namen.join(" ↔ ")
+                                                 : name(vergleich.links) + " ↔ " + name(vergleich.rechts))
 
     function name(p) {
         return p ? (p.split("/").pop() || "/") : ""
@@ -144,7 +144,7 @@ QQC2.ApplicationWindow {
             Symbolknopf {
                 visible: fenster.stapel.length > 0
                 icon.source: "image://symbol/chevron-left"
-                beschriftung: "Zurück"
+                beschriftung: qsTr("Zurück")
                 kuerzel: "Alt+Links"
                 mitText: true
                 onClicked: fenster.zurueck()
@@ -179,13 +179,13 @@ QQC2.ApplicationWindow {
             Symbolknopf {
                 enabled: !fenster.gleichtAb
                 icon.source: "image://symbol/arrow-left-right"
-                beschriftung: "Seiten tauschen"
+                beschriftung: qsTr("Seiten tauschen")
                 onClicked: fenster.tauschen()
             }
             Symbolknopf {
                 enabled: !fenster.gleichtAb
                 icon.source: "image://symbol/refresh-cw"
-                beschriftung: "Neu vergleichen"
+                beschriftung: qsTr("Neu vergleichen")
                 onClicked: {
                     const st = fenster.stapel
                     vergleich.starten(vergleich.links, vergleich.rechts)
@@ -209,23 +209,27 @@ QQC2.ApplicationWindow {
                 wrapMode: Text.Wrap
                 text: {
                     if (fenster.gleichtAb)
-                        return "Kopiert … Den Fortschritt zeigt das Hauptfenster."
+                        return qsTr("Kopiert … Den Fortschritt zeigt das Hauptfenster.")
                     const n = fenster.gewaehlt.length, alt = fenster.gewaehlt.filter(e => e.stand === 1).length
                     if (n === 0)
-                        return fenster.moeglich.length === 0 ? "In diese Richtung gibt es nichts zu kopieren." : "Nichts angehakt."
-                    return (n === 1 ? "1 Element wird" : n + " Elemente werden") + " nach " + (fenster.nachRechts ? "rechts" : "links") + " kopiert"
-                           + (alt === 0 ? "" : alt === 1 ? ", 1 ersetzt eine andere Fassung (sie kommt in den Papierkorb)"
-                                             : ", " + alt + " ersetzen eine andere Fassung (sie kommt in den Papierkorb)")
-                           + ". Gelöscht wird nichts."
+                        return fenster.moeglich.length === 0 ? qsTr("In diese Richtung gibt es nichts zu kopieren.")
+                                                             : qsTr("Nichts angehakt.")
+                    const kopiert = fenster.nachRechts
+                        ? qsTr("1 Element wird nach rechts kopiert|%Ln Elemente werden nach rechts kopiert", "", n)
+                        : qsTr("1 Element wird nach links kopiert|%Ln Elemente werden nach links kopiert", "", n)
+                    const ersetzt = alt === 0 ? ""
+                        : ", " + qsTr("1 ersetzt eine andere Fassung (sie kommt in den Papierkorb)|"
+                                      + "%Ln ersetzen eine andere Fassung (sie kommt in den Papierkorb)", "", alt)
+                    return kopiert + ersetzt + ". " + qsTr("Gelöscht wird nichts.")
                 }
             }
             QQC2.Button {
-                text: "Zurück zum Vergleich"
+                text: qsTr("Zurück zum Vergleich")
                 visible: !fenster.gleichtAb
                 onClicked: fenster.abgleich = false
             }
             QQC2.Button {
-                text: "Abgleichen"
+                text: qsTr("Abgleichen")
                 icon.source: "image://symbol/folder-sync"
                 highlighted: true
                 enabled: !fenster.gleichtAb && fenster.gewaehlt.length > 0
@@ -250,26 +254,27 @@ QQC2.ApplicationWindow {
                     if (!d || (d.art !== "text" && d.art !== "ordner"))
                         return ""
                     if (d.art === "text")
-                        return d.stellen === 0 ? "Inhaltlich gleich" : d.stellen === 1 ? "1 Unterschied" : d.stellen + " Unterschiede"
+                        return d.stellen === 0 ? qsTr("Inhaltlich gleich")
+                            : qsTr("1 Unterschied|%Ln Unterschiede", "", d.stellen)
                     const z = d.zahlen, teile = []
-                    if (z.anders) teile.push(z.anders + " anders")
-                    if (z.links) teile.push(z.links + " nur links")
-                    if (z.rechts) teile.push(z.rechts + " nur rechts")
-                    teile.push(z.gleich + " gleich")
+                    if (z.anders) teile.push(qsTr("1 anders|%Ln anders", "", z.anders))
+                    if (z.links) teile.push(qsTr("1 nur links|%Ln nur links", "", z.links))
+                    if (z.rechts) teile.push(qsTr("1 nur rechts|%Ln nur rechts", "", z.rechts))
+                    teile.push(qsTr("1 gleich|%Ln gleich", "", z.gleich))
                     return teile.join(" · ")
                 }
             }
             Symbolknopf {
                 visible: fenster.art === "text"
                 icon.source: "image://symbol/chevron-up"
-                beschriftung: "Voriger Unterschied"
+                beschriftung: qsTr("Voriger Unterschied")
                 kuerzel: "Alt+Hoch"
                 onClicked: textAnsicht.springen(-1)
             }
             Symbolknopf {
                 visible: fenster.art === "text"
                 icon.source: "image://symbol/chevron-down"
-                beschriftung: "Nächster Unterschied"
+                beschriftung: qsTr("Nächster Unterschied")
                 kuerzel: "Alt+Runter"
                 onClicked: textAnsicht.springen(1)
             }
@@ -277,12 +282,12 @@ QQC2.ApplicationWindow {
                 visible: fenster.art === "ordner"
                 enabled: fenster.art === "ordner" && fenster.daten.eintraege.some(e => e.nr >= 0 || e.nl >= 0)
                 icon.source: "image://symbol/folder-sync"
-                beschriftung: "Abgleichen …"
+                beschriftung: qsTr("Abgleichen …")
                 mitText: true
                 onClicked: fenster.abgleich = true
             }
             QQC2.CheckBox {
-                text: "Nur Unterschiede"
+                text: qsTr("Nur Unterschiede")
                 checked: fenster.nurUnterschiede
                 onToggled: fenster.nurUnterschiede = checked
             }
@@ -300,12 +305,13 @@ QQC2.ApplicationWindow {
         }
         QQC2.Label {
             Layout.alignment: Qt.AlignHCenter
-            text: vergleich.gezaehlt > 0 ? vergleich.gezaehlt.toLocaleString(Qt.locale(), "f", 0) + " Elemente verglichen …"
-                                         : "Vergleiche …"
+            text: vergleich.gezaehlt > 0
+                ? qsTr("1 Element verglichen …|%Ln Elemente verglichen …", "", vergleich.gezaehlt)
+                : qsTr("Vergleiche …")
         }
         QQC2.Button {
             Layout.alignment: Qt.AlignHCenter
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             onClicked: vergleich.abbrechen()
         }
     }
@@ -316,7 +322,7 @@ QQC2.ApplicationWindow {
         width: parent.width - Kirigami.Units.gridUnit * 4
         visible: !vergleich.laeuft && vergleich.fehler !== ""
         icon.source: "image://symbol/circle-alert"
-        text: "Vergleichen ging nicht"
+        text: qsTr("Vergleichen ging nicht")
         explanation: Darstellung.klartext(vergleich.fehler)
     }
 
@@ -327,18 +333,20 @@ QQC2.ApplicationWindow {
         visible: !vergleich.laeuft && fenster.art === "binaer"
         icon.source: "image://symbol/" + (fenster.daten && fenster.daten.gleich ? "circle-check" : "file-diff")
         text: !fenster.daten || fenster.art !== "binaer" ? ""
-            : fenster.daten.gleich ? "Die Dateien sind gleich" : "Die Dateien sind verschieden"
+            : fenster.daten.gleich ? qsTr("Die Dateien sind gleich") : qsTr("Die Dateien sind verschieden")
         explanation: {
             const d = fenster.daten
             if (!d || d.art !== "binaer")
                 return ""
             if (d.gleich)
-                return "Byte für Byte gleich, " + fenster.groesse(d.links) + "."
-            const groessen = d.links === d.rechts ? "Beide " + fenster.groesse(d.links)
-                : "Links " + fenster.groesse(d.links) + ", rechts " + fenster.groesse(d.rechts)
-            return groessen + "; der erste Unterschied steht bei Byte "
-                + Number(d.ab).toLocaleString(Qt.locale(), "f", 0) + ". Keine Textdateien (oder größer als 4 MiB): "
-                + "Zeilen vergleicht nexplorer nur bei Text."
+                return qsTr("Byte für Byte gleich, %1.").arg(fenster.groesse(d.links))
+            const ab = Number(d.ab).toLocaleString(Qt.locale(), "f", 0)
+            const stelle = d.links === d.rechts
+                ? qsTr("Beide %1; der erste Unterschied steht bei Byte %2.").arg(fenster.groesse(d.links)).arg(ab)
+                : qsTr("Links %1, rechts %2; der erste Unterschied steht bei Byte %3.")
+                    .arg(fenster.groesse(d.links)).arg(fenster.groesse(d.rechts)).arg(ab)
+            return stelle + " "
+                + qsTr("Keine Textdateien (oder größer als 4 MiB): Zeilen vergleicht nexplorer nur bei Text.")
         }
     }
 
@@ -411,7 +419,7 @@ QQC2.ApplicationWindow {
             QQC2.Label {
                 anchors.centerIn: parent
                 visible: zeile.art < 0
-                text: (-zeile.art) === 1 ? "1 gleiche Zeile" : (-zeile.art) + " gleiche Zeilen"
+                text: zeile.art < 0 ? qsTr("1 gleiche Zeile|%Ln gleiche Zeilen", "", -zeile.art) : ""
                 opacity: 0.7
                 font: Kirigami.Theme.smallFont
             }
@@ -469,8 +477,8 @@ QQC2.ApplicationWindow {
             anchors.centerIn: parent
             visible: parent.count === 0
             icon.source: "image://symbol/circle-check"
-            text: "Inhaltlich gleich"
-            explanation: "Die Texte unterscheiden sich höchstens in den Zeilenenden."
+            text: qsTr("Inhaltlich gleich")
+            explanation: qsTr("Die Texte unterscheiden sich höchstens in den Zeilenenden.")
         }
     }
 
@@ -487,7 +495,7 @@ QQC2.ApplicationWindow {
         QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         model: fenster.art !== "ordner" ? [] : fenster.gleicht ? fenster.moeglich : fenster.nurUnterschiede
             ? fenster.daten.eintraege.filter(e => e.stand !== 0) : fenster.daten.eintraege
-        readonly property var standText: ["Gleich", "Anders", "Nur links", "Nur rechts"]
+        readonly property var standText: [qsTr("Gleich"), qsTr("Anders"), qsTr("Nur links"), qsTr("Nur rechts")]
         readonly property var standFarbe: [Kirigami.Theme.disabledTextColor, Kirigami.Theme.neutralTextColor,
                                            Kirigami.Theme.negativeTextColor, Kirigami.Theme.positiveTextColor]
 
@@ -504,7 +512,7 @@ QQC2.ApplicationWindow {
                 enabled: !fenster.gleichtAb
                 Layout.topMargin: Kirigami.Units.smallSpacing
                 Layout.bottomMargin: Kirigami.Units.smallSpacing
-                namen: ["Von links nach rechts", "Von rechts nach links"]
+                namen: [qsTr("Von links nach rechts"), qsTr("Von rechts nach links")]
                 currentIndex: fenster.nachRechts ? 0 : 1
                 onCurrentIndexChanged: fenster.nachRechts = currentIndex === 0
             }
@@ -522,12 +530,12 @@ QQC2.ApplicationWindow {
                         Qt.callLater(fenster.alleSetzen, alle)
                         return alle ? Qt.Checked : Qt.Unchecked
                     }
-                    Accessible.name: "Alle"
+                    Accessible.name: qsTr("Alle")
                 }
-                QQC2.Label { Layout.fillWidth: true; text: "Name"; opacity: 0.7 }
-                QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 6; text: "Stand"; opacity: 0.7 }
-                QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 13; text: "Links"; opacity: 0.7 }
-                QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 13; text: "Rechts"; opacity: 0.7 }
+                QQC2.Label { Layout.fillWidth: true; text: qsTr("Name"); opacity: 0.7 }
+                QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 6; text: qsTr("Stand"); opacity: 0.7 }
+                QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 13; text: qsTr("Links"); opacity: 0.7 }
+                QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 13; text: qsTr("Rechts"); opacity: 0.7 }
             }
             }
         }
@@ -543,7 +551,9 @@ QQC2.ApplicationWindow {
             onClicked: ordnerListe.markiert = index
             onDoubleClicked: if (oeffenbar) fenster.hinein(vergleich.links + "/" + modelData.pfad, vergleich.rechts + "/" + modelData.pfad)
             QQC2.ToolTip.text: fenster.gleicht && modelData.stand === 1 && fenster.hin(modelData) === 0
-                               ? "Verschieden, aber drüben neuer oder gleich alt. Doppelklick zeigt die Unterschiede" : oeffenbar ? "Doppelklick zeigt die Unterschiede" : modelData.pfad
+                               ? qsTr("Verschieden, aber drüben neuer oder gleich alt. Doppelklick zeigt die "
+                                   + "Unterschiede")
+                               : oeffenbar ? qsTr("Doppelklick zeigt die Unterschiede") : modelData.pfad
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay * 2
             contentItem: RowLayout {
@@ -574,7 +584,8 @@ QQC2.ApplicationWindow {
                 QQC2.Label {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 6
                     text: !fenster.gleicht ? ordnerListe.standText[eintrag.modelData.stand]
-                        : eintrag.modelData.stand !== 1 ? "Neu" : fenster.hin(eintrag.modelData) === 1 ? "Neuer" : "Prüfen"
+                        : eintrag.modelData.stand !== 1 ? qsTr("Neu")
+                        : fenster.hin(eintrag.modelData) === 1 ? qsTr("Neuer") : qsTr("Prüfen", "Abgleichen")
                     color: eintrag.highlighted ? Kirigami.Theme.highlightedTextColor
                          : fenster.gleicht ? (fenster.hin(eintrag.modelData) === 1 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor)
                          : ordnerListe.standFarbe[eintrag.modelData.stand]
@@ -598,8 +609,9 @@ QQC2.ApplicationWindow {
             anchors.centerIn: parent
             visible: parent.count === 0
             icon.source: "image://symbol/circle-check"
-            text: fenster.gleicht ? "Nichts zu kopieren" : "Die Ordner sind gleich"
-            explanation: fenster.gleicht ? "Was es nur drüben gibt, bleibt dort." : "Alles darin gibt es auf beiden Seiten, Byte für Byte gleich."
+            text: fenster.gleicht ? qsTr("Nichts zu kopieren") : qsTr("Die Ordner sind gleich")
+            explanation: fenster.gleicht ? qsTr("Was es nur drüben gibt, bleibt dort.")
+                                         : qsTr("Alles darin gibt es auf beiden Seiten, Byte für Byte gleich.")
         }
     }
 }

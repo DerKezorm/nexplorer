@@ -14,6 +14,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use nex_core::netz;
 use nex_core::ordnerregeln::{self, Abgelehnt, Bestand, Regel, Vorschlaege};
+use nex_core::{t, tf};
 use serde_json::{json, Value};
 
 #[cxx_qt::bridge]
@@ -161,13 +162,17 @@ impl qobject::Ordnerregeln {
     }
 
     pub fn setzen(mut self: Pin<&mut Self>, ordner: &QString, regeln: &QString) -> QString {
-        let Ok(regeln) = serde_json::from_str::<Vec<Regel>>(&regeln.to_string()) else { return qs("Das ging nicht.") };
-        let Some(datei) = ordnerregeln::speicherort() else { return qs("Es gibt keinen Ordner für Einstellungen.") };
+        let Ok(regeln) = serde_json::from_str::<Vec<Regel>>(&regeln.to_string()) else {
+            return qs(t!("Das ging nicht."));
+        };
+        let Some(datei) = ordnerregeln::speicherort() else {
+            return qs(t!("Es gibt keinen Ordner für Einstellungen."));
+        };
         // Ein anderes nexplorer kann sie inzwischen geändert haben
         let mut bestand = ordnerregeln::laden(&datei);
         bestand.setzen(&ordner.to_string(), regeln);
         if let Err(f) = ordnerregeln::sichern(&datei, &mut bestand) {
-            return qs(&format!("Die Regeln lassen sich nicht speichern: {}", nex_core::dateiop::fehlertext(&f)));
+            return qs(&tf!("Die Regeln lassen sich nicht speichern: {}", nex_core::dateiop::fehlertext(&f)));
         }
         self.as_mut().rust_mut().bestand = bestand;
         self.geaendert();
@@ -189,7 +194,7 @@ impl qobject::Ordnerregeln {
     pub fn problem(&self, regel: &QString) -> QString {
         match serde_json::from_str::<Regel>(&regel.to_string()) {
             Ok(r) => qs(&r.pruefen().err().unwrap_or_default()),
-            Err(_) => qs("Diese Regel lässt sich nicht lesen."),
+            Err(_) => qs(t!("Diese Regel lässt sich nicht lesen.")),
         }
     }
 

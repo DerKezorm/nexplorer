@@ -18,7 +18,7 @@ Dialogfenster {
 
     readonly property var farben: JSON.parse(Schlagworte.farben()).map(f => [f.farbe, f.name])
 
-    title: "Favorit bearbeiten"
+    title: qsTr("Favorit bearbeiten")
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.NoButton
 
@@ -44,7 +44,7 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Wie üblich"
+            text: qsTr("Wie üblich")
             icon.source: "image://symbol/undo-2"
             enabled: feld.text !== "" || dialog.symbol !== "" || dialog.farbe !== ""
             onTriggered: {
@@ -54,12 +54,12 @@ Dialogfenster {
             }
         },
         Kirigami.Action {
-            text: "Übernehmen"
+            text: qsTr("Übernehmen")
             icon.source: "image://symbol/check"
             onTriggered: dialog.fertig()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -89,7 +89,8 @@ Dialogfenster {
             Layout.fillWidth: true
             Layout.preferredWidth: Kirigami.Units.gridUnit * 22
             textFormat: Text.PlainText
-            text: "Name und Symbol gelten nur hier in der Seitenleiste; „" + dialog.pfad + "“ selbst bleibt, wie er ist."
+            text: qsTr("Name und Symbol gelten nur hier in der Seitenleiste; „%1“ selbst bleibt, wie er "
+                       + "ist.").arg(dialog.pfad)
             wrapMode: Text.Wrap
             opacity: 0.7
             font.pointSize: Kirigami.Theme.smallFont.pointSize
@@ -98,7 +99,7 @@ Dialogfenster {
         Farbreihe {
             Layout.fillWidth: true
             Layout.preferredWidth: Kirigami.Units.gridUnit * 22
-            titel: "Farbe des Symbols"
+            titel: qsTr("Farbe des Symbols")
             farben: dialog.farben
             farbe: dialog.farbe
             onGewaehlt: f => dialog.farbe = f
@@ -111,7 +112,7 @@ Dialogfenster {
             symbol: dialog.symbol
             ton: dialog.farbe ? dialog.farbe.slice(1) : ""
             ohneSymbol: dialog.ueblichesSymbol
-            ohneText: "Wie üblich"
+            ohneText: qsTr("Wie üblich")
             onGewaehlt: s => dialog.symbol = s
         }
     }

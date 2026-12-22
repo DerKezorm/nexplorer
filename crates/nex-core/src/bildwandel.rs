@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use crate::dateiop::{self, Bericht, Stand, Steuerung};
 use crate::papierkorb::{self, Weggelegt};
+use crate::{t, tf};
 
 /// Wie groß das neue Bild wird
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,7 +126,7 @@ pub fn zielname(quelle: &Path, format: &str, wunsch: &Wunsch) -> PathBuf {
     let zusatz = match wunsch.groesse {
         _ if wunsch.ersetzen => String::new(),
         Groesse::Original if !gleiches_format => String::new(),
-        Groesse::Original => " (Kopie)".into(),
+        Groesse::Original => t!(" (Kopie)").into(),
         Groesse::Laengste(l) => format!(" ({l} px)"),
         Groesse::Prozent(p) => format!(" ({p} %)"),
         Groesse::Rahmen { breite, hoehe, .. } => format!(" ({breite}×{hoehe})"),
@@ -210,9 +211,9 @@ pub fn umwandeln(
         stand.aktuell = quelle.clone();
         melden(&stand);
         let name = quelle.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let mut fehler = |text: String| bericht.fehler.push(format!("„{name}“: {text}"));
+        let mut fehler = |text: String| bericht.fehler.push(tf!("„{}“: {}", name, text));
         let Some((b, h)) = (werkzeug.abmessen)(quelle) else {
-            fehler("kein Bild, das sich lesen lässt".into());
+            fehler(t!("kein Bild, das sich lesen lässt").into());
             continue;
         };
         let format = wunsch.format.clone().unwrap_or_else(|| format_von(quelle, &werkzeug.schreibbar));
@@ -255,7 +256,7 @@ pub fn umwandeln(
                 bericht.ziele.push(ziel);
                 bericht.erledigt += 1;
             }
-            Err(e) => fehler(format!("{} (liegt als „{}“ da)", dateiop::fehlertext(&e), zwischen.display())),
+            Err(e) => fehler(tf!("{} (liegt als „{}“ da)", dateiop::fehlertext(&e), zwischen.display())),
         }
         stand.dateien += 1;
         melden(&stand);

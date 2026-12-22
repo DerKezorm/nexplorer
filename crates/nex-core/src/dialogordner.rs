@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::konfigdatei::{self, Gelesen};
+use crate::{t, tf};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fest {
@@ -48,10 +49,10 @@ pub fn fuer(datei: &Path, programm: &str, speichern: bool) -> String {
 /// Legt den Ordner fest; leer hebt ihn wieder auf
 pub fn setzen(datei: &Path, programm: &str, speichern: bool, ordner: &str) -> Result<(), String> {
     if programm.is_empty() {
-        return Err("Das Programm sagt nicht, wer es ist.".into());
+        return Err(t!("Das Programm sagt nicht, wer es ist.").into());
     }
     if !ordner.is_empty() && !ordner.starts_with('/') {
-        return Err("Hier kann der Dialog nicht beginnen.".into());
+        return Err(t!("Hier kann der Dialog nicht beginnen.").into());
     }
     let mut alle = liste(datei);
     alle.retain(|f| f.programm != programm || f.speichern != speichern);
@@ -62,7 +63,8 @@ pub fn setzen(datei: &Path, programm: &str, speichern: bool, ordner: &str) -> Re
     for f in alle {
         karte.entry(f.programm).or_insert_with(|| json!({}))[feld(f.speichern)] = json!(f.ordner);
     }
-    konfigdatei::sichern(datei, &json!(karte)).map_err(|e| format!("Das ließ sich nicht merken: {}", crate::dateiop::fehlertext(&e)))
+    konfigdatei::sichern(datei, &json!(karte))
+        .map_err(|e| tf!("Das ließ sich nicht merken: {}", crate::dateiop::fehlertext(&e)))
 }
 
 #[cfg(test)]

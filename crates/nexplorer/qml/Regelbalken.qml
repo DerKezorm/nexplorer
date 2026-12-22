@@ -24,15 +24,15 @@ Kirigami.InlineMessage {
     visible: ordner !== "" && vorschlaege.some(v => !gesehen[v.merkwort])
     type: Kirigami.MessageType.Information
     icon.source: "image://symbol/wand-sparkles"
-    text: vorschlaege.length === 1 ? "1 Datei passt zu deinen Regeln" : vorschlaege.length + " Dateien passen zu deinen Regeln"
+    text: qsTr("1 Datei passt zu deinen Regeln|%Ln Dateien passen zu deinen Regeln", "", vorschlaege.length)
     actions: [
         Kirigami.Action {
-            text: "Vorschläge ansehen"
+            text: qsTr("Vorschläge ansehen")
             icon.source: "image://symbol/list-checks"
             onTriggered: balken.ansehen()
         },
         Kirigami.Action {
-            text: "Nicht jetzt"
+            text: qsTr("Nicht jetzt")
             icon.source: "image://symbol/x"
             onTriggered: balken.wegklicken()
         }

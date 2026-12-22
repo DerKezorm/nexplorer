@@ -1,5 +1,6 @@
 #include "bild.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
 #include <QtCore/QMarginsF>
 #include <QtGui/QColorSpace>
@@ -25,7 +26,7 @@ QString nex_bild_umwandeln(const QString &quelle, const QString &ziel, const QSt
     }
     QImage bild = leser.read();
     if (bild.isNull())
-        return QStringLiteral("Das Bild lässt sich nicht lesen (%1).").arg(leser.errorString());
+        return QCoreApplication::translate("", "Das Bild lässt sich nicht lesen (%1).").arg(leser.errorString());
     if (breite > 0 && hoehe > 0 && bild.size() != QSize(breite, hoehe))
         bild = bild.scaled(breite, hoehe, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     // JPEG kennt keine Transparenz: auf Weiß legen statt auf Schwarz
@@ -43,7 +44,8 @@ QString nex_bild_umwandeln(const QString &quelle, const QString &ziel, const QSt
         schreiber.setQuality(qualitaet);
     if (!schreiber.write(bild)) {
         QFile::remove(ziel);
-        return QStringLiteral("Das Bild lässt sich nicht schreiben (%1).").arg(schreiber.errorString());
+        return QCoreApplication::translate("", "Das Bild lässt sich nicht schreiben (%1).")
+            .arg(schreiber.errorString());
     }
     return {};
 }
@@ -56,7 +58,7 @@ static QImage weitergedreht(const QString &quelle, int viertel, QString *fehler 
     const QImage bild = leser.read();
     if (bild.isNull()) {
         if (fehler)
-            *fehler = QStringLiteral("Das Bild lässt sich nicht lesen (%1).").arg(leser.errorString());
+            *fehler = QCoreApplication::translate("", "Das Bild lässt sich nicht lesen (%1).").arg(leser.errorString());
         return {};
     }
     return bild.transformed(QTransform().rotate(90 * viertel));
@@ -67,13 +69,14 @@ QString nex_bild_drehen(const QString &quelle, const QString &ziel, const QStrin
     QString fehler;
     const QImage bild = weitergedreht(quelle, viertel, &fehler);
     if (bild.isNull())
-        return fehler.isEmpty() ? QStringLiteral("Das Bild ist zu groß.") : fehler;
+        return fehler.isEmpty() ? QCoreApplication::translate("", "Das Bild ist zu groß.") : fehler;
     QImageWriter schreiber(ziel, format.toLatin1());
     // WebP schreibt mit 100 ohne Verlust
     if (format == QLatin1String("webp"))
         schreiber.setQuality(100);
     if (!schreiber.write(bild))
-        return QStringLiteral("Das Bild lässt sich nicht schreiben (%1).").arg(schreiber.errorString());
+        return QCoreApplication::translate("", "Das Bild lässt sich nicht schreiben (%1).")
+            .arg(schreiber.errorString());
     return {};
 }
 
@@ -114,7 +117,7 @@ QString nex_bild_als_pdf(const QString &quelle, const QString &ziel, double brei
     const bool genau = art == "png" || art == "bmp" || art == "gif" || art == "tiff";
     QImage bild = leser.read();
     if (bild.isNull())
-        return QStringLiteral("Das Bild lässt sich nicht lesen (%1).").arg(leser.errorString());
+        return QCoreApplication::translate("", "Das Bild lässt sich nicht lesen (%1).").arg(leser.errorString());
     if (bild.colorSpace().isValid() && bild.colorSpace() != QColorSpace(QColorSpace::SRgb))
         bild.convertToColorSpace(QColorSpace(QColorSpace::SRgb), QImage::Format_RGB32);
     QPdfWriter schreiber(ziel);
@@ -123,10 +126,10 @@ QString nex_bild_als_pdf(const QString &quelle, const QString &ziel, double brei
     schreiber.setResolution(1200);
     QPainter maler;
     if (!maler.begin(&schreiber))
-        return QStringLiteral("Die Seite lässt sich nicht schreiben.");
+        return QCoreApplication::translate("", "Die Seite lässt sich nicht schreiben.");
     const QRect blatt(0, 0, schreiber.width(), schreiber.height());
     maler.setRenderHint(QPainter::LosslessImageRendering, genau);
     maler.fillRect(blatt, Qt::white);
     maler.drawImage(blatt, bild);
-    return maler.end() ? QString() : QStringLiteral("Die Seite lässt sich nicht schreiben.");
+    return maler.end() ? QString() : QCoreApplication::translate("", "Die Seite lässt sich nicht schreiben.");
 }

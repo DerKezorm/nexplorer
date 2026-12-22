@@ -13,6 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::merk;
+
 /// Wo der Kernel die USB-Geräte zeigt
 pub const USB: &str = "/sys/bus/usb/devices";
 const APPLE: &str = "05ac";
@@ -318,7 +320,8 @@ fn ist_verweis_in(pfad: &Path, ablage: Option<&Path>) -> bool {
 }
 
 /// Der Satz, wenn jemand dort etwas ändern will
-pub const NUR_LESEN: &str = "Auf dem iPhone oder iPad ändert und löscht nexplorer nichts. Kopieren und Importieren geht.";
+pub const NUR_LESEN: &str =
+    merk!("Auf dem iPhone oder iPad ändert und löscht nexplorer nichts. Kopieren und Importieren geht.");
 
 /// Liegt `pfad` auf einem iPhone oder iPad? Dort ändert nexplorer nie etwas. Sieht nur auf den Text des Pfads.
 pub fn geschuetzt(pfad: &Path) -> bool {

@@ -62,20 +62,21 @@ Rectangle {
                 visible: leiste.seite.einstellungen.inhaltssuche || leiste.seite.imInhalt
                 Layout.fillWidth: false
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 9
-                namen: ["Name", "Inhalt"]
+                namen: [qsTr("Name"), qsTr("Inhalt")]
                 currentIndex: leiste.seite.imInhalt ? 1 : 0
                 onCurrentIndexChanged: {
                     leiste.seite.inhaltUmschalten(currentIndex === 1)
                     currentIndex = Qt.binding(() => leiste.seite.imInhalt ? 1 : 0)
                 }
-                QQC2.ToolTip.text: "Name: die Wörter im Namen. Inhalt: im Text von Dokumenten, PDFs und erkannten Scans."
+                QQC2.ToolTip.text: qsTr("Name: die Wörter im Namen. "
+                                         + "Inhalt: im Text von Dokumenten, PDFs und erkannten Scans.")
                 QQC2.ToolTip.visible: nameMaus.hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 HoverHandler { id: nameMaus }
             }
             QQC2.Label {
                 Layout.leftMargin: Kirigami.Units.smallSpacing
-                text: nameInhalt.visible ? "in:" : "Suchen in:"
+                text: nameInhalt.visible ? qsTr("in:") : qsTr("Suchen in:")
                 opacity: 0.7
             }
             // Mehrere Orte aus dem Fenster „Intelligenter Ordner“: nur genannt
@@ -84,7 +85,7 @@ Rectangle {
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 24
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
-                text: leiste.seite.orte.map(o => "„" + leiste.seite.ortsName(o) + "“").join(", ")
+                text: leiste.seite.orte.map(o => qsTr("„%1“").arg(leiste.seite.ortsName(o))).join(", ")
             }
             // Persönlicher Ordner oder der Ordner, in dem die Suche begann
             Repeater {
@@ -120,7 +121,8 @@ Rectangle {
                     }
                     contentItem: QQC2.Label {
                         textFormat: Text.PlainText
-                        text: ort.modelData === leiste.modell.heim ? "Persönlicher Ordner" : "„" + leiste.seite.ortsName(ort.modelData) + "“"
+                        text: ort.modelData === leiste.modell.heim ? qsTr("Persönlicher Ordner")
+                            : qsTr("„%1“").arg(leiste.seite.ortsName(ort.modelData))
                         color: ort.an ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                     }
                 }
@@ -131,8 +133,8 @@ Rectangle {
                 elide: Text.ElideRight
                 opacity: 0.7
                 textFormat: Text.PlainText
-                text: leiste.seite.intelligent ? "Intelligenter Ordner „" + leiste.seite.intelligent + "“"
-                    : !leiste.gesucht ? "Wörter ins Suchfeld oder mit + eine Regel, etwa „Art: Bilder“" : ""
+                text: leiste.seite.intelligent ? qsTr("Intelligenter Ordner „%1“").arg(leiste.seite.intelligent)
+                    : !leiste.gesucht ? qsTr("Wörter ins Suchfeld oder mit + eine Regel, etwa „Art: Bilder“") : ""
             }
             // Im Öffnen- und Speichern-Dialog wird nur gesucht, nicht gesichert
             Symbolknopf {
@@ -140,7 +142,7 @@ Rectangle {
                 enabled: leiste.gesucht
                 mitText: true
                 icon.source: "image://symbol/bookmark-plus"
-                beschriftung: leiste.gespeichert ? "Änderungen sichern" : "Sichern …"
+                beschriftung: leiste.gespeichert ? qsTr("Änderungen sichern") : qsTr("Sichern …")
                 onClicked: {
                     const g = leiste.gespeichert
                     if (g)
@@ -152,18 +154,18 @@ Rectangle {
             Symbolknopf {
                 visible: leiste.gespeichert !== null && !leiste.seite.dialog
                 icon.source: "image://symbol/pencil"
-                beschriftung: "Bearbeiten …"
+                beschriftung: qsTr("Bearbeiten …")
                 onClicked: leiste.seite.sichern()
             }
             Symbolknopf {
                 icon.source: "image://symbol/plus"
-                beschriftung: "Regel hinzufügen"
+                beschriftung: qsTr("Regel hinzufügen")
                 enabled: leiste.frei.length > 0
                 onClicked: leiste.hinzufuegen(leiste.seite.regeln.length - 1)
             }
             Symbolknopf {
                 icon.source: "image://symbol/x"
-                beschriftung: "Suche beenden"
+                beschriftung: qsTr("Suche beenden")
                 onClicked: leiste.seite.regelnBeenden()
             }
         }
@@ -194,7 +196,7 @@ Rectangle {
                     }
                 }
                 QQC2.Label {
-                    text: regel.modelData.art === "art" || regel.modelData.art === "schlagwort" ? "ist" : ""
+                    text: regel.modelData.art === "art" || regel.modelData.art === "schlagwort" ? qsTr("ist") : ""
                     visible: text !== ""
                     opacity: 0.7
                 }
@@ -207,12 +209,12 @@ Rectangle {
                 Item { Layout.fillWidth: true }
                 Symbolknopf {
                     icon.source: "image://symbol/minus"
-                    beschriftung: "Regel entfernen"
+                    beschriftung: qsTr("Regel entfernen")
                     onClicked: leiste.entfernen(regel.index)
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/plus"
-                    beschriftung: "Regel hinzufügen"
+                    beschriftung: qsTr("Regel hinzufügen")
                     enabled: leiste.frei.length > 0
                     onClicked: leiste.hinzufuegen(regel.index)
                 }
@@ -229,12 +231,13 @@ Rectangle {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
-                text: (leiste.seite.oder ? "Eine Regel genügt · " : "") + leiste.seite.weitere.map(r => leiste.seite.regelText(r)).join(" · ")
+                text: (leiste.seite.oder ? [qsTr("Eine Regel genügt")] : [])
+                    .concat(leiste.seite.weitere.map(r => leiste.seite.regelText(r))).join(" · ")
             }
             Symbolknopf {
                 mitText: true
                 icon.source: "image://symbol/pencil"
-                beschriftung: "Bearbeiten …"
+                beschriftung: qsTr("Bearbeiten …")
                 onClicked: leiste.seite.sichern()
             }
         }

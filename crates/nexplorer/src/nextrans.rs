@@ -23,6 +23,7 @@ use std::time::Duration;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use nex_core::schublade::{self, Holschritt, Inhalt, Schublade};
+use nex_core::{merk, sprache, t, tf, tn};
 use serde_json::{json, Value};
 
 use crate::netzwerk::schluessel;
@@ -234,7 +235,7 @@ fn zugang_lesen() -> Value {
 }
 
 fn zugang_schreiben(wert: &Value) -> Result<(), String> {
-    let datei = speicherort().ok_or("Kein Ordner für Einstellungen gefunden.")?;
+    let datei = speicherort().ok_or(t!("Kein Ordner für Einstellungen gefunden."))?;
     if let Some(ordner) = datei.parent() {
         std::fs::create_dir_all(ordner).map_err(|e| e.to_string())?;
     }
@@ -395,41 +396,47 @@ pub fn antwort(r: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Resu
 pub fn fehlertext(f: &Fehler) -> String {
     let recht = f.werte["right"].as_str().unwrap_or("");
     let text = match f.code.as_str() {
-        "network" => "nextrans ist nicht erreichbar.",
-        "no_key" => "nextrans hat keinen Schlüssel geschickt.",
-        "not_nextrans" => "Unter dieser Adresse antwortet kein nextrans.",
-        "sign_in_required" | "token_invalid" => "Der Schlüssel gilt nicht (falsch, abgelaufen oder widerrufen).",
-        "account_blocked" => "Dieses Konto ist gesperrt. Wende dich an den Betreiber.",
-        "api_off" => "Der Betreiber hat die Schnittstelle von nextrans ausgeschaltet.",
+        "network" => t!("nextrans ist nicht erreichbar."),
+        "no_key" => t!("nextrans hat keinen Schlüssel geschickt."),
+        "not_nextrans" => t!("Unter dieser Adresse antwortet kein nextrans."),
+        "sign_in_required" | "token_invalid" => t!("Der Schlüssel gilt nicht (falsch, abgelaufen oder widerrufen)."),
+        "account_blocked" => t!("Dieses Konto ist gesperrt. Wende dich an den Betreiber."),
+        "api_off" => t!("Der Betreiber hat die Schnittstelle von nextrans ausgeschaltet."),
         "scope_missing" if recht == "write" => {
-            "Für eine neue Schublade braucht der Schlüssel „Lesen und schreiben“. Ändere sein Recht in nextrans."
+            t!("Für eine neue Schublade braucht der Schlüssel „Lesen und schreiben“. Ändere sein Recht in nextrans.")
         }
         "scope_missing" | "key_right" => {
-            "Zum Hineinlegen braucht der Schlüssel „Lesen und hochladen“ oder „Lesen und schreiben“. Ändere sein Recht \
-             in nextrans."
+            t!(
+                "Zum Hineinlegen braucht der Schlüssel „Lesen und hochladen“ oder „Lesen und schreiben“. \
+                 Ändere sein Recht in nextrans."
+            )
         }
-        "drawer_gone" | "not_found" => "Die Schublade gibt es nicht mehr.",
-        "drawer_expired" => "Diese Schublade ist abgelaufen.",
-        "folder_gone" => "Den Ordner gibt es nicht mehr.",
-        "read_only" => "Mit „Lesen“ legst du nichts hinein.",
-        "file_too_large" | "too_large" => "Eine Datei ist zu groß für nextrans.",
-        "room_full" => "Das passt nicht mehr in den Platz des Kontos.",
-        "server_full" => "Auf dem Server ist kein Platz mehr.",
+        "drawer_gone" | "not_found" => t!("Die Schublade gibt es nicht mehr."),
+        "drawer_expired" => t!("Diese Schublade ist abgelaufen."),
+        "folder_gone" => t!("Den Ordner gibt es nicht mehr."),
+        "read_only" => t!("Mit „Lesen“ legst du nichts hinein."),
+        "file_too_large" | "too_large" => t!("Eine Datei ist zu groß für nextrans."),
+        "room_full" => t!("Das passt nicht mehr in den Platz des Kontos."),
+        "server_full" => t!("Auf dem Server ist kein Platz mehr."),
         "expiry_too_far" => {
-            return format!("Eine Schublade läuft hier höchstens {} Tage.", f.werte["days"].as_i64().unwrap_or(90));
+            let tage = f.werte["days"].as_u64().unwrap_or(90);
+            return tn!(
+                tage,
+                "Eine Schublade läuft hier höchstens 1 Tag.|Eine Schublade läuft hier höchstens {n} Tage."
+            );
         }
-        "name_invalid" => "Dieser Name geht nicht.",
-        "name_too_long" => "Der Name ist zu lang.",
-        "name_empty" => "Der Name ist leer.",
-        "too_many_attempts" => "Zu viele Versuche. Warte einen Moment.",
-        "busy" => "nextrans ist gerade beschäftigt.",
-        "guest_links_off" => "Links für Gäste sind auf diesem Server ausgeschaltet.",
-        "guest_needs_https" => "Links für Gäste gibt nextrans nur, wenn es über https erreichbar ist.",
-        "unreadable" => "Eine Datei lässt sich nicht lesen.",
-        _ if f.status == 401 => "Der Schlüssel gilt nicht (falsch, abgelaufen oder widerrufen).",
-        _ if f.status == 403 => "Der Schlüssel darf das nicht. Prüf sein Recht in nextrans.",
-        _ if f.status > 0 => return format!("nextrans antwortet mit {}.", f.status),
-        _ => "Das hat nicht geklappt.",
+        "name_invalid" => t!("Dieser Name geht nicht."),
+        "name_too_long" => t!("Der Name ist zu lang."),
+        "name_empty" => t!("Der Name ist leer."),
+        "too_many_attempts" => t!("Zu viele Versuche. Warte einen Moment."),
+        "busy" => t!("nextrans ist gerade beschäftigt."),
+        "guest_links_off" => t!("Links für Gäste sind auf diesem Server ausgeschaltet."),
+        "guest_needs_https" => t!("Links für Gäste gibt nextrans nur, wenn es über https erreichbar ist."),
+        "unreadable" => t!("Eine Datei lässt sich nicht lesen."),
+        _ if f.status == 401 => t!("Der Schlüssel gilt nicht (falsch, abgelaufen oder widerrufen)."),
+        _ if f.status == 403 => t!("Der Schlüssel darf das nicht. Prüf sein Recht in nextrans."),
+        _ if f.status > 0 => return tf!("nextrans antwortet mit {}.", f.status),
+        _ => t!("Das hat nicht geklappt."),
     };
     text.to_string()
 }
@@ -647,7 +654,7 @@ fn merken(adresse: &str, konto: &str, recht: &str, schluessel_text: &str) -> Res
         schluessel::vergessen(&schluessel_name(alt));
     }
     if !schluessel::merken(&schluessel_name(adresse), "nextrans", schluessel_text) {
-        return Err("Der Schlüsselbund des Systems nimmt den Schlüssel nicht an (secret-tool).".into());
+        return Err(t!("Der Schlüsselbund des Systems nimmt den Schlüssel nicht an (secret-tool).").into());
     }
     zugang_schreiben(&json!({ "adresse": adresse, "konto": konto, "recht": recht }))
 }
@@ -667,7 +674,7 @@ fn qs(s: &str) -> QString {
 
 /// Hat es lang gedauert und ist nexplorer nicht vorn, meldet es der Desktop (wie bei den Aufträgen)
 pub fn bescheid_geben(titel: &str, fehler: &str, seit: std::time::Instant) {
-    if seit.elapsed() >= wach::LANG && fehler != "Abgebrochen." && !crate::auftraege::fenster_vorn() {
+    if seit.elapsed() >= wach::LANG && fehler != t!("Abgebrochen.") && !crate::auftraege::fenster_vorn() {
         let fehler = if fehler.is_empty() { Vec::new() } else { vec![fehler.to_string()] };
         wach::bescheid(&[wach::Fertig { titel: titel.to_string(), fehler }]);
     }
@@ -680,7 +687,7 @@ impl qobject::Nextrans {
         let faden = self.qt_thread();
         thread::spawn(move || {
             let ergebnis = if adresse.is_empty() || schluessel_text.is_empty() {
-                Err("Trag die Adresse von nextrans und einen API-Schlüssel ein.".to_string())
+                Err(t!("Trag die Adresse von nextrans und einen API-Schlüssel ein.").to_string())
             } else {
                 pruefen(&Server::neu(&adresse, &schluessel_text)).map_err(|f| fehlertext(&f))
             };
@@ -704,12 +711,12 @@ impl qobject::Nextrans {
         thread::spawn(move || {
             // Erst sehen, ob dort überhaupt nextrans antwortet; sonst öffnete der Browser eine fremde Seite
             let hallo = if adresse.is_empty() {
-                Err("Trag die Adresse von nextrans ein.".to_string())
+                Err(t!("Trag die Adresse von nextrans ein.").to_string())
             } else {
                 match antwort(agent().get(format!("{adresse}/api/app/1/hello")).header("X-Nex-App", nex_app()).call()) {
                     Ok(a) if a.json["app"] == "nextrans" => Ok(()),
-                    Ok(_) => Err("Unter dieser Adresse antwortet kein nextrans.".to_string()),
-                    Err(f) if f.status == 404 => Err("Unter dieser Adresse antwortet kein nextrans.".to_string()),
+                    Ok(_) => Err(t!("Unter dieser Adresse antwortet kein nextrans.").to_string()),
+                    Err(f) if f.status == 404 => Err(t!("Unter dieser Adresse antwortet kein nextrans.").to_string()),
                     Err(f) => Err(fehlertext(&f)),
                 }
             };
@@ -724,20 +731,22 @@ impl qobject::Nextrans {
     pub fn rueckmeldung(mut self: Pin<&mut Self>, adresse: &QString) {
         let adresse = adresse.to_string();
         let Some((server, state, verifier)) = self.as_mut().rust_mut().anmeldung.take() else {
-            self.verbindung(qs("Diese Anmeldung hat nexplorer nicht begonnen. Klick unter Einstellungen › Verbindungen \
-                                noch einmal auf „Verbinden“."));
+            self.verbindung(qs(t!(
+                "Diese Anmeldung hat nexplorer nicht begonnen. Klick unter Einstellungen › Verbindungen \
+                 noch einmal auf „Verbinden“."
+            )));
             return;
         };
         if parameter(&adresse, "state").as_deref() != Some(state.as_str()) {
-            self.verbindung(qs("Die Rückmeldung passt nicht zur Anmeldung. Versuch es noch einmal."));
+            self.verbindung(qs(t!("Die Rückmeldung passt nicht zur Anmeldung. Versuch es noch einmal.")));
             return;
         }
         if parameter(&adresse, "error").is_some() {
-            self.verbindung(qs("Im Browser abgebrochen."));
+            self.verbindung(qs(t!("Im Browser abgebrochen.")));
             return;
         }
         let Some(code) = parameter(&adresse, "code") else {
-            self.verbindung(qs("nextrans hat keinen Code geschickt."));
+            self.verbindung(qs(t!("nextrans hat keinen Code geschickt.")));
             return;
         };
         let faden = self.qt_thread();
@@ -782,7 +791,7 @@ impl qobject::Nextrans {
         let faden = self.qt_thread();
         thread::spawn(move || {
             let antwort = match zugang() {
-                None => json!({ "fehler": "Nicht mit nextrans verbunden." }),
+                None => json!({ "fehler": t!("Nicht mit nextrans verbunden.") }),
                 Some((adresse, schluessel)) => match Server::neu(&adresse, &schluessel).holen("/api/drawers") {
                     Ok(d) => {
                         let beschreibbar = |liste: &Value| -> Vec<Value> {
@@ -806,7 +815,7 @@ impl qobject::Nextrans {
         let faden = self.qt_thread();
         thread::spawn(move || {
             let antwort = match zugang() {
-                None => json!({ "fehler": "Nicht mit nextrans verbunden." }),
+                None => json!({ "fehler": t!("Nicht mit nextrans verbunden.") }),
                 Some((adresse, schluessel)) => {
                     // Wie „Neue Schublade“ der App: dieselbe Uhrzeit nach `tage` Tagen, auf die Minute
                     let jetzt = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
@@ -833,7 +842,7 @@ impl qobject::Nextrans {
         let Some((nummer, weg)) = schublade::zerlegen(Path::new(&ort.to_string())) else { return };
         let pfade = pfade_lesen(pfade);
         if *self.laeuft() {
-            self.fertig(qs(BESCHAEFTIGT), 0);
+            self.fertig(qs(sprache::t(BESCHAEFTIGT)), 0);
             return;
         }
         // Der Ordner in der Schublade: aus dem zuletzt gelesenen Inhalt (die Liste zeigt ihn gerade)
@@ -841,7 +850,7 @@ impl qobject::Nextrans {
             Some(Some(b)) => b,
             _ if weg.is_empty() => None,
             _ => {
-                self.fertig(qs("Den Ordner gibt es in der Schublade nicht mehr."), 0);
+                self.fertig(qs(t!("Den Ordner gibt es in der Schublade nicht mehr.")), 0);
                 return;
             }
         };
@@ -871,7 +880,7 @@ impl qobject::Nextrans {
                     n.as_mut().set_laeuft(false);
                     wach::halten(wach::Wer::Nextrans, false);
                     n.as_mut().set_richtung(QString::default());
-                    n.fertig(qs("Nicht mit nextrans verbunden."), 0);
+                    n.fertig(qs(t!("Nicht mit nextrans verbunden.")), 0);
                 });
                 return;
             };
@@ -887,10 +896,10 @@ impl qobject::Nextrans {
             fertig.store(true, Ordering::Relaxed);
             let text = match &fehler {
                 None => String::new(),
-                Some(f) if f.code == "abgebrochen" => "Abgebrochen.".to_string(),
+                Some(f) if f.code == "abgebrochen" => t!("Abgebrochen.").to_string(),
                 Some(f) => fehlertext(f),
             };
-            bescheid_geben("Hochladen in eine Schublade von nextrans", &text, seit);
+            bescheid_geben(t!("Hochladen in eine Schublade von nextrans"), &text, seit);
             let g = stand.gesendet.load(Ordering::Relaxed) as f64;
             let _ = faden.queue(move |mut n: Pin<&mut qobject::Nextrans>| {
                 n.as_mut().set_gesamt(gesamt as f64);
@@ -911,16 +920,16 @@ impl qobject::Nextrans {
         let faden = self.qt_thread();
         thread::spawn(move || {
             let (link, fehler) = match zugang() {
-                None => (String::new(), "Nicht mit nextrans verbunden.".to_string()),
+                None => (String::new(), t!("Nicht mit nextrans verbunden.").to_string()),
                 Some((adresse, schluessel)) => {
                     let s = Server::neu(&adresse, &schluessel);
                     match s.schicken(&format!("/api/drawers/{schublade}/guest-link/ensure"), &json!({})) {
                         Ok(a) => match a["link"]["url"].as_str() {
                             Some(u) => (s.url(u), String::new()),
                             None if a["allowed"] == false => {
-                                (String::new(), "Links für Gäste sind auf diesem Server ausgeschaltet.".into())
+                                (String::new(), t!("Links für Gäste sind auf diesem Server ausgeschaltet.").into())
                             }
-                            None => (String::new(), "nextrans hat keinen Link geschickt.".into()),
+                            None => (String::new(), t!("nextrans hat keinen Link geschickt.").into()),
                         },
                         Err(f) => (String::new(), fehlertext(&f)),
                     }
@@ -935,7 +944,7 @@ impl qobject::Nextrans {
     }
 }
 
-const BESCHAEFTIGT: &str = "Mit nextrans läuft schon eine Übertragung. Warte, bis sie fertig ist.";
+const BESCHAEFTIGT: &str = merk!("Mit nextrans läuft schon eine Übertragung. Warte, bis sie fertig ist.");
 
 pub fn pfade_lesen(pfade: &QString) -> Vec<PathBuf> {
     serde_json::from_str::<Vec<String>>(&pfade.to_string()).unwrap_or_default().iter().map(|p| nex_core::eintrag::aus_kennung(p)).collect()
@@ -983,7 +992,7 @@ fn agent_kurz() -> ureq::Agent {
 }
 
 fn server_kurz() -> Result<Server, String> {
-    let (adresse, schluessel) = zugang().ok_or("Nicht mit nextrans verbunden.")?;
+    let (adresse, schluessel) = zugang().ok_or(t!("Nicht mit nextrans verbunden."))?;
     let mut s = Server::neu(&adresse, &schluessel);
     s.agent = agent_kurz();
     Ok(s)
@@ -1169,17 +1178,17 @@ impl qobject::Nextrans {
         let zweck = zweck.to_string();
         let pfade = pfade_lesen(pfade);
         if *self.laeuft() {
-            self.geholt(qs(BESCHAEFTIGT), qs(&zweck), qs("[]"));
+            self.geholt(qs(sprache::t(BESCHAEFTIGT)), qs(&zweck), qs("[]"));
             return;
         }
         let Some((nummer, _)) = pfade.first().and_then(|p| schublade::zerlegen(p)) else { return };
         let Some(inhalt) = inhalt_gemerkt(nummer) else {
-            self.geholt(qs("Die Schublade ist noch nicht gelesen."), qs(&zweck), qs("[]"));
+            self.geholt(qs(t!("Die Schublade ist noch nicht gelesen.")), qs(&zweck), qs("[]"));
             return;
         };
         let plan = inhalt.holplan(&pfade);
         if plan.is_empty() {
-            self.geholt(qs("Das liegt nicht (mehr) auf dem Server."), qs(&zweck), qs("[]"));
+            self.geholt(qs(t!("Das liegt nicht (mehr) auf dem Server.")), qs(&zweck), qs("[]"));
             return;
         }
         // Zum Öffnen: je Datei und Stand ein eigener Ordner im Zwischenspeicher; schon da, wird nichts geholt.
@@ -1255,12 +1264,12 @@ impl qobject::Nextrans {
             fertig.store(true, Ordering::Relaxed);
             let text = match &fehler {
                 None => String::new(),
-                Some(f) if f.code == "abgebrochen" => "Abgebrochen.".to_string(),
-                Some(f) if f.code == "nicht_verbunden" => "Nicht mit nextrans verbunden.".to_string(),
-                Some(f) if f.code == "not_writable" => "Am Ziel lässt sich nichts schreiben.".to_string(),
+                Some(f) if f.code == "abgebrochen" => t!("Abgebrochen.").to_string(),
+                Some(f) if f.code == "nicht_verbunden" => t!("Nicht mit nextrans verbunden.").to_string(),
+                Some(f) if f.code == "not_writable" => t!("Am Ziel lässt sich nichts schreiben.").to_string(),
                 Some(f) => fehlertext(f),
             };
-            bescheid_geben("Herunterladen aus einer Schublade von nextrans", &text, seit);
+            bescheid_geben(t!("Herunterladen aus einer Schublade von nextrans"), &text, seit);
             let liste = serde_json::to_string(&geholt.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>()).unwrap_or_default();
             let g = stand.gesendet.load(Ordering::Relaxed) as f64;
             let _ = faden.queue(move |mut n: Pin<&mut qobject::Nextrans>| {

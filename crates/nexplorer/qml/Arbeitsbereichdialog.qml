@@ -16,7 +16,7 @@ Dialogfenster {
     // Der zuletzt gelöschte und seine Stelle, zum Zurückholen
     property var geloescht: null
 
-    title: "Arbeitsbereiche"
+    title: qsTr("Arbeitsbereiche")
     preferredWidth: Kirigami.Units.gridUnit * 30
 
     function zeigen(sichern) {
@@ -50,7 +50,8 @@ Dialogfenster {
         const bereiche = k => !k ? [] : k.t === "p" ? [k] : [].concat(...(k.k || []).map(bereiche))
         const b = bereiche(sitzung.baum)
         const tabs = b.reduce((n, p) => n + p.tabs.length, 0)
-        return (tabs === 1 ? "1 Tab" : tabs + " Tabs") + (b.length === 1 ? "" : " in " + b.length + " Bereichen")
+        return b.length === 1 ? qsTr("1 Tab|%Ln Tabs", "", tabs)
+                              : qsTr("1 Tab in %1 Bereichen|%Ln Tabs in %1 Bereichen", "", tabs).arg(b.length)
     }
 
     function zurueckholen() {
@@ -62,7 +63,7 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Schließen"
+            text: qsTr("Schließen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -73,7 +74,7 @@ Dialogfenster {
 
         QQC2.Label {
             Layout.fillWidth: true
-            text: "Die jetzige Aufteilung dieses Fensters mit allen Bereichen und Tabs sichern:"
+            text: qsTr("Die jetzige Aufteilung dieses Fensters mit allen Bereichen und Tabs sichern:")
             wrapMode: Text.Wrap
         }
         RowLayout {
@@ -81,12 +82,12 @@ Dialogfenster {
             QQC2.TextField {
                 id: feld
                 Layout.fillWidth: true
-                placeholderText: "Name, etwa „Steuer“"
+                placeholderText: qsTr("Name, etwa „Steuer“")
                 maximumLength: 60
                 onAccepted: dialog.sichern()
             }
             QQC2.Button {
-                text: dialog.vorhanden ? "Ersetzen" : "Sichern"
+                text: dialog.vorhanden ? qsTr("Ersetzen") : qsTr("Sichern")
                 enabled: feld.text.trim() !== ""
                 onClicked: dialog.sichern()
             }
@@ -154,18 +155,18 @@ Dialogfenster {
                 }
                 QQC2.Label {
                     visible: zeile.benennen && zeile.vergeben
-                    text: "Den Namen gibt es schon"
+                    text: qsTr("Den Namen gibt es schon")
                     color: Kirigami.Theme.negativeTextColor
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/check"
                     enabled: !zeile.vergeben
-                    beschriftung: "Namen übernehmen"
+                    beschriftung: qsTr("Namen übernehmen")
                     visible: zeile.benennen
                     onClicked: zeile.umbenennen()
                 }
                 QQC2.Button {
-                    text: "Öffnen"
+                    text: qsTr("Öffnen")
                     visible: !zeile.benennen
                     onClicked: {
                         const name = zeile.modelData.name
@@ -175,7 +176,7 @@ Dialogfenster {
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/pencil"
-                    beschriftung: "Umbenennen"
+                    beschriftung: qsTr("Umbenennen")
                     visible: !zeile.benennen
                     onClicked: {
                         neuerName.text = zeile.modelData.name
@@ -186,7 +187,7 @@ Dialogfenster {
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/trash-2"
-                    beschriftung: "Löschen (die Ordner selbst bleiben)"
+                    beschriftung: qsTr("Löschen (die Ordner selbst bleiben)")
                     visible: !zeile.benennen
                     onClicked: {
                         const stelle = zeile.index, eintrag = zeile.modelData
@@ -203,12 +204,12 @@ Dialogfenster {
             QQC2.Label {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
-                text: dialog.geloescht ? "„" + dialog.geloescht.eintrag.name + "“ gelöscht." : ""
+                text: dialog.geloescht ? qsTr("„%1“ gelöscht.").arg(dialog.geloescht.eintrag.name) : ""
                 elide: Text.ElideRight
                 opacity: 0.7
             }
             QQC2.Button {
-                text: "Zurückholen"
+                text: qsTr("Zurückholen")
                 icon.source: "image://symbol/undo-2"
                 onClicked: dialog.zurueckholen()
             }

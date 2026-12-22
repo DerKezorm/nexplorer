@@ -67,23 +67,23 @@ QQC2.ScrollView {
         const zeit = (name, wert) => { if (wert) z.push([name, lang(wert)]) }
         // Bis die genauen Angaben gelesen sind, die aus der Liste (sonst verschwänden die Zeilen kurz, und alles darunter
         // spränge hoch und wieder herunter)
-        zeit("Erstellt", angabenDa && angaben.erstellt ? angaben.erstellt : e.erstellt)
-        zeit("Geändert", angabenDa && angaben.geaendert ? angaben.geaendert : e.geaendert)
-        zeit("Zuletzt geöffnet", angabenDa && angaben.zugriff ? angaben.zugriff : e.zugriff)
+        zeit(qsTr("Erstellt"), angabenDa && angaben.erstellt ? angaben.erstellt : e.erstellt)
+        zeit(qsTr("Geändert"), angabenDa && angaben.geaendert ? angaben.geaendert : e.geaendert)
+        zeit(qsTr("Zuletzt geöffnet"), angabenDa && angaben.zugriff ? angaben.zugriff : e.zugriff)
         const d = mehr ? details : details.slice(0, 4)
         for (const zeile of d)
             z.push(zeile)
         if (mehr && angabenDa) {
             if (angaben.programm)
-                z.push(["Öffnet mit", angaben.programm])
+                z.push([qsTr("Öffnet mit"), angaben.programm])
             if (angaben.ort)
-                z.push(["Ort", angaben.ort])
+                z.push([qsTr("Ort"), angaben.ort])
             if (angaben.ziel)
-                z.push(["Verweist auf", angaben.ziel])
+                z.push([qsTr("Verweist auf"), angaben.ziel])
             if (angaben.rechte)
-                z.push(["Rechte", angaben.rechte])
+                z.push([qsTr("Rechte"), angaben.rechte])
             if (angaben.besitzer)
-                z.push(["Besitzer", angaben.besitzer + (angaben.gruppe ? " · " + angaben.gruppe : "")])
+                z.push([qsTr("Besitzer"), angaben.besitzer + (angaben.gruppe ? " · " + angaben.gruppe : "")])
         }
         return z
     }
@@ -118,7 +118,7 @@ QQC2.ScrollView {
         }
         Menuetrenner {}
         Menuepunkt {
-            text: "Neues Schlagwort …"
+            text: qsTr("Neues Schlagwort …")
             icon.source: "image://symbol/plus"
             onTriggered: spalte.schlagwortNeu()
         }
@@ -165,7 +165,7 @@ QQC2.ScrollView {
             readonly property real echteBreite: {
                 if (!/\.(png|jpe?g|gif|webp|bmp|avif|tiff?)$/i.test(spalte.pfad))
                     return 0
-                const a = spalte.details.find(z => z[0] === "Abmessungen")
+                const a = spalte.details.find(z => z[0] === qsTr("Abmessungen"))
                 const m = a ? /(\d+)\s*×\s*(\d+)/.exec(a[1]) : null
                 return m ? Number(m[1]) : 0
             }
@@ -240,7 +240,7 @@ QQC2.ScrollView {
                 zeichen: spalte.eintrag.fotozeichen || ""
             }
             QQC2.Label {
-                text: "1 Foto, " + spalte.fotodateien.length + " Dateien"
+                text: qsTr("1 Foto, eine Datei|1 Foto, %Ln Dateien", "", spalte.fotodateien.length)
                 font.weight: Font.DemiBold
             }
         }
@@ -315,14 +315,14 @@ QQC2.ScrollView {
             Layout.rightMargin: Kirigami.Units.gridUnit
             QQC2.Label {
                 Layout.fillWidth: true
-                text: "Informationen"
+                text: qsTr("Informationen")
                 font.weight: Font.DemiBold
             }
             QQC2.Label {
                 // Der Platz bleibt, auch solange noch nicht feststeht, ob es mehr gibt: sonst rückt die Zeile nach
                 opacity: spalte.gibtMehr || spalte.mehr ? 1 : 0
                 enabled: spalte.gibtMehr || spalte.mehr
-                text: spalte.mehr ? "Weniger anzeigen" : "Mehr anzeigen"
+                text: spalte.mehr ? qsTr("Weniger anzeigen") : qsTr("Mehr anzeigen")
                 color: Kirigami.Theme.linkColor
                 font.underline: mehrMaus.containsMouse
                 MouseArea {
@@ -376,7 +376,7 @@ QQC2.ScrollView {
             visible: !spalte.netz
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.gridUnit
-            text: "Schlagworte"
+            text: qsTr("Schlagworte")
             font.weight: Font.DemiBold
         }
         Flow {
@@ -417,7 +417,7 @@ QQC2.ScrollView {
                 id: schlagwortLink
                 height: Math.round(Kirigami.Units.gridUnit * 1.3)
                 verticalAlignment: Text.AlignVCenter
-                text: spalte.schlagworte.length ? "Ändern …" : "Schlagworte hinzufügen …"
+                text: spalte.schlagworte.length ? qsTr("Ändern …") : qsTr("Schlagworte hinzufügen …")
                 color: Kirigami.Theme.linkColor
                 font.underline: schlagwortMaus.containsMouse
                 MouseArea {
@@ -439,7 +439,7 @@ QQC2.ScrollView {
             Layout.rightMargin: Kirigami.Units.gridUnit
             spacing: Kirigami.Units.largeSpacing
             QQC2.Label {
-                text: "Bewertung"
+                text: qsTr("Bewertung")
                 font.weight: Font.DemiBold
             }
             Sterne {
@@ -495,9 +495,10 @@ QQC2.ScrollView {
             spacing: Kirigami.Units.largeSpacing
             Repeater {
                 model: [
-                    { name: "Öffnen", symbol: "square-arrow-out-up-right", tip: angaben.programm && spalte.angabenDa ? "Mit " + angaben.programm + " öffnen" : "" },
-                    { name: "Ansehen", symbol: "eye", tip: "Schnellansicht (Leertaste)" },
-                    { name: "Mehr …", symbol: "info", tip: "Eigenschaften (Alt+Eingabe)" },
+                    { name: qsTr("Öffnen"), symbol: "square-arrow-out-up-right",
+                      tip: angaben.programm && spalte.angabenDa ? qsTr("Mit %1 öffnen").arg(angaben.programm) : "" },
+                    { name: qsTr("Ansehen"), symbol: "eye", tip: qsTr("Schnellansicht (Leertaste)") },
+                    { name: qsTr("Mehr …"), symbol: "info", tip: qsTr("Eigenschaften (Alt+Eingabe)") },
                 ]
                 delegate: QQC2.AbstractButton {
                     id: aktion

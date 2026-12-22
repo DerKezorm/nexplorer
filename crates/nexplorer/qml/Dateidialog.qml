@@ -63,12 +63,13 @@ QQC2.ApplicationWindow {
         return seite.modell.nummer === nummer
     }
 
-    title: auftrag.titel || ({ oeffnen: auftrag.mehrfach ? "Dateien öffnen" : "Datei öffnen",
-                               ordner: "Ordner wählen", speichern: "Speichern unter",
-                               mehrere: "Dateien speichern" })[art]
+    title: auftrag.titel || ({ oeffnen: auftrag.mehrfach ? qsTr("Dateien öffnen") : qsTr("Datei öffnen"),
+                               ordner: qsTr("Ordner wählen"), speichern: qsTr("Speichern unter"),
+                               mehrere: qsTr("Dateien speichern") })[art]
     readonly property string knopfText: auftrag.knopf
         ? auftrag.knopf.replace(/__/g, "\u0001").replace(/_/g, "").replace(/\u0001/g, "_")
-        : ({ oeffnen: "Öffnen", ordner: "Auswählen", speichern: "Speichern", mehrere: "Speichern" })[art]
+        : ({ oeffnen: qsTr("Öffnen"), ordner: qsTr("Auswählen"), speichern: qsTr("Speichern"),
+             mehrere: qsTr("Speichern") })[art]
 
     flags: Qt.Dialog
     width: einstellungen.dialogBreite > 0 ? einstellungen.dialogBreite : Kirigami.Units.gridUnit * 52
@@ -164,7 +165,7 @@ QQC2.ApplicationWindow {
         if (holt)
             return
         holt = true
-        melden("Wird aus dem Archiv geholt …", true)
+        melden(qsTr("Wird aus dem Archiv geholt …"), true)
         seite.modell.wahlHolen(pfade)
     }
 
@@ -180,7 +181,7 @@ QQC2.ApplicationWindow {
     function springen(uris) {
         const text = Dateiwahl.sprungziel(uris)
         if (!text) {
-            melden("Das liegt nicht auf diesem Rechner.")
+            melden(qsTr("Das liegt nicht auf diesem Rechner."))
             return
         }
         const z = JSON.parse(text)
@@ -214,7 +215,7 @@ QQC2.ApplicationWindow {
     function annehmen(gewaehlt) {
         const m = seite.modell
         if (seite.netzwerkOffen) {
-            melden("Erst einen Ordner öffnen.")
+            melden(qsTr("Erst einen Ordner öffnen."))
             return
         }
         if (mehrere && markenOffen && !markenwahl.uebernehmen())
@@ -235,7 +236,8 @@ QQC2.ApplicationWindow {
                 return
             }
             if (t.dateien.length === 0) {
-                melden(auftrag.mehrfach ? "Bitte eine oder mehrere Dateien wählen." : "Bitte eine Datei wählen.")
+                melden(auftrag.mehrfach ? qsTr("Bitte eine oder mehrere Dateien wählen.")
+                                        : qsTr("Bitte eine Datei wählen."))
                 return
             }
             dateienNehmen(t.dateien)
@@ -243,8 +245,8 @@ QQC2.ApplicationWindow {
         }
         const ordner = ordnerZiel
         if (!ordner[0].startsWith("/") || m.archiv !== "") {
-            melden(m.archiv !== "" ? "In einem Archiv lässt sich kein Ordner wählen. Entpacke es erst."
-                                   : "Hier lässt sich kein Ordner wählen.")
+            melden(m.archiv !== "" ? qsTr("In einem Archiv lässt sich kein Ordner wählen. Entpacke es erst.")
+                                   : qsTr("Hier lässt sich kein Ordner wählen."))
             return
         }
         if (!mehrere) {
@@ -252,7 +254,7 @@ QQC2.ApplicationWindow {
             return
         }
         if (!Dateiwahl.schreibbar(ordner[0])) {
-            melden("In diesen Ordner darfst du nicht schreiben.")
+            melden(qsTr("In diesen Ordner darfst du nicht schreiben."))
             return
         }
         const namen = JSON.stringify(auftrag.dateien || [])
@@ -274,7 +276,7 @@ QQC2.ApplicationWindow {
         const m = seite.modell
         const ort = neben || speicherOrt
         if (!ort.startsWith("/") || !seite.liste.schreibbar) {
-            melden("Hier lässt sich nichts speichern.")
+            melden(qsTr("Hier lässt sich nichts speichern."))
             return
         }
         const e = JSON.parse(Dateiwahl.eingabe(namensFeld.text, ort, typText, offenerName))
@@ -297,7 +299,7 @@ QQC2.ApplicationWindow {
         }
         const ordner = e.datei.slice(0, e.datei.lastIndexOf("/")) || "/"
         if (!Dateiwahl.schreibbar(ordner)) {
-            melden("In diesen Ordner darfst du nicht schreiben.")
+            melden(qsTr("In diesen Ordner darfst du nicht schreiben."))
             return
         }
         if (e.gibts) {
@@ -439,7 +441,7 @@ QQC2.ApplicationWindow {
             spacing: Kirigami.Units.smallSpacing
             Symbolknopf {
                 icon.source: "image://symbol/chevron-left"
-                beschriftung: "Zurück"
+                beschriftung: qsTr("Zurück")
                 kuerzel: "Alt+Links"
                 focusPolicy: Qt.NoFocus
                 enabled: dateidialog.seite.modell.vorher
@@ -447,7 +449,7 @@ QQC2.ApplicationWindow {
             }
             Symbolknopf {
                 icon.source: "image://symbol/chevron-right"
-                beschriftung: "Vor"
+                beschriftung: qsTr("Vor")
                 kuerzel: "Alt+Rechts"
                 focusPolicy: Qt.NoFocus
                 enabled: dateidialog.seite.modell.nachher
@@ -455,7 +457,7 @@ QQC2.ApplicationWindow {
             }
             Symbolknopf {
                 icon.source: "image://symbol/arrow-up"
-                beschriftung: "Übergeordneter Ordner"
+                beschriftung: qsTr("Übergeordneter Ordner")
                 kuerzel: "Alt+Hoch"
                 focusPolicy: Qt.NoFocus
                 enabled: dateidialog.seite.modell.ordner !== "/" && !dateidialog.seite.modell.papierkorb
@@ -473,7 +475,7 @@ QQC2.ApplicationWindow {
             }
             Symbolknopf {
                 icon.source: "image://symbol/layout-grid"
-                beschriftung: "Symbole"
+                beschriftung: qsTr("Symbole")
                 kuerzel: "Strg+1"
                 focusPolicy: Qt.NoFocus
                 checkable: true
@@ -482,7 +484,7 @@ QQC2.ApplicationWindow {
             }
             Symbolknopf {
                 icon.source: "image://symbol/rows-3"
-                beschriftung: "Details"
+                beschriftung: qsTr("Details")
                 kuerzel: "Strg+2"
                 focusPolicy: Qt.NoFocus
                 checkable: true
@@ -491,7 +493,7 @@ QQC2.ApplicationWindow {
             }
             Symbolknopf {
                 icon.source: "image://symbol/columns-3"
-                beschriftung: "Spalten"
+                beschriftung: qsTr("Spalten")
                 kuerzel: "Strg+5"
                 focusPolicy: Qt.NoFocus
                 checkable: true
@@ -500,7 +502,7 @@ QQC2.ApplicationWindow {
             }
             Symbolknopf {
                 icon.source: "image://symbol/folder-plus"
-                beschriftung: "Neuer Ordner"
+                beschriftung: qsTr("Neuer Ordner")
                 kuerzel: "F10"
                 focusPolicy: Qt.NoFocus
                 enabled: dateidialog.seite.liste.schreibbar && !dateidialog.seite.modell.suche
@@ -632,14 +634,14 @@ QQC2.ApplicationWindow {
 
                 QQC2.Label {
                     visible: dateidialog.speichern
-                    text: "Name:"
+                    text: qsTr("Name:")
                     Layout.alignment: Qt.AlignRight
                 }
                 QQC2.TextField {
                     id: namensFeld
                     visible: dateidialog.speichern
                     Layout.fillWidth: true
-                    placeholderText: "Name der Datei, oder ein Pfad"
+                    placeholderText: qsTr("Name der Datei, oder ein Pfad")
                     onAccepted: dateidialog.namenAnnehmen()
                     Keys.onDownPressed: dateidialog.seite.fokus()
                 }
@@ -648,7 +650,7 @@ QQC2.ApplicationWindow {
                 // darüber zeigt
                 QQC2.Label {
                     visible: dateidialog.speichern || dateidialog.ordnerWahl
-                    text: dateidialog.art === "ordner" ? "Ordner:" : "Ort:"
+                    text: dateidialog.art === "ordner" ? qsTr("Ordner:") : qsTr("Ort:")
                     Layout.alignment: Qt.AlignRight
                 }
                 RowLayout {
@@ -667,9 +669,11 @@ QQC2.ApplicationWindow {
                         Layout.fillWidth: true
                         elide: Text.ElideLeft
                         textFormat: Text.PlainText
-                        text: !geht ? (dateidialog.art === "ordner" ? "Hier lässt sich kein Ordner wählen" : "Hier lässt sich nichts speichern")
+                        text: !geht ? (dateidialog.art === "ordner" ? qsTr("Hier lässt sich kein Ordner wählen")
+                                                                    : qsTr("Hier lässt sich nichts speichern"))
                             : ziele.length === 1 ? dateidialog.seite.liste.kurzerOrt(ziele[0])
-                            : ziele.length + " Ordner: " + ziele.map(z => z.split("/").pop()).join(", ")
+                            : qsTr("1 Ordner: %1|%Ln Ordner: %1", "", ziele.length)
+                                .arg(ziele.map(z => z.split("/").pop()).join(", "))
                         opacity: anderer ? 1 : 0.7
                         font.bold: anderer
                     }
@@ -679,7 +683,7 @@ QQC2.ApplicationWindow {
                         elide: Text.ElideMiddle
                         textFormat: Text.PlainText
                         opacity: 0.7
-                        text: "wird „" + dateidialog.endname + "“"
+                        text: qsTr("wird „%1“").arg(dateidialog.endname)
                     }
                     Symbolknopf {
                         visible: dateidialog.speichern || dateidialog.mehrere
@@ -688,20 +692,21 @@ QQC2.ApplicationWindow {
                         mitText: true
                         checked: dateidialog.markenOffen
                         icon.source: "image://symbol/tag"
-                        beschriftung: markenwahl.gewaehlt.length > 0 ? markenwahl.gewaehlt.join(", ") : "Schlagworte"
+                        beschriftung: markenwahl.gewaehlt.length > 0 ? markenwahl.gewaehlt.join(", ")
+                                                                       : qsTr("Schlagworte")
                         onClicked: dateidialog.markenZeigen(!dateidialog.markenOffen)
                         // Ein gesperrter Knopf merkt die Maus nicht
                         HoverHandler {
                             id: markenMaus
                         }
-                        QQC2.ToolTip.text: "Auf diesem Laufwerk gibt es keine Schlagworte"
+                        QQC2.ToolTip.text: qsTr("Auf diesem Laufwerk gibt es keine Schlagworte")
                         QQC2.ToolTip.visible: markenMaus.hovered && !enabled
                     }
                 }
 
                 QQC2.Label {
                     visible: dateidialog.filterListe.length > 0
-                    text: "Typ:"
+                    text: qsTr("Typ:")
                     Layout.alignment: Qt.AlignRight
                 }
                 QQC2.ComboBox {
@@ -802,7 +807,7 @@ QQC2.ApplicationWindow {
                 Symbolknopf {
                     visible: meldung.bleibt && meldung.text !== ""
                     icon.source: "image://symbol/x"
-                    beschriftung: "Meldung schließen"
+                    beschriftung: qsTr("Meldung schließen")
                     onClicked: meldung.text = ""
                 }
                 // Mehrere speichern: welche Dateien kommen
@@ -814,15 +819,16 @@ QQC2.ApplicationWindow {
                     textFormat: Text.PlainText
                     text: {
                         const d = dateidialog.auftrag.dateien || []
-                        return d.length === 1 ? "„" + d[0] + "“ kommt hierher"
-                             : d.length + " Dateien kommen hierher: " + d.join(", ")
+                        return d.length === 1 ? qsTr("„%1“ kommt hierher").arg(d[0])
+                             : qsTr("1 Datei kommt hierher: %1|%Ln Dateien kommen hierher: %1", "", d.length)
+                                .arg(d.join(", "))
                     }
                 }
                 // Was hier kopiert oder verschoben wird, mit Fortschritt; es läuft weiter, wenn der Dialog zugeht
                 Auftragsanzeige {}
                 // Nur Text wie im Konfliktfenster; auf dem hervorgehobenen Knopf ginge ein Symbol unter
                 QQC2.Button {
-                    text: "Abbrechen"
+                    text: qsTr("Abbrechen")
                     onClicked: dateidialog.abbrechen()
                 }
                 QQC2.Button {
@@ -848,15 +854,15 @@ QQC2.ApplicationWindow {
         property string pfad: ""
         // Größe und Zeit der Datei, die schon da ist, und ein freier Pfad daneben (Dateiwahl.angaben)
         property var angaben: ({})
-        titel: "Ersetzen?"
-        text: "Diese Datei gibt es dort schon. „Ersetzen“ überschreibt sie, „Neuer Name“ speichert daneben als „"
-              + (angaben.frei || "").split("/").pop() + "“."
+        titel: qsTr("Ersetzen?")
+        text: qsTr("Diese Datei gibt es dort schon. „Ersetzen“ überschreibt sie, „Neuer Name“ speichert daneben als "
+            + "„%1“.").arg((angaben.frei || "").split("/").pop())
         datei: ({ name: pfad.split("/").pop(), symbol: angaben.symbol || "",
                   unterzeile: dateidialog.app.konflikt.beschreibung(angaben.groesse || 0, angaben.zeit || 0),
                   bild: pfad ? "image://vorschau/" + Math.floor(angaben.zeit || 0) + "/" + encodeURIComponent(pfad) : "" })
         knoepfe: [
             Kirigami.Action {
-                text: "Ersetzen"
+                text: qsTr("Ersetzen")
                 icon.source: "image://symbol/replace"
                 onTriggered: {
                     ersetzenFrage.close()
@@ -864,7 +870,7 @@ QQC2.ApplicationWindow {
                 }
             },
             Kirigami.Action {
-                text: "Neuer Name"
+                text: qsTr("Neuer Name")
                 icon.source: "image://symbol/copy-plus"
                 onTriggered: {
                     ersetzenFrage.close()
@@ -872,7 +878,7 @@ QQC2.ApplicationWindow {
                 }
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: {
                     ersetzenFrage.close()
@@ -886,12 +892,12 @@ QQC2.ApplicationWindow {
         id: anlegenFrage
         zeichen: "folder-plus"
         property string ordner: ""
-        titel: "Ordner anlegen?"
-        text: "Den Ordner gibt es noch nicht. Danach geht das Speichern dort weiter."
+        titel: qsTr("Ordner anlegen?")
+        text: qsTr("Den Ordner gibt es noch nicht. Danach geht das Speichern dort weiter.")
         datei: ({ name: dateidialog.seite.liste.kurzerOrt(ordner), symbol: "folder" })
         knoepfe: [
             Kirigami.Action {
-                text: "Anlegen"
+                text: qsTr("Anlegen")
                 icon.source: "image://symbol/folder-plus"
                 onTriggered: {
                     anlegenFrage.close()
@@ -903,7 +909,7 @@ QQC2.ApplicationWindow {
                 }
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: {
                     anlegenFrage.close()
@@ -919,22 +925,23 @@ QQC2.ApplicationWindow {
         gefahr: true
         property string ordner: ""
         property var da: []
-        titel: da.length === 1 ? "Ersetzen?" : da.length + " Dateien ersetzen?"
-        text: (da.length === 1 ? "„" + da[0] + "“ gibt es dort schon." : "Diese gibt es dort schon: " + da.join(", ") + ".")
-              + " „Ersetzen“ überschreibt sie, „Neue Namen“ legt sie daneben (etwa „Name (2)“)."
+        titel: da.length === 1 ? qsTr("Ersetzen?") : qsTr("1 Datei ersetzen?|%Ln Dateien ersetzen?", "", da.length)
+        text: (da.length === 1 ? qsTr("„%1“ gibt es dort schon.").arg(da[0])
+                               : qsTr("Diese gibt es dort schon: %1.").arg(da.join(", ")))
+              + " " + qsTr("„Ersetzen“ überschreibt sie, „Neue Namen“ legt sie daneben (etwa „Name (2)“).")
         knoepfe: [
             Kirigami.Action {
-                text: "Ersetzen"
+                text: qsTr("Ersetzen")
                 icon.source: "image://symbol/replace"
                 onTriggered: dateidialog.mehrereFertig(true)
             },
             Kirigami.Action {
-                text: "Neue Namen"
+                text: qsTr("Neue Namen")
                 icon.source: "image://symbol/copy-plus"
                 onTriggered: dateidialog.mehrereFertig(false)
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: mehrereFrage.close()
             }

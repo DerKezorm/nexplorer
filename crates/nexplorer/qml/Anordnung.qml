@@ -106,7 +106,7 @@ Item {
             return ""
         if (e.seite)
             return fenster.ortsName(e.seite)
-        return e.ort === "trash:/" ? "Papierkorb" : e.ort === "/" ? "/"
+        return e.ort === "trash:/" ? qsTr("Papierkorb") : e.ort === "/" ? "/"
             : fenster.netzWurzelName(e.ort) || e.ort.split("/").pop()
     }
     function tabPfad(tab) {
@@ -114,7 +114,7 @@ Item {
         if (!e)
             return ""
         const o = e.seite ? (e.seite.modell.papierkorb ? "trash:/" : e.seite.modell.ordner) : e.ort
-        return o === "trash:/" ? "Papierkorb" : o
+        return o === "trash:/" ? qsTr("Papierkorb") : o
     }
     function tabSymbol(tab) {
         const s = seiteVon(tab)
@@ -535,10 +535,10 @@ Item {
             return ""
         }
         if (tabsVon(aktiv).length < 2)
-            return "Daneben ist kein Bereich."
+            return qsTr("Daneben ist kein Bereich.")
         const z = angebote(tab, false).find(a => a.k === "kreuz" && a.bereich === aktiv && a.seite === seite)
         if (!z)
-            return "Für einen weiteren Bereich ist hier zu wenig Platz."
+            return qsTr("Für einen weiteren Bereich ist hier zu wenig Platz.")
         ablegen(tab, z, false)
         return ""
     }
@@ -730,7 +730,8 @@ Item {
                         padding: Kirigami.Units.smallSpacing * 1.5
                         leftPadding: Kirigami.Units.largeSpacing
                         rightPadding: Kirigami.Units.largeSpacing * 1.5
-                        text: zug.kopieren ? "Kopieren (Strg los: verschieben)" : "Verschieben (Strg: kopieren)"
+                        text: zug.kopieren ? qsTr("Kopieren (Strg los: verschieben)")
+                                           : qsTr("Verschieben (Strg: kopieren)")
                         color: zug.kopieren ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
                         font: Kirigami.Theme.smallFont
                     }

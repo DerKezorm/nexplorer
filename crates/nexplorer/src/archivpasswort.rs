@@ -9,6 +9,7 @@ use std::time::Duration;
 use cxx_qt::{CxxQtThread, Threading};
 use cxx_qt_lib::QString;
 use nex_core::archivpasswort::{self, Geheim};
+use nex_core::t;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -171,7 +172,7 @@ impl qobject::Archivpasswort {
         QString::from(if passwort.is_empty() || Geheim::neu(passwort.to_string()).is_some() {
             ""
         } else {
-            "Dieses Passwort ist zu lang oder enthält einen Zeilenumbruch."
+            t!("Dieses Passwort ist zu lang oder enthält einen Zeilenumbruch.")
         })
     }
 }

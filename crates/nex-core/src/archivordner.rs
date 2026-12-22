@@ -34,6 +34,7 @@ use crate::siebenzip;
 use crate::dateiop::{self, Stand, Steuerung};
 use crate::eintrag::{self, Eintrag};
 use crate::suche::Anfrage;
+use crate::{sprache, t, tf};
 
 /// Was libarchive für das Lesen der Liste bietet (nur der kleine Teil, der hier gebraucht wird)
 mod ffi {
@@ -245,7 +246,8 @@ impl Drop for Utf8Faden {
 
 /// Liest die Liste eines Archivs mit libarchive
 fn liste_lesen(archiv: &Path) -> Result<Vec<Archiveintrag>, String> {
-    let name = CString::new(archiv.as_os_str().as_bytes()).map_err(|_| "Der Name des Archivs ist ungültig.".to_string())?;
+    let name = CString::new(archiv.as_os_str().as_bytes())
+        .map_err(|_| t!("Der Name des Archivs ist ungültig.").to_string())?;
     // Namen kommen als UTF-8 nur heraus, wenn der Faden UTF-8 spricht: unter „C“ (Tests, manche Dienste) fielen
     // Einträge mit Umlauten sonst weg. Nur für diesen Faden und nur bis zum Ende.
     let _utf8 = Utf8Faden::an();
@@ -254,7 +256,7 @@ fn liste_lesen(archiv: &Path) -> Result<Vec<Archiveintrag>, String> {
     unsafe {
         let a = ffi::archive_read_new();
         if a.is_null() {
-            return Err("libarchive ließ sich nicht starten.".into());
+            return Err(t!("libarchive ließ sich nicht starten.").into());
         }
         let leser = Leser(a);
         ffi::archive_read_support_filter_all(a);
@@ -265,7 +267,7 @@ fn liste_lesen(archiv: &Path) -> Result<Vec<Archiveintrag>, String> {
         let mut liste = Vec::new();
         loop {
             if liste.len() >= EINTRAEGE_HOECHSTENS {
-                return Err("Es nennt mehr Einträge, als nexplorer verarbeiten kann.".into());
+                return Err(t!("Es nennt mehr Einträge, als nexplorer verarbeiten kann.").into());
             }
             let mut e: *mut c_void = std::ptr::null_mut();
             match ffi::archive_read_next_header(a, &mut e) {
@@ -316,7 +318,7 @@ fn liste_lesen(archiv: &Path) -> Result<Vec<Archiveintrag>, String> {
 pub(crate) fn ist_geheim(archiv: &Path) -> bool {
     match liste_lesen(archiv) {
         Ok(liste) => liste.iter().all(|e| e.verschluesselt || e.ordner || e.verknuepfung.is_some() || e.groesse == 0),
-        Err(f) => f == PASSWORT,
+        Err(f) => f == sprache::t(PASSWORT),
     }
 }
 
@@ -384,7 +386,7 @@ fn probelesen(archiv: &Path, innen: &str, passwort: &Geheim) -> Probe {
                 match ffi::archive_read_data(a, puffer.as_mut_ptr().cast(), puffer.len()) {
                     0 => break,
                     n if n > 0 => gelesen += n,
-                    _ => return if leser.fehler() == PASSWORT { Probe::Falsch } else { Probe::Beschaedigt },
+                    _ => return if leser.fehler() == sprache::t(PASSWORT) { Probe::Falsch } else { Probe::Beschaedigt },
                 }
             }
             return Probe::Gut;
@@ -417,7 +419,7 @@ pub(crate) fn inhalt_mit(archiv: &Path, steuerung: &Steuerung) -> Result<Arc<Inh
     }
     let i = Arc::new(match liste_lesen(archiv) {
         Ok(liste) => Inhalt::bauen(liste),
-        Err(f) if f == PASSWORT && siebenzip::art(archiv).is_some() => geheime_liste(archiv, steuerung)?,
+        Err(f) if f == sprache::t(PASSWORT) && siebenzip::art(archiv).is_some() => geheime_liste(archiv, steuerung)?,
         Err(f) => return Err(f),
     });
     let mut g = GELESEN.lock().unwrap_or_else(|e| e.into_inner());
@@ -442,7 +444,7 @@ fn geheime_liste(archiv: &Path, steuerung: &Steuerung) -> Result<Inhalt, String>
     };
     let liste = liste.ok_or_else(|| {
         archivpasswort::vergessen(archiv);
-        PASSWORT
+        sprache::t(PASSWORT)
     })?;
     Ok(Inhalt { namen_geheim: true, ..Inhalt::bauen(liste.into_iter().map(|f| f.eintrag).filter(|e| !e.pfad.is_empty()).collect()) })
 }
@@ -490,7 +492,7 @@ pub fn aufloesen(pfad: &Path, hinein: bool) -> Result<Option<(PathBuf, String, A
         }
         let Some((bis, rest)) = drin else { return Ok(Some((archiv, innen, inhalt))) };
         let geholt = herausholen(&archiv, &inhalt, &[bis], &ablage_wurzel(), Zweck::Ansehen, &Steuerung::default(), &mut |_| {})?;
-        archiv = geholt.into_iter().next().ok_or("Das Archiv im Archiv ließ sich nicht herausholen.")?;
+        archiv = geholt.into_iter().next().ok_or(t!("Das Archiv im Archiv ließ sich nicht herausholen."))?;
         innen = rest;
     }
 }
@@ -516,8 +518,8 @@ fn als_eintrag(e: &Archiveintrag, pfad: PathBuf) -> Eintrag {
 
 /// Was im Ordner `pfad` eines Archivs steht, wie `eintrag::ordner_lesen`
 pub fn ordner_lesen(pfad: &Path) -> Result<Vec<Eintrag>, String> {
-    let (_, innen, inhalt) = aufloesen(pfad, true)?.ok_or("Das ist kein Archiv.")?;
-    let kinder = inhalt.kinder(&innen).ok_or_else(|| format!("„{innen}“ gibt es im Archiv nicht."))?;
+    let (_, innen, inhalt) = aufloesen(pfad, true)?.ok_or(t!("Das ist kein Archiv."))?;
+    let kinder = inhalt.kinder(&innen).ok_or_else(|| tf!("„{}“ gibt es im Archiv nicht.", innen))?;
     Ok(kinder.map(|e| als_eintrag(e, pfad.join(e.name()))).collect())
 }
 
@@ -530,7 +532,7 @@ pub fn eintrag_lesen(pfad: &Path) -> Option<Eintrag> {
 /// Sucht im Archiv unter `ordner` wie die Suche sonst nach Namen, Art, Größe und Änderungszeit. Die besten zuerst
 /// (wie `suche::live_suchen`), höchstens `grenze`.
 pub fn suchen(ordner: &Path, anfrage: &Anfrage, versteckte: bool, grenze: usize) -> Result<Vec<Eintrag>, String> {
-    let (_, innen, inhalt) = aufloesen(ordner, true)?.ok_or("Das ist kein Archiv.")?;
+    let (_, innen, inhalt) = aufloesen(ordner, true)?.ok_or(t!("Das ist kein Archiv."))?;
     let laenge = if innen.is_empty() { 0 } else { innen.len() + 1 };
     let mut funde: Vec<(u32, usize, usize, &Archiveintrag)> = inhalt
         .darunter(&innen)
@@ -646,7 +648,7 @@ fn fehler_nennen(inhalt: &Inhalt, zeilen: Vec<String>) -> String {
     match kaputt {
         // Allgemeines (Platz, Passwort) steht schon ganz da; sonst nennt der Text nur, was libarchive störte
         Some((name, Some(fehler))) if text.contains(fehler.trim_end_matches(": Unknown error -1")) => {
-            format!("„{}“ ist im Archiv beschädigt.", archiv::entziffern(name).to_string_lossy())
+            tf!("„{}“ ist im Archiv beschädigt.", archiv::entziffern(name).to_string_lossy())
         }
         _ => text,
     }
@@ -710,11 +712,14 @@ pub fn herausholen(
     let mut gesamt = 0u64;
     let mut anzahl = 0u64;
     for i in innen {
-        let e = inhalt.finden(i).ok_or_else(|| format!("„{i}“ gibt es im Archiv nicht (mehr)."))?;
+        let e = inhalt.finden(i).ok_or_else(|| tf!("„{}“ gibt es im Archiv nicht (mehr).", i))?;
         let darunter: Vec<&Archiveintrag> = std::iter::once(e).chain(inhalt.darunter(i)).collect();
         // Führt eine Verknüpfung aus dem Archiv auf dem Weg dorthin hinaus, wäre „ziel/i“ eine fremde Datei
         if !gerader_weg(&ziel, i) {
-            return Err(format!("„{i}“ liegt im Archiv hinter einer Verknüpfung; nexplorer holt es deshalb nicht heraus."));
+            return Err(tf!(
+                "„{}“ liegt im Archiv hinter einer Verknüpfung; nexplorer holt es deshalb nicht heraus.",
+                i
+            ));
         }
         let da = !e.ordner && fs::symlink_metadata(ziel.join(i)).is_ok_and(|m| m.is_file() && m.len() == e.groesse);
         if !da {
@@ -731,7 +736,7 @@ pub fn herausholen(
         melden(&stand);
         let ergebnis = match &passwort {
             Some(p) if siebenzip::art(archiv).is_some() => siebenzip::liste(archiv, p)
-                .and_then(|l| l.ok_or_else(|| PASSWORT.to_string()))
+                .and_then(|l| l.ok_or_else(|| sprache::t(PASSWORT).to_string()))
                 .map_err(|e| vec![e])
                 .and_then(|l| siebenzip::entpacken(archiv, p, &l, Some(&holen), &ziel, &mut stand, steuerung, melden)),
             _ => mit_bsdtar_holen(archiv, passwort.as_deref(), &muster_liste, &ziel, &mut stand, steuerung, melden),
@@ -743,7 +748,7 @@ pub fn herausholen(
                 let _ = fs::remove_dir_all(ziel.join(i)).or_else(|_| fs::remove_file(ziel.join(i)));
             }
             let fehler = fehler_nennen(inhalt, zeilen);
-            if fehler == PASSWORT {
+            if fehler == sprache::t(PASSWORT) {
                 archivpasswort::vergessen(archiv);
             }
             return Err(fehler);

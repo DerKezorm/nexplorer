@@ -17,6 +17,7 @@ use std::process::Command;
 use sha2::{Digest, Sha256};
 
 use crate::begrenzt;
+use crate::t;
 
 /// Was mit einem Eintrag ist; die Reihenfolge ist die Wichtigkeit (ein Ordner zeigt das Wichtigste in ihm)
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -158,7 +159,7 @@ fn vertraute(datei: &Path) -> BTreeMap<String, String> {
 
 /// Vertraut dem Repository in `wurzel` mit genau den Einstellungen, die es jetzt hat
 pub fn vertrauen(wurzel: &Path, datei: &Path) -> io::Result<()> {
-    let siegel = siegel(wurzel).ok_or_else(|| io::Error::other("Git liest die Einstellungen nicht"))?;
+    let siegel = siegel(wurzel).ok_or_else(|| io::Error::other(t!("Git liest die Einstellungen nicht")))?;
     let mut alle = vertraute(datei);
     alle.insert(wurzel.to_string_lossy().into_owned(), siegel);
     if let Some(o) = datei.parent() {

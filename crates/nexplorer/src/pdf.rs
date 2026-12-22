@@ -15,6 +15,7 @@ use nex_core::dateiop::Steuerung;
 use nex_core::eintrag::{aus_kennung, kennung};
 use nex_core::pdf::{self, Plan, Quelle, Seite};
 use nex_core::adresse;
+use nex_core::{sprache, t};
 use serde_json::{json, Value};
 
 use crate::auftraege::{self, Arbeit, Fertig};
@@ -114,7 +115,7 @@ fn foto_als_pdf(bild: &Path) -> Result<PathBuf, String> {
     name.push(".pdf");
     let ziel = ablage().map_err(e)?.join(name);
     if !pdf::jpeg_als_pdf(bild, &ziel).map_err(e)? {
-        let (b, h) = crate::bild::abmessen(bild).ok_or("Das Bild lässt sich nicht lesen.")?;
+        let (b, h) = crate::bild::abmessen(bild).ok_or(t!("Das Bild lässt sich nicht lesen."))?;
         let (b, h) = pdf::seitenmass(b, h);
         let fehler = qobject::nex_bild_als_pdf(&qs(bild), &qs(&ziel), b, h);
         if !fehler.is_empty() {
@@ -126,7 +127,9 @@ fn foto_als_pdf(bild: &Path) -> Result<PathBuf, String> {
 
 fn eine_datei(datei: &str, passwort: &str) -> Value {
     let pfad = if datei.starts_with("file:") { adresse::aus_uri(datei) } else { Some(aus_kennung(datei)) };
-    let Some(pfad) = pfad else { return json!({ "name": datei, "fehler": "Das ist keine Datei auf diesem Rechner." }) };
+    let Some(pfad) = pfad else {
+        return json!({ "name": datei, "fehler": t!("Das ist keine Datei auf diesem Rechner.") });
+    };
     let name = pfad.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let nein = |fehler: String| json!({ "pfad": kennung(&pfad), "name": name, "fehler": fehler });
     let quelle = match art(&pfad) {
@@ -135,7 +138,7 @@ fn eine_datei(datei: &str, passwort: &str) -> Value {
             Ok(p) => p,
             Err(f) => return nein(f),
         },
-        _ => return nein("Nur PDFs und Bilder lassen sich einfügen.".into()),
+        _ => return nein(t!("Nur PDFs und Bilder lassen sich einfügen.").into()),
     };
     // Vor dem Zählen: Ändert sich die Datei danach, fällt es beim Speichern auf
     let stempel = pdf::stempel(&quelle);
@@ -143,8 +146,10 @@ fn eine_datei(datei: &str, passwort: &str) -> Value {
         Ok(seiten) => json!({ "pfad": kennung(&quelle), "name": name, "adresse": adresse::zu_uri(&quelle), "seiten": seiten,
                               "signiert": pdf::signiert(&quelle), "passwort": passwort, "brauchtPasswort": false,
                               "stempel": stempel.map(|(s, n, g)| json!([s.to_string(), n.to_string(), g.to_string()])) }),
-        Err(f) if f.contains("Passwort") => json!({ "pfad": kennung(&pfad), "name": name, "brauchtPasswort": true,
-                                                    "fehler": if passwort.is_empty() { "" } else { f.as_str() } }),
+        Err(f) if f == sprache::t(pdf::PASSWORT) => {
+            let fehler = if passwort.is_empty() { "" } else { f.as_str() };
+            json!({ "pfad": kennung(&pfad), "name": name, "brauchtPasswort": true, "fehler": fehler })
+        }
         Err(f) => nein(f),
     }
 }
@@ -188,7 +193,7 @@ impl qobject::Pdfwerk {
 
     pub fn speichern(self: Pin<&mut Self>, plan: &QString, ziel: &QString, ersetzen: bool) {
         let Some(plan) = plan_aus(&plan.to_string()) else {
-            return self.gespeichert(&QString::default(), &QString::from("Die Seiten lassen sich nicht lesen."));
+            return self.gespeichert(&QString::default(), &QString::from(t!("Die Seiten lassen sich nicht lesen.")));
         };
         let faden = self.qt_thread();
         let fertig = Fertig::neu(move |ergebnis: Result<PathBuf, String>| {

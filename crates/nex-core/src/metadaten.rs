@@ -6,6 +6,7 @@ use std::io;
 use std::path::Path;
 
 use crate::schlagworte::{attribut, attribut_setzen};
+use crate::t;
 
 pub const BEWERTUNG: &str = "user.baloo.rating";
 pub const KOMMENTAR: &str = "user.xdg.comment";
@@ -19,7 +20,8 @@ pub fn bewertung(pfad: &Path) -> u8 {
 
 pub fn bewertung_setzen(pfad: &Path, wert: u8) -> io::Result<()> {
     let w = wert.min(10).to_string();
-    attribut_setzen(pfad, BEWERTUNG, (wert > 0).then_some(w.as_bytes()), "Bewertungen")
+    let geht_nicht = t!("Dieses Laufwerk kann keine Bewertungen speichern");
+    attribut_setzen(pfad, BEWERTUNG, (wert > 0).then_some(w.as_bytes()), geht_nicht)
 }
 
 pub fn kommentar(pfad: &Path) -> String {
@@ -28,7 +30,8 @@ pub fn kommentar(pfad: &Path) -> String {
 
 pub fn kommentar_setzen(pfad: &Path, text: &str) -> io::Result<()> {
     let t = text.trim();
-    attribut_setzen(pfad, KOMMENTAR, (!t.is_empty()).then_some(t.as_bytes()), "Kommentare")
+    let geht_nicht = t!("Dieses Laufwerk kann keine Kommentare speichern");
+    attribut_setzen(pfad, KOMMENTAR, (!t.is_empty()).then_some(t.as_bytes()), geht_nicht)
 }
 
 #[cfg(test)]

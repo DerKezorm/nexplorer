@@ -25,7 +25,7 @@ Dialogfenster {
         eigenschaften.auffrischen()
     }
 
-    title: eigenschaften.anzahl === 1 ? "Eigenschaften von „" + eigenschaften.titel + "“" : "Eigenschaften"
+    title: eigenschaften.anzahl === 1 ? qsTr("Eigenschaften von „%1“").arg(eigenschaften.titel) : qsTr("Eigenschaften")
     preferredWidth: Kirigami.Units.gridUnit * 32
     // Wie in Dolphin: Eigenschaften halten das Hauptfenster nicht auf
     modality: Qt.NonModal
@@ -68,8 +68,9 @@ Dialogfenster {
     }
 
     function groesse(b) {
-        const genau = Number(b).toLocaleString(Qt.locale(), "f", 0) + " Bytes"
-        return b >= 1024 ? Qt.locale().formattedDataSize(b, 1) + " (" + genau + ")" : genau
+        const genau = Number(b).toLocaleString(Qt.locale(), "f", 0)
+        return b >= 1024 ? qsTr("%1 (%2 Bytes)").arg(Qt.locale().formattedDataSize(b, 1)).arg(genau)
+                         : qsTr("%1 Bytes").arg(genau)
     }
 
     readonly property bool einzeln: eigenschaften.anzahl === 1
@@ -148,10 +149,10 @@ Dialogfenster {
                 hoverEnabled: true
                 implicitWidth: Kirigami.Units.iconSizes.large + 2 * Kirigami.Units.smallSpacing
                 implicitHeight: implicitWidth
-                Accessible.name: "Symbol ändern"
+                Accessible.name: qsTr("Symbol ändern")
                 QQC2.ToolTip.visible: hovered && aenderbar
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: "Symbol und Farbe ändern …"
+                QQC2.ToolTip.text: qsTr("Symbol und Farbe ändern …")
                 onClicked: {
                     dialog.symbolOffen = true
                     dialog.symbolWaehlen(eigenschaften.pfade, dialog)
@@ -229,8 +230,9 @@ Dialogfenster {
 
         Segmente {
             id: reiter
-            namen: ["Allgemein", "Berechtigungen", dialog.einzeln || dialog.details.length > 0 ? "Details" : "",
-                    dialog.einzeln && !eigenschaften.istOrdner ? "Prüfsummen" : ""]
+            namen: [qsTr("Allgemein"), qsTr("Berechtigungen"),
+                    dialog.einzeln || dialog.details.length > 0 ? qsTr("Details") : "",
+                    dialog.einzeln && !eigenschaften.istOrdner ? qsTr("Prüfsummen") : ""]
         }
 
         StackLayout {
@@ -245,86 +247,84 @@ Dialogfenster {
                 spacing: Kirigami.Units.largeSpacing
 
                 Gruppe {
-                    titel: "Ein Foto, " + dialog.fotodateien.length + " Dateien"
+                    titel: qsTr("Ein Foto, 1 Datei|Ein Foto, %Ln Dateien", "", dialog.fotodateien.length)
                     visible: dialog.fotodateien.length > 0
                     Angabe {
-                        beschriftung: "Dateien"
+                        beschriftung: qsTr("Dateien")
                         text: dialog.fotodateien.map(p => p.split("/").pop()).join("\n")
                         umbruch: Text.WrapAnywhere
                     }
                     Angabe {
-                        beschriftung: "Zusammen"
+                        beschriftung: qsTr("Zusammen")
                         text: dialog.fotodateien.length > 0 ? dialog.groesse(dialog.modell.groesseVon(dialog.fotodateien)) : ""
                     }
                     Angabe {
-                        beschriftung: "Ändern"
-                        text: "Name, Berechtigungen, Bewertung und Kommentar gelten für alle Dateien des Fotos."
+                        beschriftung: qsTr("Ändern", "Eigenschaften")
+                        text: qsTr("Name, Berechtigungen, Bewertung und Kommentar gelten für alle Dateien des Fotos.")
                     }
                 }
 
                 Gruppe {
                     Angabe {
                         id: art
-                        beschriftung: "Art"
+                        beschriftung: qsTr("Art")
                         text: eigenschaften.typname + (eigenschaften.mime ? " (" + eigenschaften.mime + ")" : "")
                     }
                     Angabe {
                         id: mitWas
-                        beschriftung: "Öffnen mit"
+                        beschriftung: qsTr("Öffnen mit")
                         visible: dialog.einzeln && eigenschaften.mime.length > 0
                         QQC2.Label {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
-                            text: eigenschaften.programm || "kein Programm"
+                            text: eigenschaften.programm || qsTr("kein Programm")
                             opacity: eigenschaften.programm ? 1 : 0.7
                             elide: Text.ElideRight
                         }
                         QQC2.Button {
-                            text: "Ändern …"
+                            text: qsTr("Ändern …")
                             flat: true
                             onClicked: programmwahl.zeigen(eigenschaften.pfade, [{ mime: eigenschaften.mime, typ: eigenschaften.typname }])
                         }
                     }
                     Angabe {
                         id: ortZeile
-                        beschriftung: "Ort"
+                        beschriftung: qsTr("Ort")
                         text: dialog.kurzerOrt(eigenschaften.ort)
                         umbruch: Text.WrapAnywhere
                     }
                     Angabe {
                         id: zielZeile
-                        beschriftung: "Verweist auf"
+                        beschriftung: qsTr("Verweist auf")
                         text: eigenschaften.ziel
                         umbruch: Text.WrapAnywhere
                     }
                 }
 
                 Gruppe {
-                    titel: "Größe"
+                    titel: qsTr("Größe")
                     Angabe {
-                        beschriftung: "Größe"
+                        beschriftung: qsTr("Größe")
                         text: dialog.groesse(eigenschaften.groesse)
                     }
                     Angabe {
-                        beschriftung: "Belegt"
+                        beschriftung: qsTr("Belegt", "Eigenschaften")
                         text: dialog.groesse(eigenschaften.belegt)
                     }
                     Angabe {
-                        beschriftung: "Inhalt"
+                        beschriftung: qsTr("Inhalt", "Eigenschaften")
                         visible: eigenschaften.istOrdner || eigenschaften.anzahl > 1
                         QQC2.Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             text: {
                                 const d = eigenschaften.dateien, o = eigenschaften.ordner, u = eigenschaften.unlesbar
-                                const zahl = n => Number(n).toLocaleString(Qt.locale(), "f", 0)
-                                let t = zahl(d) + (d === 1 ? " Datei, " : " Dateien, ") + zahl(o) + " Ordner"
+                                let t = qsTr("1 Datei|%Ln Dateien", "", d) + ", " + qsTr("1 Ordner|%Ln Ordner", "", o)
                                 if (u > 0)
-                                    t += "\n" + zahl(u) + " nicht lesbar"
+                                    t += "\n" + qsTr("1 nicht lesbar|%Ln nicht lesbar", "", u)
                                 if (eigenschaften.uebersprungen > 0)
-                                    t += "\nOhne " + eigenschaften.uebersprungen
-                                         + (eigenschaften.uebersprungen === 1 ? " eingehängten Bereich" : " eingehängte Bereiche")
-                                         + " (Netz, System)"
+                                    t += "\n" + qsTr("Ohne 1 eingehängten Bereich (Netz, System)|Ohne %Ln eingehängte "
+                                                     + "Bereiche (Netz, System)", "", eigenschaften.uebersprungen)
                                 return t
                             }
                         }
@@ -339,34 +339,34 @@ Dialogfenster {
                         Symbolknopf {
                             Layout.alignment: Qt.AlignTop
                             icon.source: "image://symbol/" + (eigenschaften.misst ? "pause" : "refresh-cw")
-                            beschriftung: eigenschaften.misst ? "Messen anhalten" : "Neu messen"
+                            beschriftung: eigenschaften.misst ? qsTr("Messen anhalten") : qsTr("Neu messen")
                             onClicked: eigenschaften.misst ? eigenschaften.abbrechen() : eigenschaften.auffrischen()
                         }
                     }
                 }
 
                 Gruppe {
-                    titel: "Zeiten"
+                    titel: qsTr("Zeiten")
                     visible: dialog.einzeln
                     Angabe {
-                        beschriftung: "Geändert"
+                        beschriftung: qsTr("Geändert")
                         text: dialog.zeit(eigenschaften.geaendert)
                     }
                     Angabe {
-                        beschriftung: "Zuletzt geöffnet"
+                        beschriftung: qsTr("Zuletzt geöffnet")
                         text: dialog.zeit(eigenschaften.zugriff)
                     }
                     Angabe {
-                        beschriftung: "Erstellt"
+                        beschriftung: qsTr("Erstellt")
                         text: dialog.zeit(eigenschaften.erstellt)
                     }
                 }
 
                 Gruppe {
-                    titel: "Laufwerk"
+                    titel: qsTr("Laufwerk")
                     visible: dialog.laufwerk !== null
                     Angabe {
-                        beschriftung: "Frei"
+                        beschriftung: qsTr("Frei")
                         visible: dialog.laufwerk !== null && dialog.laufwerk.gesamt > 0
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -379,8 +379,9 @@ Dialogfenster {
                                     if (!l || l.gesamt <= 0)
                                         return ""
                                     const belegt = Math.round(100 * (1 - l.frei / l.gesamt))
-                                    return Qt.locale().formattedDataSize(l.frei, 1) + " von " + Qt.locale().formattedDataSize(l.gesamt, 1)
-                                           + " frei (" + belegt + " % belegt)"
+                                    return qsTr("%1 von %2 frei (%3 % belegt)")
+                                        .arg(Qt.locale().formattedDataSize(l.frei, 1))
+                                        .arg(Qt.locale().formattedDataSize(l.gesamt, 1)).arg(belegt)
                                 }
                             }
                             Rectangle {
@@ -400,16 +401,16 @@ Dialogfenster {
                         }
                     }
                     Angabe {
-                        beschriftung: "Dateisystem"
+                        beschriftung: qsTr("Dateisystem")
                         text: dialog.laufwerk ? dialog.laufwerk.dateisystem : ""
                     }
                     Angabe {
-                        beschriftung: "Eingehängt in"
+                        beschriftung: qsTr("Eingehängt in")
                         text: dialog.laufwerk ? dialog.kurzerOrt(dialog.laufwerk.einhaengepunkt) : ""
                         umbruch: Text.WrapAnywhere
                     }
                     Angabe {
-                        beschriftung: "Gerät"
+                        beschriftung: qsTr("Gerät")
                         text: dialog.laufwerk ? dialog.laufwerk.geraet : ""
                         umbruch: Text.WrapAnywhere
                     }
@@ -422,8 +423,9 @@ Dialogfenster {
                 spacing: Kirigami.Units.largeSpacing
 
                 readonly property bool ordner: eigenschaften.istOrdner
-                readonly property var arten: ordner ? ["Kein Zugriff", "Inhalt anzeigen", "Inhalt anzeigen und ändern"]
-                                                    : ["Kein Zugriff", "Nur lesen", "Lesen und schreiben"]
+                readonly property var arten: ordner
+                    ? [qsTr("Kein Zugriff"), qsTr("Inhalt anzeigen"), qsTr("Inhalt anzeigen und ändern")]
+                    : [qsTr("Kein Zugriff"), qsTr("Nur lesen"), qsTr("Lesen und schreiben")]
                 readonly property var namen: ["keiner", "lesen", "schreiben"]
                 // Was beim Öffnen galt, um nur Geändertes zu schreiben
                 property var vorher: [-1, -1, -1]
@@ -481,15 +483,16 @@ Dialogfenster {
                     Layout.fillWidth: true
                     visible: !eigenschaften.darfAendern
                     type: Kirigami.MessageType.Information
-                    text: "Nur " + (eigenschaften.besitzer ? "der Besitzer („" + eigenschaften.besitzer + "“)" : "der Besitzer")
-                          + " kann die Rechte ändern."
+                    text: eigenschaften.besitzer
+                          ? qsTr("Nur der Besitzer („%1“) kann die Rechte ändern.").arg(eigenschaften.besitzer)
+                          : qsTr("Nur der Besitzer kann die Rechte ändern.")
                 }
 
                 Gruppe {
-                    titel: "Zugriff"
+                    titel: qsTr("Zugriff", "Rechte")
                     beschriftungsBreite: Kirigami.Units.gridUnit * 6
                     Angabe {
-                        beschriftung: "Besitzer"
+                        beschriftung: qsTr("Besitzer")
                         QQC2.ComboBox {
                             id: besitzerWahl
                             Layout.fillWidth: true
@@ -498,7 +501,7 @@ Dialogfenster {
                         }
                     }
                     Angabe {
-                        beschriftung: "Gruppe"
+                        beschriftung: qsTr("Gruppe")
                         QQC2.ComboBox {
                             id: gruppeWahl
                             Layout.fillWidth: true
@@ -507,7 +510,7 @@ Dialogfenster {
                         }
                     }
                     Angabe {
-                        beschriftung: "Andere"
+                        beschriftung: qsTr("Andere", "Rechte")
                         QQC2.ComboBox {
                             id: andereWahl
                             Layout.fillWidth: true
@@ -520,7 +523,7 @@ Dialogfenster {
                         QQC2.Switch {
                             id: ausfuehrbar
                             Layout.fillWidth: true
-                            text: "Als Programm ausführbar"
+                            text: qsTr("Als Programm ausführbar")
                             enabled: eigenschaften.darfAendern
                         }
                     }
@@ -529,21 +532,21 @@ Dialogfenster {
                         QQC2.Switch {
                             id: darin
                             Layout.fillWidth: true
-                            text: "Auch für alles darin"
+                            text: qsTr("Auch für alles darin")
                             enabled: eigenschaften.darfAendern
                         }
                     }
                 }
 
                 Gruppe {
-                    titel: "Besitz"
+                    titel: qsTr("Besitz")
                     beschriftungsBreite: Kirigami.Units.gridUnit * 6
                     Angabe {
-                        beschriftung: "Besitzer"
+                        beschriftung: qsTr("Besitzer")
                         text: eigenschaften.besitzer
                     }
                     Angabe {
-                        beschriftung: "Gruppe"
+                        beschriftung: qsTr("Gruppe")
                         QQC2.ComboBox {
                             id: gruppeName
                             Layout.fillWidth: true
@@ -552,7 +555,7 @@ Dialogfenster {
                         }
                     }
                     Angabe {
-                        beschriftung: "Jetzt"
+                        beschriftung: qsTr("Jetzt", "Rechte")
                         text: eigenschaften.rechte ? eigenschaften.rechte + "  (" + eigenschaften.modus + ")" : ""
                         fest: true
                     }
@@ -580,7 +583,7 @@ Dialogfenster {
                 Gruppe {
                     visible: dialog.einzeln
                     Angabe {
-                        beschriftung: "Bewertung"
+                        beschriftung: qsTr("Bewertung")
                         Sterne {
                             wert: dialog.bewertung
                             aenderbar: !dialog.modell.papierkorb
@@ -589,14 +592,14 @@ Dialogfenster {
                         Item { Layout.fillWidth: true }
                     }
                     Angabe {
-                        beschriftung: "Kommentar"
+                        beschriftung: qsTr("Kommentar")
                         QQC2.TextArea {
                             id: kommentar
                             Layout.fillWidth: true
                             Layout.minimumHeight: Kirigami.Units.gridUnit * 3.5
                             readOnly: dialog.modell.papierkorb
                             wrapMode: TextEdit.Wrap
-                            placeholderText: "Ein paar Worte zu dieser Datei …"
+                            placeholderText: qsTr("Ein paar Worte zu dieser Datei …")
                         }
                     }
                     QQC2.Label {
@@ -620,19 +623,19 @@ Dialogfenster {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     opacity: 0.7
-                    text: "Eine Prüfsumme steht meist auf der Seite, von der die Datei kommt. Hier eingefügt, rechnet "
-                        + "nexplorer die passende aus und sagt, ob die Datei unverändert ist."
+                    text: qsTr("Eine Prüfsumme steht meist auf der Seite, von der die Datei kommt. Hier eingefügt, "
+                               + "rechnet nexplorer die passende aus und sagt, ob die Datei unverändert ist.")
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     QQC2.TextField {
                         id: erwartet
                         Layout.fillWidth: true
-                        placeholderText: "Erwartete Prüfsumme (MD5, SHA-1, SHA-256 oder SHA-512)"
+                        placeholderText: qsTr("Erwartete Prüfsumme (MD5, SHA-1, SHA-256 oder SHA-512)")
                         font.family: Kirigami.Theme.fixedWidthFont.family
                     }
                     QQC2.Button {
-                        text: "Einfügen"
+                        text: qsTr("Einfügen")
                         onClicked: {
                             erwartet.selectAll()
                             erwartet.paste()
@@ -645,9 +648,11 @@ Dialogfenster {
                     visible: dialog.vergleich === "gleich" || dialog.vergleich === "anders" || dialog.vergleich === "keine"
                     type: dialog.vergleich === "gleich" ? Kirigami.MessageType.Positive
                         : dialog.vergleich === "anders" ? Kirigami.MessageType.Error : Kirigami.MessageType.Warning
-                    text: dialog.vergleich === "gleich" ? "Stimmt überein: Die Datei ist unverändert."
-                        : dialog.vergleich === "anders" ? "Stimmt nicht überein: Die Datei ist eine andere oder beschädigt."
-                        : "Das sieht nicht nach einer Prüfsumme aus (erwartet: 32, 40, 64 oder 128 Zeichen aus 0–9 und a–f)."
+                    text: dialog.vergleich === "gleich" ? qsTr("Stimmt überein: Die Datei ist unverändert.")
+                        : dialog.vergleich === "anders" ? qsTr("Stimmt nicht überein: Die Datei ist eine andere oder "
+                                                               + "beschädigt.")
+                        : qsTr("Das sieht nicht nach einer Prüfsumme aus (erwartet: 32, 40, 64 oder 128 Zeichen aus "
+                               + "0–9 und a–f).")
                 }
                 Gruppe {
                     Repeater {
@@ -660,7 +665,7 @@ Dialogfenster {
                             beschriftung: modelData[1]
                             QQC2.Button {
                                 visible: !summe.wert && !summe.rechnet
-                                text: "Berechnen"
+                                text: qsTr("Berechnen")
                                 onClicked: pruefsummen.berechnen(summe.modelData[0])
                             }
                             QQC2.BusyIndicator {
@@ -685,7 +690,7 @@ Dialogfenster {
                             Symbolknopf {
                                 visible: summe.wert !== ""
                                 icon.source: "image://symbol/copy"
-                                beschriftung: "Kopieren"
+                                beschriftung: qsTr("Kopieren")
                                 onClicked: {
                                     kopierHelfer.text = summe.wert
                                     kopierHelfer.selectAll()
@@ -721,13 +726,13 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "OK"
+            text: qsTr("OK")
             icon.source: "image://symbol/check"
             enabled: dialog.namensFehler.length === 0
             onTriggered: dialog.anwenden()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }

@@ -9,6 +9,8 @@ use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use crate::t;
+
 /// So viel Arbeitsspeicher darf ein Hilfsprogramm höchstens belegen (eingeblendete Dateien zählen nicht)
 const SPEICHER_GRENZE: libc::rlim_t = 4 * 1024 * 1024 * 1024;
 
@@ -18,17 +20,17 @@ pub fn datei(pfad: &Path, grenze: u64) -> io::Result<Vec<u8>> {
     let zu = |text: &str| io::Error::new(io::ErrorKind::InvalidData, text.to_string());
     // Erst schauen, dann öffnen: schon das Öffnen eines Geräts kann etwas auslösen
     if !fs::metadata(pfad)?.is_file() {
-        return Err(zu("keine gewöhnliche Datei"));
+        return Err(zu(t!("keine gewöhnliche Datei")));
     }
     let datei = fs::File::options().read(true).custom_flags(libc::O_NONBLOCK).open(pfad)?;
     // Noch einmal an der offenen Datei: dazwischen kann sie jemand ausgetauscht haben
     if !datei.metadata()?.is_file() {
-        return Err(zu("keine gewöhnliche Datei"));
+        return Err(zu(t!("keine gewöhnliche Datei")));
     }
     let mut daten = Vec::new();
     File::take(datei, grenze + 1).read_to_end(&mut daten)?;
     if daten.len() as u64 > grenze {
-        return Err(zu("die Datei ist zu groß"));
+        return Err(zu(t!("die Datei ist zu groß")));
     }
     Ok(daten)
 }

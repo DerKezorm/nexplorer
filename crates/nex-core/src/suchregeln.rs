@@ -63,14 +63,7 @@ fn zeitregel(m: &str, wert: &str) -> Option<Regel> {
         _ => {}
     }
     let stelle = rest.find(|c: char| !c.is_ascii_digit())?;
-    let einheit = match &rest[stelle..] {
-        "h" | "std" => "h",
-        "t" | "d" | "tag" | "tage" => "t",
-        "w" | "wo" | "wochen" => "w",
-        "m" | "mon" | "monate" => "m",
-        "j" | "y" | "jahr" | "jahre" => "j",
-        _ => return None,
-    };
+    let einheit = suche::zeiteinheit(&rest[stelle..])?;
     let b = if vorne == Some('>') { "aelter" } else { "letzte" };
     Some(regel(m, b, &rest[..stelle], einheit))
 }
@@ -83,8 +76,7 @@ pub fn zerlegen(text: &str) -> Zerlegt {
             z.orte.push(o.to_string());
             continue;
         }
-        let gefaltet = suche::falten(&teil);
-        if matches!(gefaltet.as_str(), "modus:oder" | "mode:any") {
+        if suche::eine_genuegt(&teil) {
             z.oder = true;
             continue;
         }
@@ -104,14 +96,14 @@ pub fn zerlegen(text: &str) -> Zerlegt {
         let (schluessel, roh) = teil.split_once(':').unwrap_or_default();
         let schluessel = suche::falten(schluessel);
         let wert = suche::falten(roh.trim());
-        let r = match schluessel.as_str() {
-            "art" | "kind" => Art::von(&wert)
+        let r = match suche::merkmal(&schluessel) {
+            "art" => Art::von(&wert)
                 .and_then(|a| Art::ALLE.iter().find(|(x, _)| *x == a))
                 .map(|(_, n)| regel("art", "ist", *n, "")),
-            "geaendert" | "geandert" | "modified" => zeitregel("geaendert", &wert),
-            "erstellt" | "created" => zeitregel("erstellt", &wert),
-            "geoeffnet" | "geoffnet" | "opened" | "zugriff" => zeitregel("geoeffnet", &wert),
-            "endung" | "ext" | "extension" => {
+            "geaendert" => zeitregel("geaendert", &wert),
+            "erstellt" => zeitregel("erstellt", &wert),
+            "geoeffnet" => zeitregel("geoeffnet", &wert),
+            "endung" => {
                 let liste: Vec<&str> = wert
                     .split([',', ';', ' '])
                     .map(|e| e.trim().trim_start_matches('.'))
@@ -120,9 +112,9 @@ pub fn zerlegen(text: &str) -> Zerlegt {
                 Some(regel("endung", "ist", liste.join(", "), ""))
             }
             "name" => Some(regel("name", "enthaelt", roh.trim(), "")),
-            "inhalt" | "content" => Some(regel("inhalt", "enthaelt", roh.trim(), "")),
-            "anfang" | "beginnt" | "starts" => Some(regel("name", "beginnt", roh.trim(), "")),
-            "bewertung" | "rating" => {
+            "inhalt" => Some(regel("inhalt", "enthaelt", roh.trim(), "")),
+            "anfang" => Some(regel("name", "beginnt", roh.trim(), "")),
+            "bewertung" => {
                 let mut k = Kriterien::default();
                 k.lesen(&teil);
                 let sterne = |h: u8| zahl(&format!("{}", h as f32 / 2.0));
@@ -133,7 +125,7 @@ pub fn zerlegen(text: &str) -> Zerlegt {
                     _ => None,
                 }
             }
-            "groesse" | "grosse" | "size" => {
+            "groesse" => {
                 let (b, rest) = match wert.strip_prefix('<') {
                     Some(r) => ("kleiner", r),
                     None => ("groesser", wert.strip_prefix('>').unwrap_or(&wert)),
@@ -228,6 +220,78 @@ pub fn zusammensetzen(z: &Zerlegt) -> String {
     teile.join(" ")
 }
 
+/// Der Suchtext, wie er in der Sprache der Oberfläche zu lesen ist: gespeichert ist `inhalt:Vertrag`, auf Englisch steht
+/// im Titel `content:Vertrag`. Nur zum Zeigen; die Suche versteht beides.
+pub fn anzeige(text: &str) -> String {
+    if crate::sprache::kuerzel() == "de" {
+        return text.to_string();
+    }
+    let mut aus = String::with_capacity(text.len());
+    let (mut wort, mut zitat) = (String::new(), false);
+    for c in text.chars() {
+        zitat ^= c == '"';
+        if c == ' ' && !zitat {
+            aus.push_str(&auf_englisch(&wort));
+            aus.push(' ');
+            wort.clear();
+        } else {
+            wort.push(c);
+        }
+    }
+    aus + &auf_englisch(&wort)
+}
+
+fn auf_englisch(teil: &str) -> String {
+    let Some((vorn, wert)) = teil.split_once(':') else { return teil.to_string() };
+    if suche::eine_genuegt(teil) {
+        return "mode:or".into();
+    }
+    let falten = suche::falten(vorn);
+    let (neu, zeit) = match suche::merkmal(&falten) {
+        "art" => ("type", false),
+        "geaendert" => ("modified", true),
+        "erstellt" => ("created", true),
+        "geoeffnet" => ("opened", true),
+        "endung" => ("ext", false),
+        "groesse" => ("size", false),
+        "bewertung" => ("rating", false),
+        "inhalt" => ("content", false),
+        "anfang" => ("starts", false),
+        _ => return teil.to_string(),
+    };
+    let klein = suche::falten(wert);
+    let wert = if neu == "type" {
+        match klein.as_str() {
+            "ordner" => "folders",
+            "dateien" => "files",
+            "bild" | "bilder" => "images",
+            "musik" => "music",
+            "dokumente" => "documents",
+            "tabellen" => "spreadsheets",
+            "praesentationen" => "presentations",
+            "archive" => "archives",
+            _ => wert,
+        }
+        .to_string()
+    } else if zeit {
+        let stelle = klein.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(klein.len());
+        let einheit = match &klein[stelle..] {
+            "heute" => "today",
+            "gestern" => "yesterday",
+            e => match suche::zeiteinheit(e) {
+                Some("t") => "d",
+                Some("j") => "y",
+                Some(e) => e,
+                None => e,
+            },
+        };
+        format!("{}{einheit}", &klein[..stelle])
+    } else {
+        wert.to_string()
+    };
+    format!("{neu}:{wert}")
+}
+
 pub fn als_json(z: &Zerlegt) -> Value {
     json!({
         "woerter": z.woerter.join(" "),
@@ -294,6 +358,75 @@ mod tests {
         assert_eq!(a.kriterien.inhalt, ["kündigung mai"]);
         // Über JSON (die Oberfläche) ebenso
         assert_eq!(aus_json(&als_json(&z)), z);
+    }
+
+    #[test]
+    fn der_suchtext_steht_in_der_sprache_der_oberflaeche_da() {
+        let t = "Rechnung inhalt:\"Neu: art:bilder\" art:bilder geaendert:>7tage erstellt:heute groesse:>1mb modus:oder #Reise in:/home/x";
+        assert_eq!(anzeige(t), t);
+        crate::sprache::mit("en", || {
+            let e = anzeige(t);
+            assert_eq!(e, "Rechnung content:\"Neu: art:bilder\" type:images modified:>7d created:today size:>1mb mode:or #Reise in:/home/x");
+            assert_eq!(zerlegen(&e), zerlegen(t));
+            for (_, art) in Art::ALLE {
+                let t = format!("art:{art}");
+                assert_eq!(zerlegen(&anzeige(&t)), zerlegen(&t));
+            }
+        });
+    }
+
+    #[test]
+    fn deutsch_und_englisch_sind_dasselbe() {
+        for (deutsch, englisch) in [
+            ("inhalt:Vertrag", "content:Vertrag"),
+            ("geaendert:heute", "modified:today"),
+            ("geändert:gestern", "changed:yesterday"),
+            ("erstellt:>7tage", "created:>7days"),
+            ("geoeffnet:1woche", "opened:1week"),
+            ("geöffnet:3monate", "accessed:3months"),
+            ("geaendert:12stunden", "modified:12hours"),
+            ("erstellt:>1jahr", "created:>1year"),
+            ("erstellt:2j", "created:2y"),
+            ("geaendert:<2026-01-31", "modified:<2026-01-31"),
+            ("endung:pdf,docx", "ext:pdf,docx"),
+            ("endung:pdf", "extension:pdf"),
+            ("groesse:>1,5mb", "size:>1.5mb"),
+            ("größe:<10kb", "size:<10kb"),
+            ("bewertung:>=3,5", "rating:>=3.5"),
+            ("name:Rechnung", "name:Rechnung"),
+            ("anfang:IMG", "starts:IMG"),
+            ("beginnt:IMG", "begins:IMG"),
+            ("art:ordner", "type:folder"),
+            ("art:dateien", "kind:files"),
+            ("art:bild", "type:photo"),
+            ("art:bilder", "kind:images"),
+            ("art:filme", "type:movies"),
+            ("art:video", "type:video"),
+            ("art:musik", "type:audio"),
+            ("art:lied", "type:song"),
+            ("art:dokument", "type:document"),
+            ("art:pdf", "type:pdf"),
+            ("art:tabelle", "type:spreadsheet"),
+            ("art:präsentation", "type:presentations"),
+            ("art:archiv", "type:archive"),
+            ("art:code", "type:code"),
+            ("wort in:/tmp modus:oder", "wort in:/tmp mode:any"),
+        ] {
+            let (d, e) = (zerlegen(deutsch), zerlegen(englisch));
+            assert_eq!(d, e, "{deutsch} / {englisch}");
+            assert!(!d.regeln.is_empty() || d.oder, "{deutsch}: keine Regel");
+            let (a, b) = (suche::Anfrage::neu(deutsch).unwrap(), suche::Anfrage::neu(englisch).unwrap());
+            assert_eq!(a.kriterien, b.kriterien, "{deutsch} / {englisch}");
+            assert_eq!((a.irgendeine, a.orte), (b.irgendeine, b.orte), "{deutsch} / {englisch}");
+            // Geschrieben wird immer dasselbe
+            assert_eq!(zusammensetzen(&d), zusammensetzen(&e));
+        }
+        // Jede Art, die es gibt, hat auch ein englisches Wort
+        let englisch =
+            ["folder", "file", "image", "movie", "music", "document", "pdf", "table", "slides", "archives", "code"];
+        for ((art, _), wort) in Art::ALLE.iter().zip(englisch) {
+            assert_eq!(Art::von(wort), Some(*art), "{wort}");
+        }
     }
 
     #[test]

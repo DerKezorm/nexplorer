@@ -16,10 +16,10 @@ Rectangle {
     readonly property color farbe: zeichen === "M" ? Kirigami.Theme.neutralTextColor
                                  : zeichen === "!" ? Kirigami.Theme.negativeTextColor
                                  : Kirigami.Theme.positiveTextColor
-    readonly property string erklaerung: zeichen === "M" ? "Geändert (Git)"
-                                       : zeichen === "A" ? "Neu, zum Commit vorgemerkt (Git)"
-                                       : zeichen === "U" ? "Nicht verfolgt (Git)"
-                                       : zeichen === "!" ? "Konflikt beim Zusammenführen (Git)" : ""
+    readonly property string erklaerung: zeichen === "M" ? qsTr("Geändert (Git)")
+                                       : zeichen === "A" ? qsTr("Neu, zum Commit vorgemerkt (Git)")
+                                       : zeichen === "U" ? qsTr("Nicht verfolgt (Git)")
+                                       : zeichen === "!" ? qsTr("Konflikt beim Zusammenführen (Git)") : ""
 
     visible: zeichen !== "" && zeichen !== "I"
     implicitWidth: plakette ? Math.max(implicitHeight, buchstabe.implicitWidth + 4) : buchstabe.implicitWidth

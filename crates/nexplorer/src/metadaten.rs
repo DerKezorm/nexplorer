@@ -47,7 +47,7 @@ impl qobject::Metadaten {
     }
     pub fn bewertung_setzen(&self, pfad: &QString, wert: i32) -> QString {
         if nex_core::apfel::geschuetzt(Path::new(&pfad.to_string())) {
-            return QString::from(nex_core::apfel::NUR_LESEN);
+            return QString::from(nex_core::sprache::t(nex_core::apfel::NUR_LESEN));
         }
         let r = metadaten::bewertung_setzen(Path::new(&pfad.to_string()), wert.clamp(0, 10) as u8);
         fehler(r)
@@ -57,7 +57,7 @@ impl qobject::Metadaten {
     }
     pub fn kommentar_setzen(&self, pfad: &QString, text: &QString) -> QString {
         if nex_core::apfel::geschuetzt(Path::new(&pfad.to_string())) {
-            return QString::from(nex_core::apfel::NUR_LESEN);
+            return QString::from(nex_core::sprache::t(nex_core::apfel::NUR_LESEN));
         }
         fehler(metadaten::kommentar_setzen(Path::new(&pfad.to_string()), &text.to_string()))
     }

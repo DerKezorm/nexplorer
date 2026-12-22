@@ -20,7 +20,7 @@ Gruppe {
     Component.onCompleted: auffrischen()
     onVisibleChanged: if (visible) auffrischen()
 
-    titel: "Feste Ordner beim Öffnen und Speichern"
+    titel: qsTr("Feste Ordner beim Öffnen und Speichern")
 
     QQC2.Label {
         Layout.fillWidth: true
@@ -31,8 +31,10 @@ Gruppe {
         font: gruppe.liste.length > 0 ? Kirigami.Theme.smallFont : Kirigami.Theme.defaultFont
         opacity: 0.7
         text: gruppe.fehler || (gruppe.liste.length > 0
-              ? "Hier beginnt der Dialog dieser Programme immer. Speichern sie eine schon offene Datei, beginnt er neben ihr."
-              : "Noch keine. Die Nadel oben im Öffnen- und Speichern-Dialog legt für das Programm, das ihn zeigt, einen Ordner fest.")
+              ? qsTr("Hier beginnt der Dialog dieser Programme immer. Speichern sie eine schon offene Datei, beginnt "
+                     + "er neben ihr.")
+              : qsTr("Noch keine. Die Nadel oben im Öffnen- und Speichern-Dialog legt für das Programm, das ihn zeigt, "
+                     + "einen Ordner fest."))
     }
     Repeater {
         model: gruppe.liste
@@ -49,7 +51,8 @@ Gruppe {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
-                    text: zeile.modelData.name + (zeile.modelData.speichern ? " · Speichern" : " · Öffnen")
+                    text: (zeile.modelData.speichern ? qsTr("%1 · Speichern")
+                                                     : qsTr("%1 · Öffnen")).arg(zeile.modelData.name)
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
@@ -62,7 +65,7 @@ Gruppe {
             }
             Symbolknopf {
                 icon.source: "image://symbol/x"
-                beschriftung: "Entfernen"
+                beschriftung: qsTr("Entfernen")
                 onClicked: {
                     gruppe.fehler = Dateiwahl.festSetzen(zeile.modelData.programm, zeile.modelData.speichern, "")
                     gruppe.auffrischen()

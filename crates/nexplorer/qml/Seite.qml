@@ -70,19 +70,21 @@ FocusScope {
     // Während einer Suche steht über der Liste, wo gesucht wird und mit welchen Regeln (Suchregeln.qml). Die Wörter kommen
     // aus dem Suchfeld, die Regeln stehen als Kriterien im Suchtext (`art:bilder geaendert:7t`, nex-core suche.rs), so
     // dass der Suchtext allein alles sagt und ein intelligenter Ordner nur ihn und den Ort speichert.
-    readonly property var zeitWerte: [["heute", "heute"], ["gestern", "gestern"], ["7t", "in den letzten 7 Tagen"],
-                                      ["30t", "in den letzten 30 Tagen"], ["1j", "im letzten Jahr"],
-                                      [">1j", "vor mehr als einem Jahr"]]
+    readonly property var zeitWerte: [["heute", qsTr("heute")], ["gestern", qsTr("gestern")],
+                                      ["7t", zeitraum("letzte", 7, "t")], ["30t", zeitraum("letzte", 30, "t")],
+                                      ["1j", zeitraum("letzte", 1, "j")], [">1j", zeitraum("aelter", 1, "j")]]
     readonly property var regelArten: [
-        { id: "art", name: "Art", werte: [["bilder", "Bilder"], ["videos", "Videos"], ["musik", "Musik"],
-            ["dokumente", "Dokumente"], ["pdf", "PDF"], ["tabellen", "Tabellen"], ["praesentationen", "Präsentationen"],
-            ["archive", "Archive"], ["code", "Code"], ["ordner", "Ordner"]] },
-        { id: "geaendert", name: "Zuletzt geändert", werte: zeitWerte },
-        { id: "erstellt", name: "Erstellt", werte: zeitWerte },
-        { id: "groesse", name: "Größe", werte: [[">1mb", "größer als 1 MB"], [">10mb", "größer als 10 MB"],
-            [">100mb", "größer als 100 MB"], [">1gb", "größer als 1 GB"], ["<100kb", "kleiner als 100 KB"],
-            ["<1mb", "kleiner als 1 MB"]] },
-        { id: "schlagwort", name: "Schlagwort", werte: marken.map(m => [m, m]) }
+        { id: "art", name: qsTr("Art"), werte: [["bilder", qsTr("Bilder")], ["videos", qsTr("Videos")],
+            ["musik", qsTr("Musik")], ["dokumente", qsTr("Dokumente")], ["pdf", "PDF"], ["tabellen", qsTr("Tabellen")],
+            ["praesentationen", qsTr("Präsentationen")], ["archive", qsTr("Archive")], ["code", qsTr("Code")],
+            ["ordner", qsTr("Ordner", "mehrere")]] },
+        { id: "geaendert", name: qsTr("Zuletzt geändert"), werte: zeitWerte },
+        { id: "erstellt", name: qsTr("Erstellt"), werte: zeitWerte },
+        { id: "groesse", name: qsTr("Größe"), werte: [[">1mb", qsTr("größer als %1").arg("1 MB")],
+            [">10mb", qsTr("größer als %1").arg("10 MB")], [">100mb", qsTr("größer als %1").arg("100 MB")],
+            [">1gb", qsTr("größer als %1").arg("1 GB")], ["<100kb", qsTr("kleiner als %1").arg("100 KB")],
+            ["<1mb", qsTr("kleiner als %1").arg("1 MB")]] },
+        { id: "schlagwort", name: qsTr("Schlagwort"), werte: marken.map(m => [m, m]) }
     ]
     readonly property var marken: { Schlagworte.stand; return JSON.parse(Schlagworte.liste()).map(m => m.name) }
     // Offen ohne Suche: „Neuer intelligenter Ordner“, noch ohne Regel
@@ -168,48 +170,66 @@ FocusScope {
             teile.push("modus:oder")
         return teile.join(" ")
     }
+    // „in den letzten 7 Tagen“ (`letzte`), „vor mehr als einem Jahr“ (`aelter`)
+    function zeitraum(b, n, einheit) {
+        if (b === "aelter") {
+            switch (einheit) {
+            case "h": return qsTr("vor mehr als einer Stunde|vor mehr als %Ln Stunden", "", n)
+            case "w": return qsTr("vor mehr als einer Woche|vor mehr als %Ln Wochen", "", n)
+            case "m": return qsTr("vor mehr als einem Monat|vor mehr als %Ln Monaten", "", n)
+            case "j": return qsTr("vor mehr als einem Jahr|vor mehr als %Ln Jahren", "", n)
+            }
+            return qsTr("vor mehr als einem Tag|vor mehr als %Ln Tagen", "", n)
+        }
+        switch (einheit) {
+        case "h": return qsTr("in der letzten Stunde|in den letzten %Ln Stunden", "", n)
+        case "w": return qsTr("in der letzten Woche|in den letzten %Ln Wochen", "", n)
+        case "m": return qsTr("im letzten Monat|in den letzten %Ln Monaten", "", n)
+        case "j": return qsTr("im letzten Jahr|in den letzten %Ln Jahren", "", n)
+        }
+        return qsTr("im letzten Tag|in den letzten %Ln Tagen", "", n)
+    }
     // Eine Regel in Worten: „Endung pdf, docx“, „mindestens 3 Sterne“, „geändert vor dem 31.01.2026“
     function regelText(r) {
-        const zeit = (n, e, genitiv) => {
-            const eins = { h: ["einer Stunde", "der letzten Stunde"], t: ["einem Tag", "dem letzten Tag"],
-                           w: ["einer Woche", "der letzten Woche"], m: ["einem Monat", "dem letzten Monat"],
-                           j: ["einem Jahr", "dem letzten Jahr"] }[e] || ["", ""]
-            const viele = { h: "Stunden", t: "Tagen", w: "Wochen", m: "Monaten", j: "Jahren" }[e] || ""
-            return n === "1" ? eins[genitiv ? 1 : 0] : n + " " + viele
-        }
-        const datum = d => { const m = d.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + "." + m[2] + "." + m[1] : d }
+        const zahl = r.w.replace(",", Qt.locale().decimalPoint)
         switch (r.m) {
-        case "name": return "Name " + (r.b === "beginnt" ? "beginnt mit" : "enthält") + " „" + r.w + "“"
-        case "inhalt": return "Inhalt enthält „" + r.w + "“"
-        case "art": return "Art " + wertName("art", r.w)
-        case "endung": return "Endung " + r.w
-        case "bewertung": return (r.b === "ab" ? "mindestens " : r.b === "bis" ? "höchstens " : "") + r.w
-                                 + (r.w === "1" ? " Stern" : " Sterne")
-        case "groesse": return (r.b === "kleiner" ? "kleiner als " : "größer als ") + r.w + " " + r.e
-        case "schlagwort": return (r.b === "hatnicht" ? "ohne Schlagwort „" : "Schlagwort „") + r.w + "“"
+        case "name": return (r.b === "beginnt" ? qsTr("Name beginnt mit „%1“") : qsTr("Name enthält „%1“")).arg(r.w)
+        case "inhalt": return qsTr("Inhalt enthält „%1“").arg(r.w)
+        case "art": return qsTr("Art %1").arg(wertName("art", r.w))
+        case "endung": return qsTr("Endung %1").arg(r.w)
+        case "bewertung":
+            if (r.w === "1")
+                return r.b === "ab" ? qsTr("mindestens 1 Stern") : r.b === "bis" ? qsTr("höchstens 1 Stern")
+                                                                  : qsTr("1 Stern")
+            return (r.b === "ab" ? qsTr("mindestens %1 Sterne") : r.b === "bis" ? qsTr("höchstens %1 Sterne")
+                                                                                : qsTr("%1 Sterne")).arg(zahl)
+        case "groesse":
+            return (r.b === "kleiner" ? qsTr("kleiner als %1") : qsTr("größer als %1")).arg(zahl + " " + r.e)
+        case "schlagwort":
+            return (r.b === "hatnicht" ? qsTr("ohne Schlagwort „%1“") : qsTr("Schlagwort „%1“")).arg(r.w)
         }
-        const name = { geaendert: "geändert", erstellt: "erstellt", geoeffnet: "zuletzt geöffnet" }[r.m] || r.m
-        switch (r.b) {
-        case "heute": return name + " heute"
-        case "gestern": return name + " gestern"
-        case "letzte": return name + (r.w === "1" ? " in " : " in den letzten ") + zeit(r.w, r.e, true)
-        case "aelter": return name + " vor mehr als " + zeit(r.w, r.e, false)
-        case "nach": return name + " nach dem " + datum(r.w)
-        case "vor": return name + " vor dem " + datum(r.w)
-        }
-        return r.t
+        const d = r.w.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+        const datum = d ? qsTr("dd.MM.yyyy").replace("yyyy", d[1]).replace("MM", d[2]).replace("dd", d[3]) : r.w
+        const wann = r.b === "heute" ? qsTr("heute") : r.b === "gestern" ? qsTr("gestern")
+                   : r.b === "letzte" || r.b === "aelter" ? zeitraum(r.b, Number(r.w), r.e)
+                   : r.b === "nach" ? qsTr("nach dem %1").arg(datum)
+                   : r.b === "vor" ? qsTr("vor dem %1").arg(datum) : ""
+        const satz = { geaendert: qsTr("geändert %1"), erstellt: qsTr("erstellt %1"),
+                       geoeffnet: qsTr("zuletzt geöffnet %1") }[r.m]
+        return wann && satz ? satz.arg(wann) : r.t
     }
     // Lesbar: „Bilder · zuletzt geändert in den letzten 7 Tagen · Name enthält „Urlaub““
     function beschreibung(text) {
         const z = zerlegen(text)
         const teile = z.regeln.map(r => r.art === "art" ? wertName("art", r.wert)
-                                       : r.art === "schlagwort" ? "Schlagwort „" + r.wert + "“"
+                                       : r.art === "schlagwort" ? qsTr("Schlagwort „%1“").arg(r.wert)
                                        : r.art === "groesse" ? wertName("groesse", r.wert)
-                                       : regelArt(r.art).name + " " + wertName(r.art, r.wert))
+                                       : (r.art === "erstellt" ? qsTr("Erstellt %1") : qsTr("Zuletzt geändert %1"))
+                                           .arg(wertName(r.art, r.wert)))
         for (const r of z.weitere)
             teile.push(regelText(r))
         if (z.woerter)
-            teile.unshift((z.imInhalt ? "Inhalt enthält „" : "Name enthält „") + z.woerter + "“")
+            teile.unshift((z.imInhalt ? qsTr("Inhalt enthält „%1“") : qsTr("Name enthält „%1“")).arg(z.woerter))
         return teile.join(" · ")
     }
     // Ein kurzer Name für einen neuen intelligenten Ordner
@@ -224,7 +244,7 @@ FocusScope {
     }
     function ortsName(o) {
         const heim = ordnermodell.heim
-        return o === heim ? "Persönlicher Ordner" : o === "/" ? "root" : o.split("/").pop()
+        return o === heim ? qsTr("Persönlicher Ordner") : o === "/" ? "root" : o.split("/").pop()
     }
 
     function suchenMit(w, regeln, inhalt) {
@@ -333,7 +353,7 @@ FocusScope {
     property bool nexpaperWartet: false
     function anNexpaper(pfade) {
         if (Nexpaper.laeuft) {
-            meldung("Nach nexpaper läuft schon eine Übertragung. Warte, bis sie fertig ist.")
+            meldung(qsTr("Nach nexpaper läuft schon eine Übertragung. Warte, bis sie fertig ist."))
             return
         }
         nexpaperWartet = true
@@ -346,7 +366,7 @@ FocusScope {
                 return
             seite.nexpaperWartet = false
             if (fehler)
-                seite.gescheitert("Nicht angekommen: " + fehler + (text ? " " + text : ""))
+                seite.gescheitert(qsTr("Nicht angekommen: %1").arg(text ? fehler + " " + text : fehler))
             else
                 seite.meldung(text)
         }
@@ -366,7 +386,7 @@ FocusScope {
         target: ordnermodell
         function onSchubladeAuftrag(art, ort, pfade) {
             if (Nextrans.laeuft) {
-                seite.meldung("Mit nextrans läuft schon eine Übertragung. Warte, bis sie fertig ist.")
+                seite.meldung(qsTr("Mit nextrans läuft schon eine Übertragung. Warte, bis sie fertig ist."))
                 return
             }
             seite.nextransWartet = true
@@ -385,11 +405,12 @@ FocusScope {
             if (!seite.nextransWartet)
                 return
             seite.nextransWartet = false
-            const wieviel = anzahl === 1 ? "Eine Datei" : anzahl + " Dateien"
             if (fehler === "")
-                seite.meldung(wieviel + " in die Schublade gelegt.")
+                seite.meldung(qsTr("Eine Datei in die Schublade gelegt."
+                                   + "|%Ln Dateien in die Schublade gelegt.", "", anzahl))
             else
-                seite.gescheitert("nextrans: " + fehler + (anzahl > 0 ? " " + wieviel + " sind angekommen." : ""))
+                seite.gescheitert("nextrans: " + fehler + (anzahl > 0
+                    ? " " + qsTr("Eine Datei ist angekommen.|%Ln Dateien sind angekommen.", "", anzahl) : ""))
         }
         function onGeholt(fehler, zweck, pfade) {
             if (!seite.nextransWartet)
@@ -406,9 +427,12 @@ FocusScope {
                     ordnermodell.oeffnen(p)
                 return
             }
-            const ort = liste.length > 0 ? liste[0].slice(0, liste[0].lastIndexOf("/")) : ""
-            seite.meldung((liste.length === 1 ? "„" + liste[0].split("/").pop() + "“" : liste.length + " Elemente")
-                          + " heruntergeladen nach " + ort.replace(ordnermodell.heim, "~") + ".")
+            const ort = (liste.length > 0 ? liste[0].slice(0, liste[0].lastIndexOf("/")) : "")
+                .replace(ordnermodell.heim, "~")
+            seite.meldung(liste.length === 1
+                ? Sprache.fuellen(qsTr("„%1“ heruntergeladen nach %2."), [liste[0].split("/").pop(), ort])
+                : qsTr("1 Element heruntergeladen nach %1.|%Ln Elemente heruntergeladen nach %1.", "", liste.length)
+                    .arg(ort))
         }
     }
 
@@ -465,7 +489,7 @@ FocusScope {
                     opacity: seite.aktiv ? 1 : 0.55
                     Symbolknopf {
                         icon.source: "image://symbol/chevron-left"
-                        beschriftung: "Zurück"
+                        beschriftung: qsTr("Zurück")
                         kuerzel: "Alt+Links"
                         focusPolicy: Qt.NoFocus
                         enabled: ordnermodell.vorher
@@ -473,7 +497,7 @@ FocusScope {
                     }
                     Symbolknopf {
                         icon.source: "image://symbol/chevron-right"
-                        beschriftung: "Vor"
+                        beschriftung: qsTr("Vor")
                         kuerzel: "Alt+Rechts"
                         focusPolicy: Qt.NoFocus
                         enabled: ordnermodell.nachher
@@ -481,7 +505,7 @@ FocusScope {
                     }
                     Symbolknopf {
                         icon.source: "image://symbol/arrow-up"
-                        beschriftung: "Übergeordneter Ordner"
+                        beschriftung: qsTr("Übergeordneter Ordner")
                         kuerzel: "Alt+Hoch"
                         focusPolicy: Qt.NoFocus
                         enabled: ordnermodell.ordner !== "/" && !ordnermodell.papierkorb
@@ -526,10 +550,10 @@ FocusScope {
             visible: ordnermodell.suche !== "" && ordnermodell.namen_stand !== ""
             type: Kirigami.MessageType.Information
             icon.source: "image://symbol/file-clock"
-            text: "Aus den gemerkten Dateinamen. Stand: " + ordnermodell.namen_stand
+            text: qsTr("Aus den gemerkten Dateinamen. Stand: %1").arg(ordnermodell.namen_stand)
             actions: [
                 Kirigami.Action {
-                    text: "Jetzt genau suchen"
+                    text: qsTr("Jetzt genau suchen")
                     icon.source: "image://symbol/search"
                     onTriggered: ordnermodell.genauSuchen()
                 }
@@ -543,10 +567,11 @@ FocusScope {
             visible: ordnermodell.admin
             type: Kirigami.MessageType.Warning
             icon.source: "image://symbol/shield-user"
-            text: "Als Administrator geöffnet, nur zum Ansehen. Dateien öffnen Programme hier mit deinen eigenen Rechten."
+            text: qsTr("Als Administrator geöffnet, nur zum Ansehen. "
+                       + "Dateien öffnen Programme hier mit deinen eigenen Rechten.")
             actions: [
                 Kirigami.Action {
-                    text: "Beenden"
+                    text: qsTr("Beenden", "Administrator")
                     icon.source: "image://symbol/log-out"
                     onTriggered: ordnermodell.adminBeenden()
                 }
@@ -565,21 +590,25 @@ FocusScope {
             readonly property string schubladenZeile: {
                 const i = seite.schubladeInfo
                 const titel = ordnermodell.schublade_name || (i ? i.name : "")
-                const name = titel ? "Schublade „" + titel + "“" : "Schublade " + ordnermodell.schublade
+                const nummer = ordnermodell.schublade
+                const name = titel ? qsTr("Schublade „%1“").arg(titel) : qsTr("Schublade %1").arg(nummer)
                 if (!i)
-                    return name + (ordnermodell.schublade_recht === "read" ? ", nur zum Lesen" : "")
-                return name + (i.eigen ? "" : " von " + i.besitzer) + " · " + i.ablauf
-                       + (i.recht === "read" ? " · nur zum Lesen" : " · Hineinziehen oder Strg+V legt hinein")
+                    return ordnermodell.schublade_recht === "read" ? qsTr("%1, nur zum Lesen").arg(name) : name
+                const wessen = i.eigen ? name
+                    : titel ? Sprache.fuellen(qsTr("Schublade „%1“ von %2"), [titel, i.besitzer])
+                    : qsTr("Schublade %1 von %2").arg(nummer).arg(i.besitzer)
+                return [wessen, i.ablauf, i.recht === "read" ? qsTr("nur zum Lesen")
+                                                             : qsTr("Hineinziehen oder Strg+V legt hinein")].join(" · ")
             }
             actions: [
                 Kirigami.Action {
-                    text: "Link für Gäste kopieren"
+                    text: qsTr("Link für Gäste kopieren")
                     icon.source: "image://symbol/link"
                     visible: ordnermodell.schublade_recht === "owner"
                     onTriggered: liste.gastlinkKopieren()
                 },
                 Kirigami.Action {
-                    text: "In nextrans öffnen"
+                    text: qsTr("In nextrans öffnen")
                     icon.source: "image://symbol/external-link"
                     onTriggered: Qt.openUrlExternally(Nextrans.schubladeAdresse(ordnermodell.schublade))
                 }
@@ -593,13 +622,15 @@ FocusScope {
             visible: Nextrans.laeuft && seite.nextransWartet
             type: Kirigami.MessageType.Information
             icon.source: "image://symbol/" + (Nextrans.richtung === "hoch" ? "upload" : "download")
-            text: Darstellung.klartext((Nextrans.richtung === "hoch" ? "Lädt nach nextrans hoch: " : "Lädt von nextrans herunter: ")
-                  + (Nextrans.datei || "…")
-                  + (Nextrans.gesamt > 0 ? " · " + Math.floor(100 * Nextrans.gesendet / Nextrans.gesamt) + " % von "
-                     + Qt.locale().formattedDataSize(Nextrans.gesamt, 1, Locale.DataSizeSIFormat) : ""))
+            readonly property string wieWeit: Nextrans.gesamt > 0
+                ? " · " + qsTr("%1 % von %2").arg(Math.floor(100 * Nextrans.gesendet / Nextrans.gesamt))
+                            .arg(Qt.locale().formattedDataSize(Nextrans.gesamt, 1, Locale.DataSizeSIFormat)) : ""
+            text: Darstellung.klartext((Nextrans.richtung === "hoch" ? qsTr("Lädt nach nextrans hoch: %1")
+                                                                     : qsTr("Lädt von nextrans herunter: %1"))
+                                       .arg((Nextrans.datei || "…") + wieWeit))
             actions: [
                 Kirigami.Action {
-                    text: "Abbrechen"
+                    text: qsTr("Abbrechen")
                     icon.source: "image://symbol/x"
                     onTriggered: Nextrans.abbrechen()
                 }
@@ -617,15 +648,15 @@ FocusScope {
             visible: geraet !== null && still !== geraet.kennung
             type: Kirigami.MessageType.Information
             icon.source: "image://symbol/camera"
-            text: "Hier liegen Fotos. nexplorer kann sie nach Aufnahmedatum sortiert importieren."
+            text: qsTr("Hier liegen Fotos. nexplorer kann sie nach Aufnahmedatum sortiert importieren.")
             actions: [
                 Kirigami.Action {
-                    text: "Fotos importieren …"
+                    text: qsTr("Fotos importieren …")
                     icon.source: "image://symbol/import"
                     onTriggered: seite.fotosImportieren(fotohinweis.geraet)
                 },
                 Kirigami.Action {
-                    text: "Ausblenden"
+                    text: qsTr("Ausblenden")
                     icon.source: "image://symbol/x"
                     onTriggered: fotohinweis.still = fotohinweis.geraet.kennung
                 }
@@ -639,16 +670,17 @@ FocusScope {
             visible: ordnermodell.archiv !== ""
             type: Kirigami.MessageType.Information
             icon.source: "image://symbol/archive"
-            text: Darstellung.klartext("Archiv „" + ordnermodell.archiv.slice(ordnermodell.archiv.lastIndexOf("/") + 1)
-                  + "“, nur zum Lesen. Kopieren und Herausziehen geht; zum Ändern erst entpacken.")
+            text: Darstellung.klartext(qsTr("Archiv „%1“, nur zum Lesen. Kopieren und Herausziehen geht; "
+                                            + "zum Ändern erst entpacken.")
+                                       .arg(ordnermodell.archiv.slice(ordnermodell.archiv.lastIndexOf("/") + 1)))
             actions: [
                 Kirigami.Action {
-                    text: "Entpacken"
+                    text: qsTr("Entpacken")
                     icon.source: "image://symbol/package-open"
                     onTriggered: ordnermodell.entpacken([ordnermodell.archiv], "")
                 },
                 Kirigami.Action {
-                    text: "Schließen"
+                    text: qsTr("Schließen")
                     icon.source: "image://symbol/x"
                     onTriggered: ordnermodell.archivVerlassen()
                 }
@@ -661,10 +693,11 @@ FocusScope {
             Layout.margins: Kirigami.Units.smallSpacing
             visible: ordnermodell.netzkorb_von !== "" && !seite.netzwerkOffen
             type: Kirigami.MessageType.Information
-            text: Darstellung.klartext("Papierkorb von „" + ordnermodell.netzkorb_von + "“. Gelöschtes liegt hier im selben Ordner wie vorher.")
+            text: Darstellung.klartext(qsTr("Papierkorb von „%1“. Gelöschtes liegt hier im selben Ordner wie vorher.")
+                                       .arg(ordnermodell.netzkorb_von))
             actions: [
                 Kirigami.Action {
-                    text: "Auswahl zurücklegen"
+                    text: qsTr("Auswahl zurücklegen")
                     icon.source: "image://symbol/undo-2"
                     enabled: liste.auswahlAnzahl > 0
                     onTriggered: liste.zuruecklegen()
@@ -687,10 +720,10 @@ FocusScope {
             visible: Nexpaper.laeuft && seite.nexpaperWartet
             type: Kirigami.MessageType.Information
             icon.source: "image://symbol/upload"
-            text: "Schickt an nexpaper: " + Math.round(Nexpaper.anteil * 100) + " %"
+            text: qsTr("Schickt an nexpaper: %1 %").arg(Math.round(Nexpaper.anteil * 100))
             actions: [
                 Kirigami.Action {
-                    text: "Abbrechen"
+                    text: qsTr("Abbrechen")
                     icon.source: "image://symbol/x"
                     onTriggered: Nexpaper.abbrechen()
                 }
@@ -704,11 +737,13 @@ FocusScope {
             visible: ordnermodell.langsam
             type: Kirigami.MessageType.Warning
             text: ordnermodell.schublade > 0
-                  ? "nextrans antwortet nicht. nexplorer wartet bis zu 20 Sekunden; du kannst inzwischen woanders hingehen."
-                  : "Das Laufwerk antwortet nicht. nexplorer wartet weiter; du kannst inzwischen woanders hingehen."
+                  ? qsTr("nextrans antwortet nicht. nexplorer wartet bis zu 20 Sekunden; "
+                         + "du kannst inzwischen woanders hingehen.")
+                  : qsTr("Das Laufwerk antwortet nicht. nexplorer wartet weiter; "
+                         + "du kannst inzwischen woanders hingehen.")
             actions: [
                 Kirigami.Action {
-                    text: "Zurück"
+                    text: qsTr("Zurück")
                     icon.source: "image://symbol/chevron-left"
                     enabled: ordnermodell.vorher
                     onTriggered: ordnermodell.zurueck()
@@ -790,8 +825,8 @@ FocusScope {
 
             Symbolknopf {
                 icon.source: ordnermodell.filter_fest ? "image://symbol/lock" : "image://symbol/lock-open"
-                beschriftung: ordnermodell.filter_fest ? "Filter bleibt beim Ordnerwechsel stehen"
-                                                       : "Filter beim Ordnerwechsel behalten"
+                beschriftung: ordnermodell.filter_fest ? qsTr("Filter bleibt beim Ordnerwechsel stehen")
+                                                       : qsTr("Filter beim Ordnerwechsel behalten")
                 checkable: true
                 checked: ordnermodell.filter_fest
                 onToggled: ordnermodell.filter_fest = checked
@@ -799,8 +834,9 @@ FocusScope {
             Kirigami.SearchField {
                 id: filterFeld
                 Layout.fillWidth: true
-                placeholderText: ["Filtern nach Namen …", "Filtern mit Muster, etwa *.pdf …",
-                                  "Filtern mit regulärem Ausdruck …"][seite.einstellungen.filterArt] || "Filtern nach Namen …"
+                placeholderText: seite.einstellungen.filterArt === 1 ? qsTr("Filtern mit Muster, etwa *.pdf …")
+                               : seite.einstellungen.filterArt === 2 ? qsTr("Filtern mit regulärem Ausdruck …")
+                               : qsTr("Filtern nach Namen …")
                 // Ein ungültiger Ausdruck: roter Rand, die Liste bleibt ungefiltert
                 Rectangle {
                     anchors.fill: parent
@@ -824,32 +860,35 @@ FocusScope {
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 18
                 elide: Text.ElideRight
                 text: ordnermodell.filter_fehler !== "" ? ordnermodell.filter_fehler
-                    : ordnermodell.ordneranzahl + ordnermodell.dateianzahl === 0 ? "Nichts passt"
-                    : (ordnermodell.ordneranzahl + ordnermodell.dateianzahl) + " passend"
+                    : ordnermodell.ordneranzahl + ordnermodell.dateianzahl === 0 ? qsTr("Nichts passt")
+                    : qsTr("1 passend|%Ln passend", "", ordnermodell.ordneranzahl + ordnermodell.dateianzahl)
                 color: ordnermodell.filter_fehler !== "" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
                 opacity: ordnermodell.filter_fehler !== "" ? 1 : 0.7
             }
             Symbolknopf {
                 icon.source: "image://symbol/case-sensitive"
-                beschriftung: "Groß- und Kleinschreibung beachten"
+                beschriftung: qsTr("Groß- und Kleinschreibung beachten")
                 checkable: true
                 checked: seite.einstellungen.filterGross
                 onToggled: seite.einstellungen.filterGross = checked
             }
             QQC2.ComboBox {
                 id: filterArt
-                model: ["Einfacher Text", "Muster mit * und ?", "Regulärer Ausdruck"]
+                model: [qsTr("Einfacher Text"), qsTr("Muster mit * und ?"), qsTr("Regulärer Ausdruck")]
                 currentIndex: seite.einstellungen.filterArt
                 onActivated: i => seite.einstellungen.filterArt = i
-                QQC2.ToolTip.text: currentIndex === 1 ? "* steht für beliebig viele Zeichen, ? für eines, [abc] für eines davon; das Muster gilt für den ganzen Namen"
-                                 : currentIndex === 2 ? "Wird im Namen gesucht, etwa \\d{4} für vier Ziffern oder ^IMG für Namen, die so beginnen"
-                                 : "Zeigt alle Namen, in denen der Text vorkommt"
+                QQC2.ToolTip.text: currentIndex === 1 ? qsTr("* steht für beliebig viele Zeichen, ? für eines, "
+                                                             + "[abc] für eines davon; "
+                                                             + "das Muster gilt für den ganzen Namen")
+                                 : currentIndex === 2 ? qsTr("Wird im Namen gesucht, etwa \\d{4} für vier Ziffern "
+                                                             + "oder ^IMG für Namen, die so beginnen")
+                                 : qsTr("Zeigt alle Namen, in denen der Text vorkommt")
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
             Symbolknopf {
                 icon.source: "image://symbol/x"
-                beschriftung: "Filter schließen"
+                beschriftung: qsTr("Filter schließen")
                 kuerzel: "Esc"
                 onClicked: seite.filterUmschalten()
             }

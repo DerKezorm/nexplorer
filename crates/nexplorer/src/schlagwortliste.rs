@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use nex_core::{schlagworte, suche};
+use nex_core::{merk, schlagworte, sprache, suche, t};
 use serde_json::{json, Value};
 
 #[cxx_qt::bridge]
@@ -71,14 +71,14 @@ pub mod qobject {
 
 /// Die Farben zur Auswahl, wie Breeze sie verwendet
 const FARBEN: [(&str, &str); 8] = [
-    ("Rot", "#da4453"),
-    ("Orange", "#f67400"),
-    ("Gelb", "#f4b400"),
-    ("Grün", "#27ae60"),
-    ("Türkis", "#1abc9c"),
-    ("Blau", "#3daee9"),
-    ("Lila", "#9b59b6"),
-    ("Grau", "#7f8c8d"),
+    (merk!("Rot"), "#da4453"),
+    (merk!("Orange"), "#f67400"),
+    (merk!("Gelb"), "#f4b400"),
+    (merk!("Grün"), "#27ae60"),
+    (merk!("Türkis"), "#1abc9c"),
+    (merk!("Blau"), "#3daee9"),
+    (merk!("Lila"), "#9b59b6"),
+    (merk!("Grau"), "#7f8c8d"),
 ];
 const GRAU: &str = "#7f8c8d";
 
@@ -181,7 +181,7 @@ impl qobject::Schlagworte {
     }
 
     pub fn farben(&self) -> QString {
-        let werte: Vec<Value> = FARBEN.iter().map(|(n, f)| json!({ "name": n, "farbe": f })).collect();
+        let werte: Vec<Value> = FARBEN.iter().map(|&(n, f)| json!({ "name": sprache::t(n), "farbe": f })).collect();
         QString::from(Value::Array(werte).to_string().as_str())
     }
 
@@ -191,9 +191,9 @@ impl qobject::Schlagworte {
         let text = if name.is_empty() {
             ""
         } else if name.contains(',') {
-            "Ein Schlagwort darf kein Komma enthalten."
+            t!("Ein Schlagwort darf kein Komma enthalten.")
         } else if self.liste.iter().any(|s| suche::falten(&s.name) == suche::falten(name)) {
-            "Dieses Schlagwort gibt es schon."
+            t!("Dieses Schlagwort gibt es schon.")
         } else {
             ""
         };
@@ -205,7 +205,7 @@ impl qobject::Schlagworte {
         let fehler = self.pruefen(name);
         let text = name.to_string().trim().to_string();
         if !fehler.is_empty() || text.is_empty() {
-            return if fehler.is_empty() { QString::from("Bitte einen Namen eingeben.") } else { fehler };
+            return if fehler.is_empty() { QString::from(t!("Bitte einen Namen eingeben.")) } else { fehler };
         }
         let farbe = match farbe.to_string() {
             f if farbe_gueltig(&f) => f,
@@ -245,7 +245,7 @@ impl qobject::Schlagworte {
         let neu_text = neu.to_string().trim().to_string();
         let Some(i) = self.stelle(&alt.to_string()) else { return QString::default() };
         if neu_text.is_empty() {
-            return QString::from("Bitte einen Namen eingeben.");
+            return QString::from(t!("Bitte einen Namen eingeben."));
         }
         // Nur Groß- und Kleinschreibung zu ändern ist erlaubt
         let fehler = if suche::falten(&neu_text) == suche::falten(&alt.to_string()) { QString::default() } else { self.pruefen(neu) };

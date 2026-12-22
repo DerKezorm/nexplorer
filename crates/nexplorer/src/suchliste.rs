@@ -7,7 +7,7 @@ use std::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use nex_core::suche;
+use nex_core::{suche, t};
 use serde_json::{json, Value};
 
 #[cxx_qt::bridge]
@@ -32,6 +32,9 @@ pub mod qobject {
         /// Reihenfolge
         #[qinvokable]
         fn liste(self: &Suchen) -> QString;
+        /// Der Suchtext zum Zeigen, in der Sprache der Oberfläche
+        #[qinvokable]
+        fn anzeige(self: &Suchen, text: &QString) -> QString;
         /// Ein Suchtext als Regeln (JSON: woerter, orte, oder, regeln mit m, b, w, e und t, ihrem Wort im Text)
         #[qinvokable]
         fn regeln(self: &Suchen, text: &QString) -> QString;
@@ -136,11 +139,11 @@ fn sichern(datei: &Path, liste: &[Suche]) {
 fn pruefen(liste: &[Suche], name: &str, alt: &str) -> Option<&'static str> {
     let name = name.trim();
     if name.is_empty() {
-        return Some("Bitte einen Namen eingeben.");
+        return Some(t!("Bitte einen Namen eingeben."));
     }
     let gefaltet = suche::falten(name);
     let doppelt = liste.iter().any(|s| s.name != alt && suche::falten(&s.name) == gefaltet);
-    doppelt.then_some("Einen intelligenten Ordner mit diesem Namen gibt es schon.")
+    doppelt.then_some(t!("Einen intelligenten Ordner mit diesem Namen gibt es schon."))
 }
 
 pub struct SuchenRust {
@@ -170,6 +173,10 @@ impl qobject::Suchen {
     pub fn liste(&self) -> QString {
         let werte: Vec<Value> = self.liste.iter().map(Suche::json).collect();
         QString::from(Value::Array(werte).to_string().as_str())
+    }
+
+    pub fn anzeige(&self, text: &QString) -> QString {
+        QString::from(nex_core::suchregeln::anzeige(&text.to_string()).as_str())
     }
 
     pub fn regeln(&self, text: &QString) -> QString {
@@ -228,7 +235,7 @@ impl qobject::Suchen {
         }
         let (text, ordner) = (text.to_string().trim().to_string(), ordner.to_string());
         if text.is_empty() || !ordner.starts_with('/') {
-            return QString::from("Es gibt nichts zu suchen.");
+            return QString::from(t!("Es gibt nichts zu suchen."));
         }
         let symbol = Some(symbol.to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| SYMBOL.into());
         let farbe = Some(farbe.to_string()).filter(|f| farbe_gueltig(f)).unwrap_or_else(|| FARBE.into());
@@ -254,7 +261,7 @@ impl qobject::Suchen {
         }
         let (text, ordner) = (text.to_string().trim().to_string(), ordner.to_string());
         if text.is_empty() || !ordner.starts_with('/') {
-            return QString::from("Es gibt nichts zu suchen.");
+            return QString::from(t!("Es gibt nichts zu suchen."));
         }
         let mut r = self.as_mut().rust_mut();
         let s = &mut r.liste[i];

@@ -47,7 +47,7 @@ QQC2.ApplicationWindow {
     minimumWidth: Kirigami.Units.gridUnit * 34
     minimumHeight: Kirigami.Units.gridUnit * 20
     color: Kirigami.Theme.backgroundColor
-    title: (geaendert ? "● " : "") + (original ? name(original) : "Neue PDF") + " — Seiten bearbeiten"
+    title: (geaendert ? "● " : "") + qsTr("%1 — Seiten bearbeiten").arg(original ? name(original) : qsTr("Neue PDF"))
 
     function name(p) {
         return p.split("/").pop()
@@ -70,7 +70,8 @@ QQC2.ApplicationWindow {
     function bearbeiten(pfade, alsNeue) {
         ordner = werk.ordner(pfade[0])
         original = alsNeue ? "" : pfade[0]
-        namensfeld.text = alsNeue ? (pfade.length === 1 ? name(pfade[0]).replace(/\.[^.]+$/, "") : "Zusammengefügt") : ""
+        namensfeld.text = alsNeue
+            ? (pfade.length === 1 ? name(pfade[0]).replace(/\.[^.]+$/, "") : qsTr("Zusammengefügt")) : ""
         gesichert = "[]"
         einfuegen(pfade, 0)
         show()
@@ -101,7 +102,7 @@ QQC2.ApplicationWindow {
                 continue
             }
             if (d.fehler) {
-                fehler.push("„" + d.name + "“: " + d.fehler)
+                fehler.push(Sprache.fuellen(qsTr("„%1“: %2"), [d.name, d.fehler]))
                 continue
             }
             // Qt merkt sich Seitenbilder unter der Adresse: Ohne den Anhang stünden nach dem Speichern die alten da
@@ -140,7 +141,8 @@ QQC2.ApplicationWindow {
                 // Anzeige und qpdf sind sich uneins: Dann wäre „Seite 3“ nicht dieselbe Seite. Lieber gar nicht speichern.
                 if (dokument.status === PdfDocument.Error || (dokument.status === PdfDocument.Ready && dokument.pageCount !== dokument.erwartet)) {
                     fenster.kaputt = true
-                    fenster.sagen("„" + dokument.datei + "“ ist beschädigt oder ungewöhnlich aufgebaut und lässt sich hier nicht bearbeiten.", true)
+                    fenster.sagen(qsTr("„%1“ ist beschädigt oder ungewöhnlich aufgebaut und lässt sich hier nicht "
+                        + "bearbeiten.").arg(dokument.datei), true)
                 }
             }
         }
@@ -219,7 +221,7 @@ QQC2.ApplicationWindow {
         if (!gewaehlte.length)
             return
         if (gewaehlte.length === stand.length) {
-            sagen("Eine PDF braucht mindestens eine Seite.", true)
+            sagen(qsTr("Eine PDF braucht mindestens eine Seite."), true)
             return
         }
         const stelle = stand.findIndex(e => auswahl[e.id])
@@ -294,7 +296,7 @@ QQC2.ApplicationWindow {
     function losSpeichern(seiten, erbt, ziel, ersetzen, haupt) {
         speichert = true
         speichertOriginal = haupt
-        sagen("Wird gespeichert …")
+        sagen(qsTr("Wird gespeichert …"))
         werk.speichern(plan(seiten, erbt), ziel, ersetzen)
     }
     function speichern() {
@@ -306,7 +308,7 @@ QQC2.ApplicationWindow {
             losSpeichern(stand, true, original, true, true)
         } else {
             if (!namensfeld.text.trim()) {
-                sagen("Die neue PDF braucht einen Namen.", true)
+                sagen(qsTr("Die neue PDF braucht einen Namen."), true)
                 namensfeld.forceActiveFocus()
                 return false
             }
@@ -316,13 +318,15 @@ QQC2.ApplicationWindow {
     }
     // Alles so, wie es hier steht, als zweite Datei daneben
     function alsKopie() {
-        losSpeichern(stand, true, ordner + "/" + dateiname(name(original).replace(/\.pdf$/i, "") + " (Kopie)"), false, false)
+        const kopie = qsTr("%1 (Kopie)").arg(name(original).replace(/\.pdf$/i, ""))
+        losSpeichern(stand, true, ordner + "/" + dateiname(kopie), false, false)
     }
     function auszugsname() {
         const einzig = gewaehlte.every(e => e.q === gewaehlte[0].q)
         // Die Nummern, wie sie hier stehen
         const nummern = stand.map((e, i) => auswahl[e.id] ? i + 1 : 0).filter(n => n > 0).join(",")
-        return werk.auszugsname(original || (einzig ? quellen[gewaehlte[0].q].name : dateiname(namensfeld.text || "Neue PDF")), nummern)
+        return werk.auszugsname(original || (einzig ? quellen[gewaehlte[0].q].name
+                                                    : dateiname(namensfeld.text || qsTr("Neue PDF"))), nummern)
     }
     function auszugSpeichern() {
         if (gewaehlte.length && !kaputt && !speichert)
@@ -336,7 +340,7 @@ QQC2.ApplicationWindow {
             return
         }
         if (!speichertOriginal) {
-            sagen("„" + name(pfad) + "“ liegt jetzt in „" + (name(werk.ordner(pfad)) || "/") + "“.")
+            sagen(Sprache.fuellen(qsTr("„%1“ liegt jetzt in „%2“."), [name(pfad), name(werk.ordner(pfad)) || "/"]))
             return
         }
         // Weiter mit der Datei, wie sie jetzt auf der Platte steht
@@ -356,7 +360,7 @@ QQC2.ApplicationWindow {
         gesichert = "[]"
         alte.forEach(q => q.dok.destroy())
         einfuegen([pfad], 0, passwort)
-        sagen("Gespeichert.")
+        sagen(qsTr("Gespeichert."))
     }
 
     onClosing: ereignis => {
@@ -371,11 +375,11 @@ QQC2.ApplicationWindow {
     Dialogfenster {
         id: frage
         transientParent: fenster
-        title: "Änderungen speichern?"
+        title: qsTr("Änderungen speichern?")
         preferredWidth: Kirigami.Units.gridUnit * 24
         customFooterActions: [
             Kirigami.Action {
-                text: "Verwerfen"
+                text: qsTr("Verwerfen")
                 onTriggered: {
                     frage.close()
                     fenster.gesichert = fenster.kurz(fenster.stand)
@@ -383,11 +387,11 @@ QQC2.ApplicationWindow {
                 }
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 onTriggered: frage.close()
             },
             Kirigami.Action {
-                text: "Speichern"
+                text: qsTr("Speichern")
                 enabled: !fenster.kaputt
                 onTriggered: {
                     frage.close()
@@ -399,16 +403,18 @@ QQC2.ApplicationWindow {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            text: fenster.original ? "Die Seiten von „" + fenster.name(fenster.original) + "“ sind geändert, aber noch nicht gespeichert."
-                                   : "Die neue PDF ist noch nicht gespeichert."
+            text: fenster.original ? qsTr("Die Seiten von „%1“ sind geändert, aber noch nicht gespeichert.")
+                                        .arg(fenster.name(fenster.original))
+                                   : qsTr("Die neue PDF ist noch nicht gespeichert.")
         }
     }
 
     QD.FileDialog {
         id: dateiwahl
-        title: "PDFs oder Bilder einfügen"
+        title: qsTr("PDFs oder Bilder einfügen")
         fileMode: QD.FileDialog.OpenFiles
-        nameFilters: ["PDFs und Bilder (*.pdf *.jpg *.jpeg *.png *.heic *.heif *.webp *.tif *.tiff *.avif *.jxl *.bmp *.gif)"]
+        nameFilters: [qsTr("PDFs und Bilder")
+                      + " (*.pdf *.jpg *.jpeg *.png *.heic *.heif *.webp *.tif *.tiff *.avif *.jxl *.bmp *.gif)"]
         onAccepted: fenster.einfuegen(selectedFiles.map(u => u.toString()), fenster.einfuegestelle())
     }
     // Hinter der letzten ausgewählten Seite, sonst am Ende
@@ -439,49 +445,49 @@ QQC2.ApplicationWindow {
             Symbolknopf {
                 mitText: true
                 icon.source: "image://symbol/file-plus"
-                beschriftung: "Einfügen …"
+                beschriftung: qsTr("Einfügen …", "Seiten")
                 enabled: !fenster.speichert
                 onClicked: dateiwahl.open()
             }
             Kirigami.Separator { Layout.fillHeight: true }
             Symbolknopf {
                 icon.source: "image://symbol/rotate-ccw"
-                beschriftung: "Nach links drehen"
+                beschriftung: qsTr("Nach links drehen")
                 kuerzel: "Strg+L"
                 enabled: fenster.gewaehlte.length > 0
                 onClicked: fenster.drehen(-90)
             }
             Symbolknopf {
                 icon.source: "image://symbol/rotate-cw"
-                beschriftung: "Nach rechts drehen"
+                beschriftung: qsTr("Nach rechts drehen")
                 kuerzel: "Strg+R"
                 enabled: fenster.gewaehlte.length > 0
                 onClicked: fenster.drehen(90)
             }
             Symbolknopf {
                 icon.source: "image://symbol/trash"
-                beschriftung: "Seiten löschen"
+                beschriftung: qsTr("Seiten löschen")
                 kuerzel: "Entf"
                 enabled: fenster.gewaehlte.length > 0
                 onClicked: fenster.loeschen()
             }
             Symbolknopf {
                 icon.source: "image://symbol/file-output"
-                beschriftung: "Auswahl als eigene PDF speichern"
+                beschriftung: qsTr("Auswahl als eigene PDF speichern")
                 enabled: fenster.gewaehlte.length > 0 && fenster.bereit && !fenster.kaputt
                 onClicked: fenster.auszugSpeichern()
             }
             Kirigami.Separator { Layout.fillHeight: true }
             Symbolknopf {
                 icon.source: "image://symbol/undo-2"
-                beschriftung: "Rückgängig"
+                beschriftung: qsTr("Rückgängig")
                 kuerzel: "Strg+Z"
                 enabled: fenster.vorher.length > 0 && !fenster.speichert
                 onClicked: fenster.rueckgaengig()
             }
             Symbolknopf {
                 icon.source: "image://symbol/redo-2"
-                beschriftung: "Wiederholen"
+                beschriftung: qsTr("Wiederholen")
                 kuerzel: "Strg+Umschalt+Z"
                 enabled: fenster.nachher.length > 0 && !fenster.speichert
                 onClicked: fenster.wiederholen()
@@ -489,7 +495,7 @@ QQC2.ApplicationWindow {
             Item { Layout.fillWidth: true }
             QQC2.Label {
                 visible: !fenster.original
-                text: "Name:"
+                text: qsTr("Name:")
             }
             QQC2.TextField {
                 id: namensfeld
@@ -501,14 +507,14 @@ QQC2.ApplicationWindow {
                 visible: fenster.original !== ""
                 mitText: true
                 icon.source: "image://symbol/copy-plus"
-                beschriftung: "Als Kopie"
+                beschriftung: qsTr("Als Kopie")
                 enabled: fenster.bereit && !fenster.kaputt
                 onClicked: fenster.alsKopie()
             }
             Symbolknopf {
                 mitText: true
                 icon.source: "image://symbol/save"
-                beschriftung: "Speichern"
+                beschriftung: qsTr("Speichern")
                 kuerzel: "Strg+S"
                 enabled: fenster.bereit && !fenster.kaputt && fenster.laden === 0 && (!fenster.original || fenster.geaendert)
                 onClicked: fenster.speichern()
@@ -527,7 +533,8 @@ QQC2.ApplicationWindow {
             Layout.margins: Kirigami.Units.smallSpacing
             visible: fenster.signiert && fenster.geaendert
             type: Kirigami.MessageType.Warning
-            text: "Diese PDF ist digital unterschrieben. Mit dem Speichern wird die Unterschrift ungültig; „Als Kopie“ lässt das Original, wie es ist."
+            text: qsTr("Diese PDF ist digital unterschrieben. Mit dem Speichern wird die Unterschrift ungültig; „Als "
+                + "Kopie“ lässt das Original, wie es ist.")
         }
         // Geschützte Dateien, eine nach der anderen
         RowLayout {
@@ -540,7 +547,7 @@ QQC2.ApplicationWindow {
                 elide: Text.ElideMiddle
                 textFormat: Text.PlainText
                 text: fenster.gesperrt.length ? (fenster.gesperrt[0].fehler ? fenster.gesperrt[0].fehler + " " : "")
-                                                + "Passwort für „" + fenster.gesperrt[0].name + "“:" : ""
+                                                + qsTr("Passwort für „%1“:").arg(fenster.gesperrt[0].name) : ""
             }
             QQC2.TextField {
                 id: passwortfeld
@@ -556,13 +563,13 @@ QQC2.ApplicationWindow {
             Symbolknopf {
                 mitText: true
                 icon.source: "image://symbol/lock-open"
-                beschriftung: "Öffnen"
+                beschriftung: qsTr("Öffnen")
                 enabled: passwortfeld.text !== ""
                 onClicked: passwortfeld.accepted()
             }
             Symbolknopf {
                 icon.source: "image://symbol/x"
-                beschriftung: "Diese Datei weglassen"
+                beschriftung: qsTr("Diese Datei weglassen")
                 onClicked: {
                     fenster.gesperrt = fenster.gesperrt.slice(1)
                     passwortfeld.text = ""
@@ -653,7 +660,7 @@ QQC2.ApplicationWindow {
                         width: raster.cellWidth
                         height: raster.cellHeight
                         Accessible.role: Accessible.ListItem
-                        Accessible.name: "Seite " + (index + 1)
+                        Accessible.name: qsTr("Seite %1").arg(index + 1)
 
                         Rectangle {
                             anchors.fill: parent
@@ -787,8 +794,9 @@ QQC2.ApplicationWindow {
                 width: parent.width - Kirigami.Units.gridUnit * 4
                 visible: fenster.stand.length === 0 && fenster.laden === 0 && !fenster.speichert
                 icon.source: "image://symbol/file-text"
-                text: fenster.gesperrt.length ? "Geschützte PDF" : "Keine Seiten"
-                explanation: fenster.gesperrt.length ? "Mit dem Passwort oben geht sie auf." : "PDFs oder Bilder hierher ziehen."
+                text: fenster.gesperrt.length ? qsTr("Geschützte PDF") : qsTr("Keine Seiten")
+                explanation: fenster.gesperrt.length ? qsTr("Mit dem Passwort oben geht sie auf.")
+                                                     : qsTr("PDFs oder Bilder hierher ziehen.")
             }
             QQC2.BusyIndicator {
                 anchors.centerIn: parent
@@ -850,7 +858,7 @@ QQC2.ApplicationWindow {
             }
             QQC2.Label {
                 Layout.alignment: Qt.AlignHCenter
-                text: "Seite " + (gross.stelle + 1) + " von " + fenster.stand.length
+                text: qsTr("Seite %1 von %2").arg(gross.stelle + 1).arg(fenster.stand.length)
             }
         }
     }
@@ -863,7 +871,8 @@ QQC2.ApplicationWindow {
                 Layout.leftMargin: Kirigami.Units.smallSpacing
                 text: {
                     const n = fenster.stand.length, g = fenster.gewaehlte.length
-                    return (n === 1 ? "1 Seite" : n + " Seiten") + (g ? ", " + g + " ausgewählt" : "")
+                    return qsTr("1 Seite|%Ln Seiten", "", n)
+                        + (g ? ", " + qsTr("1 ausgewählt|%Ln ausgewählt", "", g) : "")
                 }
             }
             QQC2.Label {
@@ -872,7 +881,8 @@ QQC2.ApplicationWindow {
                 textFormat: Text.PlainText
                 color: fenster.meldungIstFehler ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
                 opacity: fenster.meldungIstFehler ? 1 : 0.7
-                text: fenster.meldung || (fenster.gewaehlte.length ? "Ziehen: umsortieren, oder aus dem Fenster als eigene PDF. Leertaste: groß ansehen." : "")
+                text: fenster.meldung || (fenster.gewaehlte.length
+                      ? qsTr("Ziehen: umsortieren, oder aus dem Fenster als eigene PDF. Leertaste: groß ansehen.") : "")
                 HoverHandler { id: darueber }
                 QQC2.ToolTip.text: text
                 QQC2.ToolTip.visible: darueber.hovered && truncated
@@ -884,7 +894,7 @@ QQC2.ApplicationWindow {
                 to: Kirigami.Units.gridUnit * 28
                 value: fenster.kachel
                 onMoved: fenster.kachel = value
-                Accessible.name: "Größe der Seiten"
+                Accessible.name: qsTr("Größe der Seiten")
             }
         }
     }

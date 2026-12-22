@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use crate::beobachter::Beobachter;
 use crate::{halbfertig, schlagworte};
+use crate::tf;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Zeiten {
@@ -169,7 +170,7 @@ impl Nachtrag {
                         Err(e) => {
                             z.aufgegeben = true;
                             let name = z.pfad.file_name().unwrap_or_default().to_string_lossy();
-                            ausgang.fehler.push(format!("„{name}“: {}", crate::dateiop::fehlertext(&e)));
+                            ausgang.fehler.push(tf!("„{}“: {}", name, crate::dateiop::fehlertext(&e)));
                             continue;
                         }
                     }

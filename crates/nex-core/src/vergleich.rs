@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 
+use crate::{t, tf};
+
 /// Bis zu dieser Größe wird eine Textdatei Zeile für Zeile verglichen, darüber nur Byte für Byte
 pub const TEXT_GRENZE: u64 = 4 * 1024 * 1024;
 /// Mehr Bearbeitungsschritte verfolgt der Diff nicht; was dann noch anders ist, steht Zeile neben Zeile
@@ -45,7 +47,7 @@ pub enum Dateivergleich {
 fn als_text(pfad: &Path) -> Result<Option<String>, String> {
     let m = fs::metadata(pfad).map_err(|e| fehlertext(pfad, &e))?;
     if !m.is_file() {
-        return Err(format!("„{}“ ist keine Datei.", name(pfad)));
+        return Err(tf!("„{}“ ist keine Datei.", name(pfad)));
     }
     if m.len() > TEXT_GRENZE {
         return Ok(None);
@@ -64,9 +66,9 @@ fn name(pfad: &Path) -> String {
 
 fn fehlertext(pfad: &Path, e: &std::io::Error) -> String {
     match e.kind() {
-        std::io::ErrorKind::PermissionDenied => format!("Keine Berechtigung, „{}“ zu lesen.", name(pfad)),
-        std::io::ErrorKind::NotFound => format!("„{}“ gibt es nicht mehr.", name(pfad)),
-        _ => format!("„{}“ ließ sich nicht lesen: {e}", name(pfad)),
+        std::io::ErrorKind::PermissionDenied => tf!("Keine Berechtigung, „{}“ zu lesen.", name(pfad)),
+        std::io::ErrorKind::NotFound => tf!("„{}“ gibt es nicht mehr.", name(pfad)),
+        _ => tf!("„{}“ ließ sich nicht lesen: {e}", name(pfad), e),
     }
 }
 
@@ -90,7 +92,7 @@ fn bytes_gleich(a: &Path, b: &Path, abbruch: &AtomicBool) -> Result<(bool, Optio
     let mut stelle = 0u64;
     loop {
         if abbruch.load(Ordering::Relaxed) {
-            return Err("Abgebrochen.".into());
+            return Err(t!("Abgebrochen.").into());
         }
         let na = voll_lesen(&mut fa, &mut pa).map_err(|e| fehlertext(a, &e))?;
         let nb = voll_lesen(&mut fb, &mut pb).map_err(|e| fehlertext(b, &e))?;
@@ -303,7 +305,7 @@ pub fn ordner(
 ) -> Result<Vec<Eintrag>, String> {
     for p in [links, rechts] {
         if !fs::metadata(p).map_err(|e| fehlertext(p, &e))?.is_dir() {
-            return Err(format!("„{}“ ist kein Ordner.", name(p)));
+            return Err(tf!("„{}“ ist kein Ordner.", name(p)));
         }
     }
     let mut aus = Vec::new();
@@ -333,7 +335,7 @@ fn ordner_rein(
     let mut alles_gleich = true;
     for n in nl.union(&nr) {
         if abbruch.load(Ordering::Relaxed) {
-            return Err("Abgebrochen.".into());
+            return Err(t!("Abgebrochen.").into());
         }
         let n = std::ffi::OsStr::from_bytes(n);
         let (pl, pr, r) = (links.join(n), rechts.join(n), rel.join(n));

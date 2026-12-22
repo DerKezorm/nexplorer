@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use crate::dateiop::{self, Bericht, Steuerung};
 use crate::papierkorb::{self, Weggelegt};
+use crate::{merk, sprache, t, tf};
 
 /// Änderungszeit (Sekunden, Nanosekunden) und Größe: Hat sich die Datei seit dem Öffnen verändert?
 pub type Stempel = (i64, i64, u64);
@@ -62,7 +63,7 @@ fn qpdf(angaben: &[OsString], steuerung: &Steuerung) -> Result<String, String> {
     let mut text = Vec::new();
     for a in angaben {
         if a.as_bytes().contains(&b'\n') {
-            return Err("Im Namen oder Passwort steckt ein Zeilenumbruch, damit geht es nicht.".into());
+            return Err(t!("Im Namen oder Passwort steckt ein Zeilenumbruch, damit geht es nicht.").into());
         }
         text.extend_from_slice(a.as_bytes());
         text.push(b'\n');
@@ -74,7 +75,10 @@ fn qpdf(angaben: &[OsString], steuerung: &Steuerung) -> Result<String, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| if e.kind() == io::ErrorKind::NotFound { "qpdf ist nicht installiert.".into() } else { dateiop::fehlertext(&e) })?;
+        .map_err(|e| match e.kind() {
+            io::ErrorKind::NotFound => t!("qpdf ist nicht installiert.").into(),
+            _ => dateiop::fehlertext(&e),
+        })?;
     if let Some(mut ein) = kind.stdin.take() {
         let _ = ein.write_all(&text);
     }
@@ -96,7 +100,7 @@ fn qpdf(angaben: &[OsString], steuerung: &Steuerung) -> Result<String, String> {
             Ok(None) if steuerung.abgebrochen() => {
                 let _ = kind.kill();
                 let _ = kind.wait();
-                return Err("Abgebrochen.".into());
+                return Err(t!("Abgebrochen.").into());
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(10)),
             Err(e) => return Err(dateiop::fehlertext(&e)),
@@ -110,16 +114,19 @@ fn qpdf(angaben: &[OsString], steuerung: &Steuerung) -> Result<String, String> {
     }
 }
 
+/// Die Meldung, wenn ein Passwort fehlt oder falsch ist
+pub const PASSWORT: &str = merk!("Das Passwort stimmt nicht.");
+
 fn satz(fehler: &str) -> String {
     let f = fehler.lines().rfind(|z| z.starts_with("qpdf: ")).unwrap_or(fehler).trim();
     if f.contains("invalid password") {
-        "Das Passwort stimmt nicht.".into()
+        sprache::t(PASSWORT).into()
     } else if f.contains("No space left") {
-        "Der Speicherplatz reicht nicht.".into()
+        t!("Der Speicherplatz reicht nicht.").into()
     } else if f.contains("unable to find trailer") || f.contains("can't find PDF header") || f.contains("unable to find /Root") {
-        "Die Datei ist beschädigt oder keine PDF.".into()
+        t!("Die Datei ist beschädigt oder keine PDF.").into()
     } else {
-        format!("qpdf meldet: {}", f.trim_start_matches("qpdf: "))
+        tf!("qpdf meldet: {}", f.trim_start_matches("qpdf: "))
     }
 }
 
@@ -132,7 +139,8 @@ fn verbunden(vorn: &str, hinten: &std::ffi::OsStr) -> OsString {
 /// Wie viele Seiten die PDF hat. Fehlt ein Passwort oder ist es falsch, steht „Passwort“ im Fehler.
 pub fn seitenzahl(pfad: &Path, passwort: &str) -> Result<u32, String> {
     let angaben = [verbunden("--password=", passwort.as_ref()), "--no-warn".into(), "--show-npages".into(), pfad.into()];
-    qpdf(&angaben, &Steuerung::default())?.trim().parse().map_err(|_| "Die Seiten lassen sich nicht zählen.".to_string())
+    let zahl = qpdf(&angaben, &Steuerung::default())?;
+    zahl.trim().parse().map_err(|_| t!("Die Seiten lassen sich nicht zählen.").to_string())
 }
 
 /// Trägt die PDF eine digitale Unterschrift? Jede Änderung macht sie ungültig.
@@ -209,15 +217,15 @@ fn angaben(plan: &Plan, ziel: &Path) -> Vec<OsString> {
 /// alle Seiten angekommen sind.
 pub fn schreiben(plan: &Plan, ziel: &Path, steuerung: &Steuerung) -> Result<(), String> {
     if plan.seiten.is_empty() {
-        return Err("Eine PDF braucht mindestens eine Seite.".into());
+        return Err(t!("Eine PDF braucht mindestens eine Seite.").into());
     }
     if plan.seiten.iter().any(|s| s.quelle >= plan.quellen.len() || s.nummer == 0) {
-        return Err("Diese Seite gibt es nicht.".into());
+        return Err(t!("Diese Seite gibt es nicht.").into());
     }
     for q in &plan.quellen {
         if q.stempel.is_some() && stempel(&q.pfad) != q.stempel {
             let name = q.pfad.file_name().unwrap_or_default().to_string_lossy();
-            return Err(format!("„{name}“ hat sich inzwischen geändert oder ist weg. Bitte neu öffnen."));
+            return Err(tf!("„{}“ hat sich inzwischen geändert oder ist weg. Bitte neu öffnen.", name));
         }
     }
     qpdf(&angaben(plan, ziel), steuerung)?;
@@ -230,7 +238,7 @@ fn vollzaehlig(da: u32, soll: usize) -> Result<(), String> {
     if da as usize == soll {
         return Ok(());
     }
-    Err(format!("Es kamen {da} von {soll} Seiten an, die PDF ist wohl beschädigt."))
+    Err(tf!("Es kamen {da} von {soll} Seiten an, die PDF ist wohl beschädigt.", da, soll))
 }
 
 /// Speichert als Auftrag. `ersetzen`: Was an `ziel` liegt, geht in den Papierkorb; sonst bekommt das Neue einen freien
@@ -254,7 +262,7 @@ fn speichern_roh(plan: &Plan, ziel: &Path, ersetzen: bool, heim: Option<&Path>, 
     let io = |e: io::Error| format!("{}.", dateiop::fehlertext(&e));
     // Über eine Verknüpfung geöffnet: die Datei ändern, nicht die Verknüpfung
     let ziel = if ersetzen { fs::canonicalize(ziel).map_err(io)? } else { ziel.to_path_buf() };
-    let (ordner, name) = (ziel.parent().ok_or("Kein Ordner.")?, ziel.file_name().ok_or("Kein Name.")?);
+    let (ordner, name) = (ziel.parent().ok_or(t!("Kein Ordner."))?, ziel.file_name().ok_or(t!("Kein Name."))?);
     let mut zwischen = OsString::from(".");
     zwischen.push(name);
     zwischen.push(format!(".nexplorer-{}.pdf", std::process::id()));
@@ -277,7 +285,9 @@ fn speichern_roh(plan: &Plan, ziel: &Path, ersetzen: bool, heim: Option<&Path>, 
     })();
     // Liegt das Original schon im Papierkorb, bleibt die fertige Zwischendatei liegen: Sonst wäre sie das einzige, was fehlt
     match &ergebnis {
-        Err(text) if !weg.is_empty() => Err(format!("{text} Die neue Fassung liegt als „{}“ da.", zwischen.display())),
+        Err(text) if !weg.is_empty() => {
+            Err(tf!("{text} Die neue Fassung liegt als „{}“ da.", zwischen.display(), text))
+        }
         Err(_) => {
             let _ = fs::remove_file(&zwischen);
             ergebnis
@@ -289,9 +299,9 @@ fn speichern_roh(plan: &Plan, ziel: &Path, ersetzen: bool, heim: Option<&Path>, 
 /// „Vertrag (Seite 3).pdf“, „Vertrag (Seiten 2–4).pdf“, „Vertrag (Auswahl).pdf“
 pub fn auszugsname(original: &Path, nummern: &[u32]) -> OsString {
     let was = match (nummern, bereiche(nummern)) {
-        ([n], _) => format!("Seite {n}"),
-        (_, b) if b.len() <= 12 => format!("Seiten {}", b.replace('-', "–").replace(',', ", ")),
-        _ => "Auswahl".into(),
+        ([n], _) => tf!("Seite {n}", n),
+        (_, b) if b.len() <= 12 => tf!("Seiten {}", b.replace('-', "–").replace(',', ", ")),
+        _ => t!("Auswahl").into(),
     };
     let mut name = original.file_stem().unwrap_or_default().as_bytes().to_vec();
     name.extend_from_slice(format!(" ({was}).pdf").as_bytes());

@@ -21,7 +21,7 @@ Gruppe {
         lader.item.zeigen(ordner)
     }
 
-    titel: "Regeln für Ordner"
+    titel: qsTr("Regeln für Ordner")
 
     QQC2.Label {
         Layout.fillWidth: true
@@ -30,8 +30,8 @@ Gruppe {
         wrapMode: Text.Wrap
         font: Kirigami.Theme.smallFont
         opacity: 0.7
-        text: "Etwa um Downloads aufzuräumen: nexplorer schlägt vor, was mit neuen Dateien geschehen soll, und tut es erst, wenn "
-              + "du es bestätigst. Regeln gibt es auch mit einem Rechtsklick auf den Ordner."
+        text: qsTr("Etwa um Downloads aufzuräumen: nexplorer schlägt vor, was mit neuen Dateien geschehen soll, und "
+                   + "tut es erst, wenn du es bestätigst. Regeln gibt es auch mit einem Rechtsklick auf den Ordner.")
     }
     Repeater {
         model: gruppe.liste
@@ -54,18 +54,20 @@ Gruppe {
                     Layout.fillWidth: true
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
-                    text: (zeile.modelData.anzahl === 1 ? "1 Regel" : zeile.modelData.anzahl + " Regeln")
-                          + (zeile.modelData.an === zeile.modelData.anzahl ? "" : ", davon " + zeile.modelData.an + " eingeschaltet")
+                    text: zeile.modelData.an === zeile.modelData.anzahl
+                          ? qsTr("1 Regel|%Ln Regeln", "", zeile.modelData.anzahl)
+                          : qsTr("1 Regel, davon %1 eingeschaltet|%Ln Regeln, davon %1 eingeschaltet", "",
+                                 zeile.modelData.anzahl).arg(zeile.modelData.an)
                 }
             }
             Symbolknopf {
                 icon.source: "image://symbol/pencil"
-                beschriftung: "Regeln bearbeiten"
+                beschriftung: qsTr("Regeln bearbeiten")
                 onClicked: gruppe.zeigen(zeile.modelData.ordner)
             }
             Symbolknopf {
                 icon.source: "image://symbol/x"
-                beschriftung: "Alle Regeln dieses Ordners entfernen"
+                beschriftung: qsTr("Alle Regeln dieses Ordners entfernen")
                 onClicked: Ordnerregeln.setzen(zeile.modelData.ordner, "[]")
             }
         }
@@ -77,12 +79,12 @@ Gruppe {
         spacing: Kirigami.Units.smallSpacing
         QQC2.Button {
             visible: gruppe.downloads !== "" && !gruppe.liste.some(o => o.ordner === gruppe.downloads)
-            text: "Downloads aufräumen …"
+            text: qsTr("Downloads aufräumen …")
             icon.source: "image://symbol/wand-sparkles"
             onClicked: gruppe.zeigen(gruppe.downloads)
         }
         QQC2.Button {
-            text: "Anderer Ordner …"
+            text: qsTr("Anderer Ordner …")
             icon.source: "image://symbol/folder-plus"
             onClicked: ordnerwahl.open()
         }
@@ -91,7 +93,7 @@ Gruppe {
 
     QD.FolderDialog {
         id: ordnerwahl
-        title: "Regeln für welchen Ordner?"
+        title: qsTr("Regeln für welchen Ordner?")
         onAccepted: {
             const p = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, "")).replace(/(.)\/$/, "$1")
             if (p)

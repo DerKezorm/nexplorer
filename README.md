@@ -12,7 +12,7 @@ Quick look on the space bar, panes you can split any way you like, search as you
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
   <img alt="Desktop: KDE Plasma 6" src="https://img.shields.io/badge/desktop-KDE%20Plasma%206-1d99f3">
   <img alt="Written in Rust and QML" src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Qt%206-b7410e">
-  <img alt="Interface language: German" src="https://img.shields.io/badge/interface-German-555">
+  <img alt="Interface languages: English and German" src="https://img.shields.io/badge/interface-English%20%C2%B7%20German-555">
 </p>
 
 <picture>
@@ -24,8 +24,8 @@ nexplorer is a native program: the core is written in Rust, the interface in Qt 
 and window frame come from your Plasma settings, light or dark. No Electron, no account, no telemetry.
 
 > [!NOTE]
-> **The interface is in German only for now**, and so are the comments in the code. The program is young (0.1.0) and
-> built and used on Arch-based systems with Plasma 6 on Wayland. Reports from other systems are welcome.
+> The program is young, and built and used on Arch-based systems with Plasma 6 on Wayland. Reports from other
+> systems are welcome.
 
 **Contents:** [Look](#look-without-opening) · [Arrange](#arrange-your-window) · [Find](#find) ·
 [Copy and undo](#copy-move-undo) · [Photos, PDFs, archives](#photos-pdfs-archives) · [Tidy up](#tidy-up) ·
@@ -76,8 +76,9 @@ letters of what you want; it shows the shortcut as well.
   folder the names come from an index in memory, so an answer takes a few milliseconds.
 - **Search inside files**: text, PDF, Office, OpenDocument and epub. With Tesseract also the words in **photos and
   scans**, in the folders you choose.
-- **Precise questions** as words in the search field: `inhalt:Vertrag art:pdf geaendert:1j` finds PDFs changed within a
-  year that contain "Vertrag"; `groesse:>100mb`, `endung:pdf,docx`, `bewertung:>=3` and `#Tag` work the same way.
+- **Precise questions** as words in the search field: `content:contract type:pdf modified:1y` finds PDFs changed within a
+  year that contain "contract"; `size:>100mb`, `ext:pdf,docx`, `rating:>=3` and `#tag` work the same way. The words
+  work in English and German, whatever the language of the interface.
 - **Smart folders** keep such a question in the sidebar and answer it anew on every click.
 - **Tags, ratings and comments** are stored with the files, the way Dolphin does it, so both programs see the same.
 
@@ -145,6 +146,7 @@ letters of what you want; it shows the shortcut as well.
 - **KDE service menus**, sharing with Purpose, and "show in folder" from other programs.
 - **Git**: changed and new files carry a mark, the status bar names the branch.
 - **A colour scheme of its own**, or the one of the system.
+- **In English and German**, following your system, or as you choose in the settings.
 - Protected folders open after a password prompt, without running the whole program as root.
 
 | The save dialog | Git marks |
@@ -166,7 +168,7 @@ Download the package from the [latest release](https://github.com/DerKezorm/nexp
 from the folder you saved it to. It brings along everything nexplorer needs:
 
 ```sh
-sudo pacman -U ./nexplorer-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./nexplorer-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 It is for 64-bit PCs (x86_64) and an up-to-date system. To remove it: `sudo pacman -R nexplorer`.
@@ -266,7 +268,10 @@ cargo run --release -p nexplorer   # build and start
 cargo test --workspace             # all tests
 ```
 
-Names and comments in the code are German. Bug reports and ideas are welcome in the
+Names and comments in the code are German, and so are the texts of the interface in it; every other language is one
+gettext file in `crates/nex-core/sprachen`. For a new one, copy `en.po`, translate the right-hand sides and add the file
+to the list in `crates/nex-core/src/sprache.rs`. `werkzeuge/texte.py` brings the files up to date with the code, and a
+test names every text that is missing. Bug reports and ideas are welcome in the
 [issues](https://github.com/DerKezorm/nexplorer/issues), in English or German; for security problems see
 [SECURITY.md](SECURITY.md).
 
@@ -274,6 +279,6 @@ Names and comments in the code are German. Bug reports and ideas are welcome in 
 
 [GPL-3.0-or-later](LICENSE). The icons in the interface are from [Lucide](https://lucide.dev)
 ([ISC licence](crates/nexplorer/symbole/LIZENZ-lucide.txt)). All libraries are listed in the program under
-*Hilfe › Über nexplorer*.
+*Help › About nexplorer*.
 
 The folders, documents and landscapes in the pictures are made up.

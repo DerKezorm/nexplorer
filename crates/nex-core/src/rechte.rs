@@ -10,6 +10,7 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use crate::dateiop::{fehlertext, Bericht};
+use crate::tf;
 
 /// Was eine Klasse (Besitzer, Gruppe, Andere) darf
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,7 +110,7 @@ pub fn planen(pfade: &[PathBuf], w: &Wunsch) -> (Vec<Aenderung>, Vec<String>) {
         let d = match fs::symlink_metadata(&pfad) {
             Ok(d) => d,
             Err(e) => {
-                fehler.push(format!("„{}“: {}", pfad.display(), fehlertext(&e)));
+                fehler.push(tf!("„{}“: {}", pfad.display(), fehlertext(&e)));
                 continue;
             }
         };
@@ -132,7 +133,7 @@ pub fn planen(pfade: &[PathBuf], w: &Wunsch) -> (Vec<Aenderung>, Vec<String>) {
                     kinder.sort();
                     stapel.extend(kinder.into_iter().rev().map(|k| (k, false)));
                 }
-                Err(e) => fehler.push(format!("„{}“: {}", pfad.display(), fehlertext(&e))),
+                Err(e) => fehler.push(tf!("„{}“: {}", pfad.display(), fehlertext(&e))),
             }
         }
     }
@@ -160,7 +161,7 @@ pub fn anwenden(aenderungen: &[Aenderung], zurueck: bool) -> (Bericht, Vec<Aende
                 bericht.erledigt += 1;
                 geklappt.push(a.clone());
             }
-            Err(e) => bericht.fehler.push(format!("„{}“: {}", a.pfad.display(), fehlertext(&e))),
+            Err(e) => bericht.fehler.push(tf!("„{}“: {}", a.pfad.display(), fehlertext(&e))),
         }
     }
     (bericht, geklappt)

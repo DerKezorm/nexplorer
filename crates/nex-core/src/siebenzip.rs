@@ -19,6 +19,7 @@ use crate::archivordner::{Archiveintrag, Inhalt};
 use crate::archivpasswort::{Geheim, PASSWORT};
 use crate::begrenzt;
 use crate::dateiop::{self, Stand, Steuerung};
+use crate::{sprache, t};
 
 /// Als was 7z das Archiv öffnen soll, nach den ersten Bytes der Datei; `None`: nicht seine Sache
 pub(crate) fn art(archiv: &Path) -> Option<&'static str> {
@@ -39,7 +40,7 @@ pub(crate) fn art(archiv: &Path) -> Option<&'static str> {
 /// Wie das Programm hier heißt (Arch und Fedora `7z`, das Original `7zz`)
 pub(crate) fn programm() -> Result<&'static str, String> {
     ["7z", "7zz"].into_iter().find(|p| crate::programme::ausfuehrbar(p)).ok_or_else(|| {
-        "Für 7z- und RAR-Archive mit Passwort fehlt das Programm 7z (Paket „7zip“).".to_string()
+        t!("Für 7z- und RAR-Archive mit Passwort fehlt das Programm 7z (Paket „7zip“).").to_string()
     })
 }
 
@@ -127,7 +128,7 @@ fn lesen(text: &str) -> Result<Vec<Fund>, String> {
                 liste.extend(eintrag(&felder));
                 felder.clear();
                 if liste.len() > crate::archivordner::EINTRAEGE_HOECHSTENS {
-                    return Err("Es nennt mehr Einträge, als nexplorer verarbeiten kann.".into());
+                    return Err(t!("Es nennt mehr Einträge, als nexplorer verarbeiten kann.").into());
                 }
             }
             _ => {}
@@ -139,17 +140,17 @@ fn lesen(text: &str) -> Result<Vec<Fund>, String> {
 /// Die Einträge mit ihren Namen, wie 7z sie schreibt. `Ok(None)`: Das Passwort passt nicht (nur zu merken, wenn auch
 /// die Namen verschlüsselt sind).
 pub(crate) fn liste(archiv: &Path, passwort: &Geheim) -> Result<Option<Vec<Fund>>, String> {
-    let art = art(archiv).ok_or("Das ist kein Archiv, das nexplorer kennt, oder es ist beschädigt.")?;
+    let art = art(archiv).ok_or(t!("Das ist kein Archiv, das nexplorer kennt, oder es ist beschädigt."))?;
     let mut c = befehl("l")?;
     c.args(["-slt", "-ba", art, "--"]).arg(archiv);
     const GRENZE: u64 = 512 * 1024 * 1024;
     let zeile = passwort.zeile();
-    let aus = begrenzt::ausgabe_mit(&c, Some(zeile.bytes()), 600, GRENZE).ok_or("7z ließ sich nicht starten.")?;
+    let aus = begrenzt::ausgabe_mit(&c, Some(zeile.bytes()), 600, GRENZE).ok_or(t!("7z ließ sich nicht starten."))?;
     if aus.daten.len() as u64 == GRENZE {
-        return Err("Es nennt mehr Einträge, als nexplorer verarbeiten kann.".into());
+        return Err(t!("Es nennt mehr Einträge, als nexplorer verarbeiten kann.").into());
     }
     if aus.zu_lang {
-        return Err("Das Archiv zu lesen dauert zu lange.".into());
+        return Err(t!("Das Archiv zu lesen dauert zu lange.").into());
     }
     let liste = lesen(&String::from_utf8_lossy(&aus.daten))?;
     Ok((aus.gelungen || !liste.is_empty()).then_some(liste))
@@ -161,13 +162,13 @@ pub(crate) fn passt(archiv: &Path, inhalt: &Inhalt, passwort: &Geheim) -> Result
     if inhalt.namen_geheim {
         return Ok(liste(archiv, passwort)?.is_some());
     }
-    let art = art(archiv).ok_or(PASSWORT)?;
+    let art = art(archiv).ok_or(sprache::t(PASSWORT))?;
     let kleinste = inhalt.eintraege.iter().filter(|e| e.verschluesselt && !e.ordner && e.groesse > 0).min_by_key(|e| e.groesse);
     let Some(e) = kleinste else { return Ok(true) };
     let mut c = befehl("t")?;
     c.args([art, &format!("-i!{}", e.pfad), "--"]).arg(archiv);
     let zeile = passwort.zeile();
-    let aus = begrenzt::ausgabe_mit(&c, Some(zeile.bytes()), 15, 1 << 20).ok_or("7z ließ sich nicht starten.")?;
+    let aus = begrenzt::ausgabe_mit(&c, Some(zeile.bytes()), 15, 1 << 20).ok_or(t!("7z ließ sich nicht starten."))?;
     Ok(aus.gelungen || aus.zu_lang)
 }
 
@@ -235,7 +236,7 @@ pub(crate) fn entpacken(
     if will_hinaus(liste) {
         return Err(vec!["Path contains '..'".into()]);
     }
-    let art = art(archiv).ok_or_else(|| vec![PASSWORT.to_string()])?;
+    let art = art(archiv).ok_or_else(|| vec![sprache::t(PASSWORT).to_string()])?;
     let mut c = befehl("x").map_err(|e| vec![e])?;
     let mut o = std::ffi::OsString::from("-o");
     o.push(ziel);

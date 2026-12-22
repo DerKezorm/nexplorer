@@ -11,6 +11,7 @@ use std::thread;
 
 use nex_core::dateiwahl::Ergebnis;
 use nex_core::nachtragen::{Nachtrag, Zeiten};
+use nex_core::t;
 
 pub const SCHALTER: &str = "--schlagworte-nachtragen";
 
@@ -44,7 +45,8 @@ fn abwarten(n: Nachtrag) {
     let ausgang = n.ausfuehren(&Zeiten::default());
     if !ausgang.fehler.is_empty() {
         // Das Fenster ist längst zu
-        crate::wach::bescheid(&[crate::wach::Fertig { titel: "Schlagworte beim Speichern".into(), fehler: ausgang.fehler }]);
+        let titel = t!("Schlagworte beim Speichern").into();
+        crate::wach::bescheid(&[crate::wach::Fertig { titel, fehler: ausgang.fehler }]);
     }
 }
 

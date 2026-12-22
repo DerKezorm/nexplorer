@@ -3,6 +3,7 @@
 #include <atomic>
 
 #include <QtCore/QBuffer>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
 #include <QtCore/QList>
 #include <QtCore/QMimeData>
@@ -220,8 +221,9 @@ QString nex_ablage_name()
     // Kein Doppelpunkt in der Uhrzeit: Den nimmt Windows in Namen nicht an
     const QString wann = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH.mm"));
     if (nex_ablage_art() == QLatin1String("text"))
-        return QStringLiteral("Text %1.txt").arg(wann);
-    return QStringLiteral("Bild %1.%2").arg(wann, nurJpeg() ? QStringLiteral("jpg") : QStringLiteral("png"));
+        return QCoreApplication::translate("", "Text %1.txt").arg(wann);
+    const QString endung = nurJpeg() ? QStringLiteral("jpg") : QStringLiteral("png");
+    return QCoreApplication::translate("", "Bild %1.%2").arg(wann, endung);
 }
 
 QByteArray nex_ablage_inhalt()

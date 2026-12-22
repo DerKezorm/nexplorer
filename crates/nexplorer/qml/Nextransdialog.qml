@@ -31,7 +31,7 @@ Dialogfenster {
     signal meldung(string text)
     signal gescheitert(string text)
 
-    title: stufe === "wahl" ? "In welche Schublade?" : ziel ? "In „" + ziel.name + "“" : "nextrans"
+    title: stufe === "wahl" ? qsTr("In welche Schublade?") : ziel ? qsTr("In „%1“").arg(ziel.name) : "nextrans"
     preferredWidth: Kirigami.Units.gridUnit * 26
 
     function zeigen(liste) {
@@ -61,19 +61,26 @@ Dialogfenster {
             return "∞"
         const stunden = (Date.parse(s.expires_at) - Date.now()) / 3600000
         if (stunden < 1)
-            return "Läuft gleich ab"
+            return qsTr("Läuft gleich ab")
         if (stunden < 24)
-            return "Noch " + Math.round(stunden) + (Math.round(stunden) === 1 ? " Stunde" : " Stunden")
-        const tage = Math.round(stunden / 24)
-        return "Noch " + tage + (tage === 1 ? " Tag" : " Tage")
+            return qsTr("Noch 1 Stunde|Noch %Ln Stunden", "", Math.round(stunden))
+        return qsTr("Noch 1 Tag|Noch %Ln Tage", "", Math.round(stunden / 24))
     }
 
-    readonly property string umfang: {
-        const n = pfade.length
-        if (n === 0)
-            return ""
-        const name = pfade[0].split("/").pop()
-        return n === 1 ? "„" + name + "“" : n + " Elemente"
+    // Was wohin geht, oben neben dem Zeichen
+    readonly property string kopfzeile: {
+        const n = pfade.length, konto = Nextrans.konto
+        const name = n === 1 ? pfade[0].split("/").pop() : ""
+        if (stufe === "wahl" && n === 1)
+            return konto ? Sprache.fuellen(qsTr("„%1“ nach nextrans (%2)"), [name, konto])
+                         : qsTr("„%1“ nach nextrans").arg(name)
+        if (stufe === "wahl")
+            return konto ? qsTr("1 Element nach nextrans (%1)|%Ln Elemente nach nextrans (%1)", "", n).arg(konto)
+                         : qsTr("1 Element nach nextrans|%Ln Elemente nach nextrans", "", n)
+        if (stufe === "senden")
+            return n === 1 ? qsTr("„%1“ geht nach nextrans …").arg(name)
+                           : qsTr("1 Element geht nach nextrans …|%Ln Elemente gehen nach nextrans …", "", n)
+        return konto ? "nextrans · " + konto : "nextrans"
     }
 
     Connections {
@@ -111,7 +118,8 @@ Dialogfenster {
             if (fehler)
                 dialog.gescheitert("nextrans: " + fehler)
             else
-                dialog.meldung((anzahl === 1 ? "Eine Datei" : anzahl + " Dateien") + " in „" + (dialog.ziel ? dialog.ziel.name : "") + "“ gelegt.")
+                dialog.meldung(qsTr("Eine Datei in „%1“ gelegt.|%Ln Dateien in „%1“ gelegt.", "", anzahl)
+                               .arg(dialog.ziel ? dialog.ziel.name : ""))
         }
         function onGastlink(adresse, fehler) {
             dialog.holtLink = false
@@ -139,42 +147,40 @@ Dialogfenster {
                 wrapMode: Text.Wrap
                 opacity: 0.7
                 textFormat: Text.PlainText
-                text: dialog.stufe === "wahl" ? dialog.umfang + " nach nextrans" + (Nextrans.konto ? " (" + Nextrans.konto + ")" : "")
-                      : dialog.stufe === "senden" ? dialog.umfang + " geht nach nextrans …"
-                      : "nextrans" + (Nextrans.konto ? " · " + Nextrans.konto : "")
+                text: dialog.kopfzeile
             }
         }
 
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: dialog.fehler !== ""
-            type: dialog.stufe === "fertig" && dialog.fehler === "Abgebrochen." ? Kirigami.MessageType.Information
-                                                                               : Kirigami.MessageType.Error
+            type: dialog.stufe === "fertig" && dialog.fehler === qsTr("Abgebrochen.") ? Kirigami.MessageType.Information
+                                                                                     : Kirigami.MessageType.Error
             text: Darstellung.klartext(dialog.fehler)
         }
 
         // ---- Neue Schublade ----
         Gruppe {
             visible: dialog.stufe === "wahl" && Nextrans.darf_anlegen
-            titel: "Neue Schublade"
+            titel: qsTr("Neue Schublade")
             Angabe {
                 QQC2.TextField {
                     id: neuName
                     Layout.fillWidth: true
-                    placeholderText: "Name"
+                    placeholderText: qsTr("Name")
                     onAccepted: if (text.trim()) neuKnopf.clicked()
                 }
                 QQC2.ComboBox {
                     id: neuDauer
                     readonly property var tage: [1, 7, 30].filter(t => t <= dialog.laengste)
-                    model: tage.map(t => t === 1 ? "1 Tag" : t + " Tage")
+                    model: tage.map(t => qsTr("1 Tag|%Ln Tage", "", t))
                     currentIndex: Math.min(1, tage.length - 1)
                 }
                 Symbolknopf {
                     id: neuKnopf
                     mitText: true
                     icon.source: "image://symbol/plus"
-                    beschriftung: "Anlegen und hinein"
+                    beschriftung: qsTr("Anlegen und hinein")
                     enabled: neuName.text.trim() !== "" && !dialog.laedt
                     onClicked: {
                         dialog.laedt = true
@@ -194,7 +200,8 @@ Dialogfenster {
         }
         Repeater {
             model: dialog.stufe === "wahl" && !dialog.laedt
-                   ? [{ titel: "Meine Schubladen", liste: dialog.eigene }, { titel: "Mit mir geteilt", liste: dialog.geteilte }]
+                   ? [{ titel: qsTr("Meine Schubladen"), liste: dialog.eigene },
+                      { titel: qsTr("Mit mir geteilt"), liste: dialog.geteilte }]
                      .filter(g => g.liste.length > 0) : []
             delegate: Gruppe {
                 id: gruppe
@@ -230,9 +237,9 @@ Dialogfenster {
                                     opacity: 0.7
                                     elide: Text.ElideRight
                                     textFormat: Text.PlainText
-                                    text: (zeile.modelData.files === 1 ? "1 Datei" : (zeile.modelData.files || 0) + " Dateien")
+                                    text: qsTr("1 Datei|%Ln Dateien", "", zeile.modelData.files || 0)
                                           + (zeile.modelData.level !== "owner" && zeile.modelData.owner
-                                             ? " · von " + zeile.modelData.owner.name : "")
+                                             ? " · " + qsTr("von %1", "Besitzer").arg(zeile.modelData.owner.name) : "")
                                 }
                             }
                             QQC2.Label {
@@ -253,8 +260,8 @@ Dialogfenster {
                      && dialog.eigene.length + dialog.geteilte.length === 0
             wrapMode: Text.Wrap
             opacity: 0.7
-            text: Nextrans.darf_anlegen ? "Noch keine Schublade. Leg oben eine an."
-                                        : "Keine Schublade, in die du etwas legen darfst. Leg sie in nextrans an."
+            text: Nextrans.darf_anlegen ? qsTr("Noch keine Schublade. Leg oben eine an.")
+                                        : qsTr("Keine Schublade, in die du etwas legen darfst. Leg sie in nextrans an.")
         }
 
         // ---- Hochladen ----
@@ -266,7 +273,7 @@ Dialogfenster {
                 Layout.fillWidth: true
                 elide: Text.ElideMiddle
                 textFormat: Text.PlainText
-                text: Nextrans.datei ? Nextrans.datei : "Bereitet vor …"
+                text: Nextrans.datei ? Nextrans.datei : qsTr("Bereitet vor …")
             }
             QQC2.ProgressBar {
                 Layout.fillWidth: true
@@ -279,8 +286,9 @@ Dialogfenster {
                 Layout.fillWidth: true
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
-                text: Nextrans.gesamt > 0 ? Qt.locale().formattedDataSize(Nextrans.gesendet, 1) + " von "
-                                            + Qt.locale().formattedDataSize(Nextrans.gesamt, 1) : ""
+                text: Nextrans.gesamt > 0 ? qsTr("%1 von %2")
+                                            .arg(Qt.locale().formattedDataSize(Nextrans.gesendet, 1))
+                                            .arg(Qt.locale().formattedDataSize(Nextrans.gesamt, 1)) : ""
             }
         }
 
@@ -294,8 +302,8 @@ Dialogfenster {
                 wrapMode: Text.Wrap
                 visible: dialog.angekommen > 0 || !dialog.fehler
                 textFormat: Text.PlainText
-                text: (dialog.angekommen === 1 ? "Eine Datei liegt" : dialog.angekommen + " Dateien liegen")
-                      + " jetzt in „" + (dialog.ziel ? dialog.ziel.name : "") + "“."
+                text: qsTr("Eine Datei liegt jetzt in „%1“.|%Ln Dateien liegen jetzt in „%1“.", "", dialog.angekommen)
+                      .arg(dialog.ziel ? dialog.ziel.name : "")
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -310,11 +318,11 @@ Dialogfenster {
                 Symbolknopf {
                     mitText: true
                     icon.source: "image://symbol/copy"
-                    beschriftung: "Kopieren"
+                    beschriftung: qsTr("Kopieren")
                     onClicked: {
                         linkfeld.selectAll()
                         linkfeld.copy()
-                        dialog.meldung("Link für Gäste kopiert.")
+                        dialog.meldung(qsTr("Link für Gäste kopiert."))
                     }
                 }
             }
@@ -324,14 +332,14 @@ Dialogfenster {
                 Symbolknopf {
                     mitText: true
                     icon.source: "image://symbol/external-link"
-                    beschriftung: "Schublade öffnen"
+                    beschriftung: qsTr("Schublade öffnen")
                     onClicked: Qt.openUrlExternally(Nextrans.schubladeAdresse(dialog.ziel.id))
                 }
                 Symbolknopf {
                     visible: dialog.gastlink === "" && dialog.ziel !== null && dialog.ziel.level === "owner"
                     mitText: true
                     icon.source: "image://symbol/link"
-                    beschriftung: dialog.holtLink ? "Holt den Link …" : "Link für Gäste"
+                    beschriftung: dialog.holtLink ? qsTr("Holt den Link …") : qsTr("Link für Gäste")
                     enabled: !dialog.holtLink
                     onClicked: {
                         dialog.holtLink = true
@@ -346,13 +354,13 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             visible: dialog.stufe === "senden"
             onTriggered: Nextrans.abbrechen()
         },
         Kirigami.Action {
-            text: dialog.stufe === "senden" ? "Im Hintergrund" : "Schließen"
+            text: dialog.stufe === "senden" ? qsTr("Im Hintergrund") : qsTr("Schließen")
             icon.source: dialog.stufe === "senden" ? "image://symbol/minimize-2" : "image://symbol/x"
             onTriggered: dialog.close()
         }

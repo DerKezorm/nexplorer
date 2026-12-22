@@ -27,22 +27,7 @@ install -Dm644 "crates/nexplorer/symbol/nexplorer-hell.svg" \
 touch "$daten/icons/hicolor" 2>/dev/null || true
 
 install -d "$daten/applications"
-cat > "$daten/applications/dev.nexapps.nexplorer.desktop" <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=nexplorer
-GenericName=Dateiverwaltung
-Comment=Dateien und Ordner verwalten
-Exec=$programm %u
-Icon=dev.nexapps.nexplorer
-Terminal=false
-Categories=Qt;KDE;System;FileTools;FileManager;
-MimeType=inode/directory;x-scheme-handler/nextrans;x-scheme-handler/nexpaper;
-StartupNotify=true
-StartupWMClass=nexplorer
-X-GNOME-UsesNotifications=true
-Keywords=Dateien;Ordner;Explorer;Dateimanager;
-DESKTOP
+sed "s|^Exec=.*|Exec=$programm %u|" paket/dev.nexapps.nexplorer.desktop > "$daten/applications/dev.nexapps.nexplorer.desktop"
 
 install -d "$daten/dbus-1/services"
 install -Dm644 paket/nexplorer.portal "$daten/xdg-desktop-portal/portals/nexplorer.portal"

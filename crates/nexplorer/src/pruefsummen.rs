@@ -10,7 +10,7 @@ use std::thread;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use nex_core::pruefsumme;
+use nex_core::{pruefsumme, t};
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -105,7 +105,7 @@ impl qobject::Pruefsummen {
                     Ok(s) => {
                         p.as_mut().rust_mut().fertig.insert(art, s);
                     }
-                    Err(f) if f != "Abgebrochen." => p.as_mut().set_fehler(QString::from(f.as_str())),
+                    Err(f) if f != t!("Abgebrochen.") => p.as_mut().set_fehler(QString::from(f.as_str())),
                     Err(_) => {}
                 }
                 p.veroeffentlichen();

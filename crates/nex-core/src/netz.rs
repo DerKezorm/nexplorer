@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 
 use url::Url;
 
+use crate::{t, tf};
+
 /// Die Protokolle, die nexplorer einhängen kann
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Art {
@@ -74,13 +76,13 @@ impl Verbindung {
         self.benutzer = self.benutzer.trim().to_string();
         self.name = self.name.trim().to_string();
         if self.server.is_empty() {
-            return Err("Bitte einen Server angeben.".into());
+            return Err(t!("Bitte einen Server angeben.").into());
         }
         if self.server.contains(['/', '@', ' ']) || self.server.contains("://") {
-            return Err("Der Server ist nur der Name oder die IP-Adresse, ohne / und @.".into());
+            return Err(t!("Der Server ist nur der Name oder die IP-Adresse, ohne / und @.").into());
         }
         if self.art == Art::Smb && self.ordner.is_empty() {
-            return Err("Bei SMB gehört der Name der Freigabe dazu.".into());
+            return Err(t!("Bei SMB gehört der Name der Freigabe dazu.").into());
         }
         if self.port == Some(self.art.standardport()) {
             self.port = None;
@@ -88,7 +90,7 @@ impl Verbindung {
         if self.name.is_empty() {
             self.name = self.vorschlag_name();
         }
-        self.adresse().ok_or_else(|| "Diese Angaben ergeben keine gültige Adresse.".to_string())?;
+        self.adresse().ok_or_else(|| t!("Diese Angaben ergeben keine gültige Adresse.").to_string())?;
         Ok(self)
     }
 
@@ -98,7 +100,7 @@ impl Verbindung {
         if letzter.is_empty() {
             self.server.clone()
         } else {
-            format!("{letzter} auf {}", self.server)
+            tf!("{letzter} auf {}", self.server, letzter)
         }
     }
 

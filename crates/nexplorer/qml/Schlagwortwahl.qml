@@ -107,7 +107,7 @@ RowLayout {
         Layout.fillWidth: leiste.alle.length === 0
         Layout.preferredWidth: Kirigami.Units.gridUnit * 10
         Layout.alignment: Qt.AlignTop
-        placeholderText: "Neues Schlagwort"
+        placeholderText: qsTr("Neues Schlagwort")
         onAccepted: text.trim() ? leiste.uebernehmen() : leiste.weiter()
         // Sonst schlösse Esc gleich den ganzen Dialog
         Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape

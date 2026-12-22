@@ -20,6 +20,7 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use crate::dateiop::{self, Bericht};
+use crate::{sprache, tf, tn};
 
 const RAW: &[&str] = &[
     "raw", "dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "sr2", "srf", "orf", "rw2", "raf", "pef", "srw", "3fr", "fff",
@@ -195,7 +196,7 @@ pub fn umbenennen(gruppen: &[Vec<(PathBuf, PathBuf)>]) -> Bericht {
                 v != n && !quellen.contains(n.as_path()) && fs::symlink_metadata(n).is_ok() && !dateiop::nur_schreibweise(v, n)
             });
             if let Some((_, n)) = belegt {
-                vorab.fehler.push(format!("„{}“ gibt es hier schon. {}", name(n), geblieben(g)));
+                vorab.fehler.push(tf!("„{}“ gibt es hier schon.", name(n)) + " " + &geblieben(g));
             }
             belegt.is_none()
         })
@@ -213,7 +214,7 @@ pub fn umbenennen(gruppen: &[Vec<(PathBuf, PathBuf)>]) -> Bericht {
             let zurueck = if dateiop::nur_schreibweise(nachher, vorher) { fs::rename(nachher, vorher) } else { dateiop::umbenennen_sicher(nachher, vorher) };
             if zurueck.is_err() {
                 // Bleibt im Bericht (und damit in Rückgängig), was nicht zurückging
-                bericht.fehler.push(format!("„{}“ heißt jetzt „{}“.", name(vorher), name(nachher)));
+                bericht.fehler.push(tf!("„{}“ heißt jetzt „{}“.", name(vorher), name(nachher)));
                 continue;
             }
             if let Some(i) = bericht.quellen.iter().position(|q| q == vorher) {
@@ -235,20 +236,28 @@ fn name(p: &Path) -> String {
 fn geblieben(g: &[(PathBuf, PathBuf)]) -> String {
     let erste = g.first().map(|(v, _)| name(v)).unwrap_or_default();
     match g.len() {
-        1 => format!("„{erste}“ bleibt, wie es ist."),
-        n => format!("Das Foto „{erste}“ ({n} Dateien) bleibt, wie es ist."),
+        1 => tf!("„{}“ bleibt, wie es ist.", erste),
+        n => tf!("Das Foto „{erste}“ ({n} Dateien) bleibt, wie es ist.", erste, n),
     }
 }
 
 /// Wie viel eine Auswahl wirklich ist: „1 Foto, 3 Dateien“, „5 Elemente, davon 2 Fotos mit 6 Dateien“, ohne Fotos
 /// „5 Elemente“. `elemente` zählt jedes Foto einmal.
 pub fn umfang(elemente: usize, fotos: usize, dateien: usize) -> String {
-    let f = if fotos == 1 { "1 Foto".to_string() } else { format!("{fotos} Fotos") };
-    match (elemente, fotos) {
-        (1, 0) => "1 Element".into(),
-        (n, 0) => format!("{n} Elemente"),
-        (n, m) if n == m => format!("{f}, {dateien} Dateien"),
-        (n, _) => format!("{n} Elemente, davon {f} mit {dateien} Dateien"),
+    let dateien = sprache::zahl(dateien as u64);
+    match fotos {
+        0 => tn!(elemente, "1 Element|{n} Elemente"),
+        n if n == elemente => tn!(n, "1 Foto, {dateien} Dateien|{n} Fotos, {dateien} Dateien", dateien),
+        n => {
+            let elemente = sprache::zahl(elemente as u64);
+            tn!(
+                n,
+                "{elemente} Elemente, davon 1 Foto mit {dateien} Dateien|\
+                 {elemente} Elemente, davon {n} Fotos mit {dateien} Dateien",
+                elemente,
+                dateien
+            )
+        }
     }
 }
 

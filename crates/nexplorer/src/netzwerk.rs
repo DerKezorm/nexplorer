@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use nex_core::netz::{self, Art, Verbindung};
+use nex_core::{merk, sprache, t, tf};
 use serde_json::{json, Value};
 
 #[cxx_qt::bridge]
@@ -174,12 +175,12 @@ fn laden() -> Vec<Verbindung> {
 }
 
 fn sichern(verbindungen: &[Verbindung]) -> Result<(), String> {
-    let datei = netz::speicherort().ok_or("Kein Ordner für Einstellungen gefunden.")?;
+    let datei = netz::speicherort().ok_or(t!("Kein Ordner für Einstellungen gefunden."))?;
     if let Some(ordner) = datei.parent() {
         std::fs::create_dir_all(ordner).map_err(|e| e.to_string())?;
     }
     let text = serde_json::to_string_pretty(&verbindungen.iter().map(zu_json).collect::<Vec<_>>()).unwrap_or_default();
-    std::fs::write(datei, text + "\n").map_err(|e| format!("Konnte die Netzlaufwerke nicht speichern: {e}"))
+    std::fs::write(datei, text + "\n").map_err(|e| tf!("Konnte die Netzlaufwerke nicht speichern: {e}", e))
 }
 
 // ---- Schlüsselbund (Secret Service über secret-tool; das Passwort geht nur über stdin und stdout) ----
@@ -234,19 +235,19 @@ fn erreichbar(v: &Verbindung) -> Result<(), String> {
     let port = v.port.unwrap_or(v.art.standardport());
     let ziele: Vec<_> = (v.server.as_str(), port)
         .to_socket_addrs()
-        .map_err(|_| format!("Den Server „{}“ gibt es im Netz nicht (Name unbekannt).", v.server))?
+        .map_err(|_| tf!("Den Server „{}“ gibt es im Netz nicht (Name unbekannt).", v.server))?
         .collect();
     for ziel in &ziele {
         if TcpStream::connect_timeout(ziel, Duration::from_secs(4)).is_ok() {
             return Ok(());
         }
     }
-    Err(format!("„{}“ antwortet nicht (Port {port}). Ist der Server an und im selben Netz?", v.server))
+    Err(tf!("„{}“ antwortet nicht (Port {port}). Ist der Server an und im selben Netz?", v.server, port))
 }
 
 fn einhaengen(v: &Verbindung, passwort: Option<&str>) -> Result<PathBuf, Fehlschlag> {
     erreichbar(v).map_err(Fehlschlag::Unerreichbar)?;
-    let adresse = v.adresse_zum_einhaengen(passwort).ok_or(Fehlschlag::Abgelehnt("Ungültige Adresse.".into()))?;
+    let adresse = v.adresse_zum_einhaengen(passwort).ok_or(Fehlschlag::Abgelehnt(t!("Ungültige Adresse.").into()))?;
     kio_fuse(&adresse, passwort, FRIST)
 }
 
@@ -282,7 +283,7 @@ pub(crate) fn kio_fuse(adresse: &str, passwort: Option<&str>, frist: Duration) -
         Err(zbus::Error::MethodError(name, text, _)) if name.as_str().contains("ServiceUnknown") => {
             let _ = text;
             Err(Fehlschlag::Fehlt(
-                "Zum Einhängen braucht nexplorer kio-fuse (Paket „kio-fuse“, dazu „kio-extras“).".into(),
+                t!("Zum Einhängen braucht nexplorer kio-fuse (Paket „kio-fuse“, dazu „kio-extras“).").into(),
             ))
         }
         Err(zbus::Error::MethodError(_, text, _)) => {
@@ -295,7 +296,9 @@ pub(crate) fn kio_fuse(adresse: &str, passwort: Option<&str>, frist: Duration) -
             }))
         }
         Err(zbus::Error::InputOutput(e)) if e.kind() == std::io::ErrorKind::TimedOut => {
-            Err(Fehlschlag::Unerreichbar("Es kam keine Antwort. Versuch es noch einmal; hilft das nicht, melde dich ab und wieder an.".into()))
+            let text =
+                t!("Es kam keine Antwort. Versuch es noch einmal; hilft das nicht, melde dich ab und wieder an.");
+            Err(Fehlschlag::Unerreichbar(text.into()))
         }
         Err(e) => Err(Fehlschlag::Fehlt(e.to_string())),
     }
@@ -308,7 +311,7 @@ pub(crate) fn kio_fuse(adresse: &str, passwort: Option<&str>, frist: Duration) -
 /// (abgelehnt, „does not support mounting of URLs with a scheme of mtp“) und die Übersicht von Bluetooth („Not a
 /// directory“). iPhone und iPad gehen über src/apfel.rs.
 const QUELLEN: [(&str, &str, &str, &str, &str, &str); 1] = [
-    ("smb", "Freigegebene Ordner", "Windows- und Samba-Freigaben im Netz", "folder-tree", "smb:/", "smb"),
+    ("smb", merk!("Freigegebene Ordner"), merk!("Windows- und Samba-Freigaben im Netz"), "folder-tree", "smb:/", "smb"),
 ];
 
 /// Ist eine KIO-Erweiterung installiert? Gesucht wird, wo Qt 6 auf den üblichen Systemen seine Erweiterungen hat.
@@ -351,21 +354,22 @@ fn kdeconnect_einhaengen(id: &str) -> Result<PathBuf, String> {
     };
     let fehler = |e: zbus::Error| match e {
         zbus::Error::MethodError(name, _, _) if name.as_str().contains("UnknownObject") || name.as_str().contains("UnknownMethod") => {
-            "Auf dem Gerät ist „Dateisystem durchsuchen“ in KDE Connect aus, oder es ist nicht mehr erreichbar.".to_string()
+            t!("Auf dem Gerät ist „Dateisystem durchsuchen“ in KDE Connect aus, oder es ist nicht mehr erreichbar.")
+                .to_string()
         }
         zbus::Error::MethodError(name, _, _) if name.as_str().contains("ServiceUnknown") => {
-            "KDE Connect läuft nicht.".to_string()
+            t!("KDE Connect läuft nicht.").to_string()
         }
         e => e.to_string(),
     };
     let ok: bool = rufen("mountAndWait").map_err(fehler)?.body().deserialize().unwrap_or(false);
     if !ok {
         let grund: String = rufen("getMountError").ok().and_then(|n| n.body().deserialize().ok()).unwrap_or_default();
-        return Err(if grund.is_empty() { "KDE Connect konnte das Gerät nicht einhängen.".into() } else { grund });
+        return Err(if grund.is_empty() { t!("KDE Connect konnte das Gerät nicht einhängen.").into() } else { grund });
     }
     let wo: String = rufen("mountPoint").map_err(fehler)?.body().deserialize().map_err(|e| e.to_string())?;
     if wo.is_empty() {
-        return Err("KDE Connect sagt nicht, wo das Gerät liegt.".into());
+        return Err(t!("KDE Connect sagt nicht, wo das Gerät liegt.").into());
     }
     Ok(PathBuf::from(wo))
 }
@@ -474,7 +478,8 @@ impl qobject::Netzwerk {
         // Mit gemerkten Dateinamen bleibt ein ausgehängtes in der Liste: Suchen geht dort trotzdem
         let da: Vec<PathBuf> = system.iter().map(|e| e.ziel.clone()).collect();
         for (id, name) in crate::namen::fehlende(&da) {
-            liste.push(json!({ "id": id, "name": name, "adresse": "Nicht eingehängt. Suchen geht trotzdem.", "art": "",
+            let text = t!("Nicht eingehängt. Suchen geht trotzdem.");
+            liste.push(json!({ "id": id, "name": name, "adresse": text, "art": "",
                                "symbol": "network", "zustand": "getrennt", "pfad": "", "fehler": "", "system": true }));
         }
         for e in system {
@@ -521,7 +526,7 @@ impl qobject::Netzwerk {
         let ergebnis = serde_json::from_str::<Value>(&angaben.to_string())
             .ok()
             .and_then(|w| aus_json(&w))
-            .ok_or_else(|| "Unbekannte Art.".to_string())
+            .ok_or_else(|| t!("Unbekannte Art.").to_string())
             .and_then(Verbindung::bereinigt);
         let antwort = match ergebnis {
             Ok(v) => json!({ "adresse": v.adresse().map(String::from).unwrap_or_default(), "name": v.name, "fehler": "" }),
@@ -536,7 +541,7 @@ impl qobject::Netzwerk {
 
     pub fn speichern(mut self: Pin<&mut Self>, angaben: &QString) -> QString {
         let Some(neu) = serde_json::from_str::<Value>(&angaben.to_string()).ok().and_then(|w| aus_json(&w)) else {
-            return qs(&json!({ "fehler": "Unbekannte Art." }).to_string());
+            return qs(&json!({ "fehler": t!("Unbekannte Art.") }).to_string());
         };
         let mut neu = match neu.bereinigt() {
             Ok(v) => v,
@@ -620,9 +625,9 @@ impl qobject::Netzwerk {
                         let hinweis = if passwort.is_none() {
                             String::new()
                         } else if gemerkt.is_some() {
-                            "Das gemerkte Passwort passt nicht mehr.".to_string()
+                            t!("Das gemerkte Passwort passt nicht mehr.").to_string()
                         } else {
-                            format!("Das hat nicht geklappt ({grund}). Stimmen Benutzer, Passwort und Ordner?")
+                            tf!("Das hat nicht geklappt ({grund}). Stimmen Benutzer, Passwort und Ordner?", grund)
                         };
                         n.anmelden(id_q, qs(&hinweis));
                     }
@@ -661,7 +666,8 @@ impl qobject::Netzwerk {
         let liste: Vec<Value> = QUELLEN
             .iter()
             .filter(|q| kio_vorhanden(q.5))
-            .map(|(id, name, text, symbol, adresse, _)| {
+            .map(|&(id, name, text, symbol, adresse, _)| {
+                let (name, text) = (sprache::t(name), sprache::t(text));
                 json!({ "id": id, "name": name, "text": text, "symbol": symbol, "adresse": adresse })
             })
             .collect();
@@ -684,7 +690,7 @@ impl qobject::Netzwerk {
             let _ = faden.queue(move |n: Pin<&mut qobject::Netzwerk>| match ergebnis {
                 Ok(pfad) => n.verbunden(qs(&adresse), qs(&pfad.to_string_lossy())),
                 Err(Fehlschlag::Fehlt(t) | Fehlschlag::Abgelehnt(t) | Fehlschlag::Unerreichbar(t)) => {
-                    let t = if t.is_empty() { format!("„{adresse}“ ließ sich nicht öffnen.") } else { t };
+                    let t = if t.is_empty() { tf!("„{adresse}“ ließ sich nicht öffnen.", adresse) } else { t };
                     n.fehlgeschlagen(qs(&adresse), qs(&t))
                 }
             });

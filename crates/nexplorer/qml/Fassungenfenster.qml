@@ -25,7 +25,7 @@ QQC2.ApplicationWindow {
     minimumWidth: Kirigami.Units.gridUnit * 28
     minimumHeight: Kirigami.Units.gridUnit * 14
     color: Kirigami.Theme.backgroundColor
-    title: "Frühere Fassungen: " + (fassungen.pfad.split("/").pop() || "/")
+    title: qsTr("Frühere Fassungen: %1").arg(fassungen.pfad.split("/").pop() || "/")
 
     function zeigen(pfad) {
         fassungen.lesen(pfad)
@@ -41,13 +41,15 @@ QQC2.ApplicationWindow {
         const tag = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
         const d = new Date(ms), her = Math.round((tag(new Date()) - tag(d)) / 86400000)
         const uhr = Qt.locale().toString(d, "HH:mm")
-        return (her === 0 ? "Heute" : her === 1 ? "Gestern" : Qt.locale().toString(d, "ddd, d. MMMM yyyy")) + ", " + uhr
+        return her === 0 ? qsTr("Heute, %1").arg(uhr) : her === 1 ? qsTr("Gestern, %1").arg(uhr)
+            : Qt.locale().toString(d, qsTr("ddd, d. MMMM yyyy")) + ", " + uhr
     }
     function fehltText(z) {
         if (z.fehlt === 0)
-            return "Heute ist noch alles da"
-        const mehr = z.fehlt - z.namen.length
-        return (z.fehlt === 1 ? "Fehlt heute: " : z.fehlt + " fehlen heute: ") + z.namen.join(", ") + (mehr > 0 ? " und " + mehr + " mehr" : "")
+            return qsTr("Heute ist noch alles da")
+        const mehr = z.fehlt - z.namen.length, namen = z.namen.join(", ")
+        return qsTr("Fehlt heute: %1|%Ln fehlen heute: %1", "", z.fehlt)
+            .arg(mehr > 0 ? qsTr("%1 und 1 mehr|%1 und %Ln mehr", "", mehr).arg(namen) : namen)
     }
 
     Fassungen {
@@ -100,13 +102,13 @@ QQC2.ApplicationWindow {
                                 textFormat: Text.PlainText
                                 text: fassungen.ordner ? fenster.fehltText(zeile.modelData)
                                     : Qt.locale().formattedDataSize(zeile.modelData.groesse, 1)
-                                      + " · gesichert: " + fenster.zeit(zeile.modelData.gesichert)
+                                      + " · " + qsTr("gesichert: %1").arg(fenster.zeit(zeile.modelData.gesichert))
                             }
                         }
                         Symbolknopf {
                             mitText: true
                             icon.source: "image://symbol/eye"
-                            beschriftung: "Ansehen"
+                            beschriftung: qsTr("Ansehen")
                             onClicked: {
                                 if (!fassungen.ordner)
                                     return fenster.oeffnen(zeile.modelData.pfad)
@@ -118,14 +120,14 @@ QQC2.ApplicationWindow {
                         Symbolknopf {
                             visible: !fassungen.ordner
                             icon.source: "image://symbol/git-compare"
-                            beschriftung: "Mit der heutigen vergleichen"
+                            beschriftung: qsTr("Mit der heutigen vergleichen")
                             onClicked: fenster.vergleichen(zeile.modelData.pfad, fassungen.pfad, fenster.zeit(zeile.modelData.geaendert))
                         }
                         Symbolknopf {
                             visible: !fassungen.ordner || zeile.modelData.fehlt > 0
                             mitText: true
                             icon.source: "image://symbol/undo-2"
-                            beschriftung: fassungen.ordner ? "Fehlendes zurückholen" : "Zurückholen"
+                            beschriftung: fassungen.ordner ? qsTr("Fehlendes zurückholen") : qsTr("Zurückholen")
                             onClicked: fenster.zurueckholen(fassungen.holbar(zeile.index), fassungen.ziel())
                         }
                     }
@@ -138,9 +140,11 @@ QQC2.ApplicationWindow {
                 visible: fenster.zeilen.length === 0 && !fassungen.laeuft
                 readonly property bool da: fassungen.pfad !== "" && fassungen.moeglich(fassungen.pfad)
                 icon.source: "image://symbol/file-clock"
-                text: da ? "Keine andere Fassung" : "Keine Schnappschüsse"
-                explanation: da ? "In allen Schnappschüssen steht dieselbe Fassung wie heute, oder es gab sie damals noch nicht."
-                                : "Für diesen Ort legt das System keine Schnappschüsse an, oder du darfst sie nicht lesen."
+                text: da ? qsTr("Keine andere Fassung") : qsTr("Keine Schnappschüsse")
+                explanation: da ? qsTr("In allen Schnappschüssen steht dieselbe Fassung wie heute, oder es gab sie "
+                    + "damals noch nicht.")
+                                : qsTr("Für diesen Ort legt das System keine Schnappschüsse an, oder du darfst sie "
+                                    + "nicht lesen.")
             }
 
             QQC2.Label {
@@ -150,7 +154,8 @@ QQC2.ApplicationWindow {
                 wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
-                text: "Aus den Schnappschüssen des Systems. Sie liegen auf derselben Festplatte und ersetzen keine Sicherung."
+                text: qsTr("Aus den Schnappschüssen des Systems. Sie liegen auf derselben Festplatte und ersetzen "
+                    + "keine Sicherung.")
             }
         }
     }

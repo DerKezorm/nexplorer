@@ -16,6 +16,12 @@ use serde_json::Value;
 
 use crate::dateiop::{self, Bericht};
 use crate::fotogruppe;
+use crate::{t, tf};
+
+/// Die Platzhalter auf Englisch und wie sie sonst heißen; `{name}` und `{n}` sind in beiden Sprachen gleich
+pub(crate) const ENGLISCH: [(&str, &str); 6] =
+    [("date", "datum"), ("taken", "aufnahme"), ("year", "jahr"), ("month", "monat"), ("day", "tag"),
+     ("folder", "ordner")];
 
 /// Was mit jedem Namen geschieht
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,7 +32,7 @@ pub enum Regel {
     Hinzufuegen { text: String, davor: bool },
     /// Ein neuer Name aus einem Muster: `{name}` alter Name, `{n}` laufende Nummer (ab `start`, mit mindestens
     /// `stellen` Ziffern), `{datum}` Änderungsdatum (2026-12-19), `{aufnahme}` Aufnahmedatum eines Fotos (sonst das
-    /// Änderungsdatum), `{jahr}`, `{monat}`, `{tag}`, `{ordner}` Name des Ordners
+    /// Änderungsdatum), `{jahr}`, `{monat}`, `{tag}`, `{ordner}` Name des Ordners; auch auf Englisch ([`ENGLISCH`])
     Format { muster: String, start: u64, stellen: usize },
     Schreibweise(Schreibweise),
 }
@@ -64,7 +70,7 @@ impl Auftrag {
                 "woerter" => Schreibweise::Woerter,
                 _ => Schreibweise::Klein,
             }),
-            andere => return Err(format!("Unbekannte Art „{andere}“.")),
+            andere => return Err(tf!("Unbekannte Art „{andere}“.", andere)),
         };
         Ok(Auftrag { regel, mit_endung: b("mitEndung") })
     }
@@ -147,7 +153,7 @@ fn umwandeln(regel: &Regel, teil: &str, pfad: &Path, nummer: u64) -> Result<Stri
             let re = RegexBuilder::new(&muster)
                 .case_insensitive(!gross_klein)
                 .build()
-                .map_err(|_| "Der reguläre Ausdruck ist nicht gültig.".to_string())?;
+                .map_err(|_| t!("Der reguläre Ausdruck ist nicht gültig.").to_string())?;
             if *regex {
                 re.replace_all(teil, durch.as_str()).into_owned()
             } else {
@@ -164,7 +170,11 @@ fn umwandeln(regel: &Regel, teil: &str, pfad: &Path, nummer: u64) -> Result<Stri
         Regel::Format { muster, start, stellen } => {
             let geaendert = fs::symlink_metadata(pfad).and_then(|d| d.modified()).ok();
             let (j, m, t) = geaendert.map(ortsdatum).unwrap_or((1970, 1, 1));
-            let mut aus = muster.replace("{name}", teil);
+            let mut deutsch = muster.clone();
+            for (e, d) in ENGLISCH {
+                deutsch = deutsch.replace(&format!("{{{e}}}"), &format!("{{{d}}}"));
+            }
+            let mut aus = deutsch.replace("{name}", teil);
             aus = aus.replace("{n}", &format!("{:0stellen$}", start + nummer, stellen = *stellen));
             aus = aus.replace("{datum}", &format!("{j:04}-{m:02}-{t:02}"));
             if aus.contains("{aufnahme}") {
@@ -224,7 +234,7 @@ fn neue_namen(dateien: &[PathBuf], auftrag: &Auftrag, nummer: u64) -> Result<Vec
     };
     let stamm = fotogruppe::stamm(dateien).unwrap_or_default().to_string_lossy().into_owned();
     let neu = dateiop::name_pruefen(&umwandeln(&auftrag.regel, &stamm, erste, nummer)?)?;
-    let paare = fotogruppe::mit_stamm(dateien, neu.as_ref()).ok_or("Die Dateien heißen nicht mehr gleich.")?;
+    let paare = fotogruppe::mit_stamm(dateien, neu.as_ref()).ok_or(t!("Die Dateien heißen nicht mehr gleich."))?;
     paare.iter().map(|(_, n)| dateiop::name_pruefen(&n.file_name().unwrap_or_default().to_string_lossy())).collect()
 }
 
@@ -251,9 +261,9 @@ pub fn vorschau_gruppen(gruppen: &[Vec<PathBuf>], auftrag: &Auftrag) -> Vec<Zeil
     for z in zeilen.iter_mut().filter(|z| z.problem.is_none() && !z.gleich()) {
         let ziel = z.pfad.with_file_name(&z.neu);
         if ziele.get(&ziel).copied().unwrap_or(0) > 1 {
-            z.problem = Some(format!("„{}“ entstünde mehrmals.", z.neu));
+            z.problem = Some(tf!("„{}“ entstünde mehrmals.", z.neu));
         } else if fs::symlink_metadata(&ziel).is_ok() && !quellen.contains(ziel.as_path()) && !dateiop::nur_schreibweise(&z.pfad, &ziel) {
-            z.problem = Some(format!("„{}“ gibt es hier schon.", z.neu));
+            z.problem = Some(tf!("„{}“ gibt es hier schon.", z.neu));
         }
     }
     let mut ab = 0;
@@ -285,7 +295,7 @@ pub fn ausfuehren(paare: &[(PathBuf, PathBuf)]) -> Bericht {
         let zwischen = vorher.with_file_name(format!(".{name}.nexplorer-{}-{i}", std::process::id()));
         match dateiop::umbenennen_sicher(vorher, &zwischen) {
             Ok(()) => stufe.push((vorher.clone(), zwischen, nachher.clone())),
-            Err(e) => bericht.fehler.push(format!("„{name}“: {}", dateiop::fehlertext(&e))),
+            Err(e) => bericht.fehler.push(tf!("„{}“: {}", name, dateiop::fehlertext(&e))),
         }
     }
     for (vorher, jetzt, nachher) in stufe {
@@ -298,10 +308,10 @@ pub fn ausfuehren(paare: &[(PathBuf, PathBuf)]) -> Bericht {
             }
             Err(e) => {
                 let name = nachher.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                bericht.fehler.push(format!("„{name}“: {}", dateiop::fehlertext(&e)));
+                bericht.fehler.push(tf!("„{}“: {}", name, dateiop::fehlertext(&e)));
                 // Vom Zwischennamen zurück an den alten Platz
                 if jetzt != vorher && dateiop::umbenennen_sicher(&jetzt, &vorher).is_err() {
-                    bericht.fehler.push(format!("„{}“ liegt noch als „{}“ da.", vorher.display(), jetzt.display()));
+                    bericht.fehler.push(tf!("„{}“ liegt noch als „{}“ da.", vorher.display(), jetzt.display()));
                 }
             }
         }
@@ -407,6 +417,11 @@ mod tests {
         let z = vorschau(&p, &a);
         assert_eq!(z[0].neu, format!("Rom 009 b {j:04}-{m:02}-{d:02}.jpg"));
         assert!(z[1].neu.starts_with("Rom 010 a "), "{}", z[1].neu);
+        let e = serde_json::json!({"art": "format", "muster": "{folder} {n} {name} {date} {year}{month}{day}"});
+        let auf_deutsch = serde_json::json!({"art": "format", "muster": "{ordner} {n} {name} {datum} {jahr}{monat}{tag}"});
+        assert_eq!(vorschau(&p, &auftrag(e)), vorschau(&p, &auftrag(auf_deutsch)));
+        // Ein Name mit einem englischen Platzhalter darin bleibt, wie er ist
+        assert_eq!(einsetzen("{name}", "a {date}", &p[0], 0), "a {date}");
         // Ohne Foto fällt {aufnahme} auf das Änderungsdatum zurück
         let z = vorschau(&p[..1], &auftrag(serde_json::json!({"art": "format", "muster": "{aufnahme}"})));
         assert_eq!(z[0].neu, format!("{j:04}-{m:02}-{d:02}.jpg"));

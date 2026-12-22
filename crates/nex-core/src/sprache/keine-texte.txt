@@ -1,0 +1,121 @@
+# Sieht aus wie ein Text der Oberfläche, ist aber keiner: Kennungen, Gespeichertes, Namen, Ausgaben fremder Programme.
+# Datei<Tab>Zeichenkette; geprüft in texte.rs.
+Bedingungen.qml	Regel
+Dateiliste.qml	Ansicht
+Dateiliste.qml	Nextransdialog.qml
+Dateiliste.qml	Teilen ist nicht verfügbar (KDE Purpose fehlt):
+Dateiliste.qml	Teilendialog.qml
+Dateiliste.qml	import org.kde.purpose; PurposeAlternativesModel { pluginType: "Export"; 
+Einstellungen.qml	Allgemein
+Einstellungsfenster.qml	Ablage
+Einstellungsfenster.qml	Allgemein
+Einstellungsfenster.qml	Ansicht
+Einstellungsfenster.qml	Cloud
+Einstellungsfenster.qml	Geräte
+Einstellungsfenster.qml	Netzwerk
+Einstellungsfenster.qml	Schlagworte
+Einstellungsfenster.qml	Seitenleiste
+Einstellungsfenster.qml	Suche
+Einstellungsfenster.qml	Suchen
+Einstellungsfenster.qml	Verbindungen
+Einstellungsfenster.qml	Wechselmedien
+Einstellungsfenster.qml	Zuletzt verwendet
+Einstellungsfenster.qml	ntr_…
+Fenster.qml	Ansicht
+Fenster.qml	Bearbeiten
+Fenster.qml	Datei
+Fenster.qml	Gehen
+Fenster.qml	Hoch
+Fenster.qml	Links
+Fenster.qml	Platz
+Fenster.qml	Rechts
+Fenster.qml	Runter
+Hauptfenster.qml	Verbindungen
+Importfenster.qml	Fotoimport
+Netzlaufwerkdialog.qml	WebDAV
+Netzwerkansicht.qml	KDE Connect
+Regelfenster.qml	Bedingung
+Schnellansicht.qml	Schnellansicht
+Seitenleiste.qml	Ablage
+Seitenleiste.qml	Cloud
+Seitenleiste.qml	Favoriten
+Seitenleiste.qml	Geräte
+Seitenleiste.qml	Letzte Speicherorte
+Seitenleiste.qml	Netzwerk
+Seitenleiste.qml	Offen in nexplorer
+Seitenleiste.qml	Schlagworte
+Seitenleiste.qml	Seitenleiste
+Seitenleiste.qml	Suchen
+Seitenleiste.qml	Verbindungen
+Seitenleiste.qml	Wechselmedien
+Seitenleiste.qml	Zuletzt verwendet
+Teilendialog.qml	Export
+Ueberfenster.qml	Rust
+Ueberfenster.qml	Sitzung
+Werkzeugleistendialog.qml	Ansicht
+Werkzeugleistendialog.qml	Bearbeiten
+Werkzeugleistendialog.qml	Datei
+Werkzeugleistendialog.qml	Gehen
+Werkzeugleistendialog.qml	Platz
+admin.rs	Auftrag ist kein JSON
+admin.rs	Pfad muss absolut sein
+admin.rs	unbekannter Auftrag
+apfel.rs	accept the trust dialog
+apfel.rs	denied the trust dialog
+apfel.rs	not paired with this host
+apfel.rs	passcode is set
+archiv.rs	: Unknown error -1
+archiv.rs	: wrong password
+archiv.rs	Cannot extract through symlink
+archiv.rs	Enter passphrase:
+archiv.rs	Error exit delayed
+archiv.rs	Path contains '..'
+archiv.rs	Path is absolute
+archiv.rs	no space left
+archiv.rs	quota exceeded
+archiv.rs	unrecognized archive format
+archiv.rs	wrong password
+archivordner.rs	: Unknown error -1
+archivpasswort.rs	Geheim(…)
+aufraeumen.rs	VirtualBox VMs
+cloud.rs	Google Drive
+cloud.rs	Synology Drive
+cloud.rs	select sync_folder from session_table
+dateiverwaltung.rs	Desktop Entry
+dienstmenues.rs	Desktop Action {kennung}
+dienstmenues.rs	Desktop Entry
+geraete.rs	Incorrect passphrase
+geraete.rs	No key available
+geraete.rs	Not authorized
+geraete.rs	Operation not permitted
+geraete.rs	Wrong passphrase
+geraete.rs	target is busy
+geraete.rs	unknown filesystem
+geraete.rs	wrong fs type
+git.rs	{a}.….{z}
+namensfilter.rs	incomplete escape
+namensfilter.rs	repetition operator missing expression
+namensfilter.rs	repetition quantifier
+namensfilter.rs	unclosed character class
+namensfilter.rs	unclosed group
+namensfilter.rs	unopened group
+namensfilter.rs	unrecognized escape
+nextrans.rs	nexplorer auf {rechner}
+pdf.rs	No space left
+pdf.rs	can't find PDF header
+pdf.rs	invalid password
+pdf.rs	unable to find trailer
+portalwahl.rs	# Von nexplorer angelegt: Programme von KDE zeigen damit den Öffnen- und Speichern-Dialog von nexplorer.\n# Gilt ab dem nächsten Anmelden; beim Ausschalten in den Einstellungen wird die Datei wieder gelöscht.\nPLASMA_INTEGRATION_USE_PORTAL=1\n
+portalwahl.rs	# Von nexplorer angelegt; beim Ausschalten in den Einstellungen wird sie wieder gelöscht.
+portalwahl.rs	# nexplorer: vorher ohne die folgende Zeile
+programme.rs	Added Associations
+programme.rs	Default Applications
+programme.rs	Desktop Entry
+programme.rs	Removed Associations
+siebenzip.rs	Hard Link
+siebenzip.rs	Path contains '..'
+siebenzip.rs	Symbolic Link
+tabelle.rs	{}…
+ueber.rs	KDE Connect
+ueber.rs	KDE Frameworks
+ueber.rs	KIO FUSE

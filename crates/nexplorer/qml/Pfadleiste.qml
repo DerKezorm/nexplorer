@@ -53,17 +53,18 @@ Item {
         const ordner = modell.ordner
         const heim = modell.heim
         if (netzwerk)
-            return [{ name: "Netzwerk", pfad: "", symbol: "network" }]
+            return [{ name: qsTr("Netzwerk"), pfad: "", symbol: "network" }]
         if (!ordner)
             return []
         if (modell.papierkorb)
-            return [{ name: "Papierkorb", pfad: "trash:/", symbol: "trash-2" }]
+            return [{ name: qsTr("Papierkorb"), pfad: "trash:/", symbol: "trash-2" }]
         // Eine Schublade von nextrans: ihr Name statt der Nummer, dann die Ordner darin
         if (modell.schublade > 0) {
             let ort = "nextrans:/" + modell.schublade
             // Ohne Inhalt (nextrans nicht erreichbar) weiß die Liste der Seitenleiste den Namen noch
             const bekannt = Nextrans.stand >= 0 ? JSON.parse(Nextrans.liste()).find(s => s.nummer === modell.schublade) : null
-            const titel = modell.schublade_name || (bekannt ? bekannt.name : "") || "Schublade " + modell.schublade
+            const titel = modell.schublade_name || (bekannt ? bekannt.name : "")
+                          || qsTr("Schublade %1").arg(modell.schublade)
             const schublade = [{ name: titel, pfad: ort, symbol: "archive" }]
             for (const name of ordner.slice(ort.length).split("/").filter(t => t.length > 0)) {
                 ort = ort + "/" + name
@@ -85,7 +86,7 @@ Item {
             teile.push({ name: name, pfad: basis, symbol: "smartphone" })
             rest = ordner.slice(basis.length)
         } else if (ordner === heim || ordner.startsWith(heim + "/")) {
-            teile.push({ name: "Persönlicher Ordner", pfad: heim, symbol: "house" })
+            teile.push({ name: qsTr("Persönlicher Ordner"), pfad: heim, symbol: "house" })
             rest = ordner.slice(heim.length)
             basis = heim
         } else {
@@ -173,7 +174,7 @@ Item {
         visible: !eingabe.visible && !leiste.modell.papierkorb && leiste.modell.ordner !== ""
         focusPolicy: Qt.NoFocus
         icon.source: "image://symbol/" + (kopiert.running ? "check" : "copy")
-        beschriftung: kopiert.running ? "Kopiert" : "Pfad kopieren"
+        beschriftung: kopiert.running ? qsTr("Kopiert") : qsTr("Pfad kopieren")
         onClicked: leiste.pfadKopieren()
     }
 
@@ -181,7 +182,7 @@ Item {
         id: eingabe
         anchors.fill: parent
         visible: false
-        placeholderText: "Pfad eingeben, etwa ~/Dokumente"
+        placeholderText: qsTr("Pfad eingeben, etwa ~/Dokumente")
         onAccepted: {
             leiste.modell.oeffnen(text)
             leiste.beenden()

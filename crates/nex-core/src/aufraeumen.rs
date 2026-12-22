@@ -31,6 +31,7 @@ use crate::duplikate::Kandidat;
 use crate::netz::{self, Einhaengung};
 use crate::statistik::{art_von, Posten, ARTEN};
 use crate::suche::falten;
+use crate::{t, tf};
 
 /// Wie lange nicht benutzt: etwa ein halbes Jahr, ein Jahr, zwei Jahre (in Tagen)
 pub const SCHWELLEN_TAGE: [u64; 3] = [182, 365, 730];
@@ -73,24 +74,24 @@ impl Erzeugbar {
     /// Für die Oberfläche
     pub fn name(self) -> &'static str {
         match self {
-            Erzeugbar::NodeModules => "Node.js-Pakete",
-            Erzeugbar::RustTarget => "Rust-Build",
-            Erzeugbar::PythonCache => "Python-Cache",
-            Erzeugbar::Zwischenspeicher => "Zwischenspeicher",
-            Erzeugbar::PythonUmgebung => "Python-Umgebung",
-            Erzeugbar::Ausgabe => "Build-Ausgabe",
+            Erzeugbar::NodeModules => t!("Node.js-Pakete"),
+            Erzeugbar::RustTarget => t!("Rust-Build"),
+            Erzeugbar::PythonCache => t!("Python-Cache"),
+            Erzeugbar::Zwischenspeicher => t!("Zwischenspeicher"),
+            Erzeugbar::PythonUmgebung => t!("Python-Umgebung"),
+            Erzeugbar::Ausgabe => t!("Build-Ausgabe"),
         }
     }
 
     /// Wie es wieder entsteht
     pub fn wie_neu(self) -> &'static str {
         match self {
-            Erzeugbar::NodeModules => "npm install (oder pnpm, yarn) legt es wieder an",
-            Erzeugbar::RustTarget => "cargo build legt es wieder an",
-            Erzeugbar::PythonCache => "Python legt es beim nächsten Lauf wieder an",
-            Erzeugbar::Zwischenspeicher => "das Programm legt es bei Bedarf wieder an; vorher am besten schließen",
-            Erzeugbar::PythonUmgebung => "neu anlegen, etwa mit uv sync oder pip install -r requirements.txt",
-            Erzeugbar::Ausgabe => "entsteht beim nächsten Bauen wieder",
+            Erzeugbar::NodeModules => t!("npm install (oder pnpm, yarn) legt es wieder an"),
+            Erzeugbar::RustTarget => t!("cargo build legt es wieder an"),
+            Erzeugbar::PythonCache => t!("Python legt es beim nächsten Lauf wieder an"),
+            Erzeugbar::Zwischenspeicher => t!("das Programm legt es bei Bedarf wieder an; vorher am besten schließen"),
+            Erzeugbar::PythonUmgebung => t!("neu anlegen, etwa mit uv sync oder pip install -r requirements.txt"),
+            Erzeugbar::Ausgabe => t!("entsteht beim nächsten Bauen wieder"),
         }
     }
 
@@ -247,21 +248,23 @@ pub struct Stand {
 pub fn ort_pruefen(pfad: &Path, heim: &Path, einhaengungen: &[Einhaengung]) -> Result<PathBuf, String> {
     let zeigen = pfad.display();
     if !pfad.is_absolute() {
-        return Err(format!("„{zeigen}“ ist kein vollständiger Pfad."));
+        return Err(tf!("„{}“ ist kein vollständiger Pfad.", zeigen));
     }
     if pfad == Path::new("/") {
-        return Err("Die ganze Platte („/“) wird nie durchsucht: nur der Persönliche Ordner, Ordner darin und Ordner auf eigenen Laufwerken.".into());
+        return Err(t!("Die ganze Platte („/“) wird nie durchsucht: nur der Persönliche Ordner, Ordner darin und \
+                       Ordner auf eigenen Laufwerken.")
+        .into());
     }
     if netz::ist_netz_in(pfad, einhaengungen) {
-        return Err(format!("„{zeigen}“ liegt im Netz. Netzlaufwerke durchsucht das Aufräumen nicht."));
+        return Err(tf!("„{}“ liegt im Netz. Netzlaufwerke durchsucht das Aufräumen nicht.", zeigen));
     }
     let im_heim = pfad.starts_with(heim);
     let eigenes = EIGENE_LAUFWERKE.iter().any(|o| pfad.starts_with(o) && pfad != Path::new(o));
     if !im_heim && !eigenes && SYSTEMORDNER.iter().any(|o| pfad.starts_with(o)) {
-        return Err(format!("„{zeigen}“ gehört dem System. Dort schlägt das Aufräumen nichts vor."));
+        return Err(tf!("„{}“ gehört dem System. Dort schlägt das Aufräumen nichts vor.", zeigen));
     }
     if !fs::metadata(pfad).is_ok_and(|m| m.is_dir()) {
-        return Err(format!("„{zeigen}“ ist kein Ordner, den es gibt."));
+        return Err(tf!("„{}“ ist kein Ordner, den es gibt.", zeigen));
     }
     Ok(pfad.to_path_buf())
 }
@@ -323,15 +326,15 @@ fn programmordner(ordner: &Path, inhalt: &HashSet<String>, heim: &Path) -> Optio
     let name = ordner.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
     let direkt_im_heim = ordner.parent() == Some(heim);
     if name == "steamapps" || inhalt.contains("steamapps") || inhalt.contains("libraryfolders.vdf") {
-        Some("Steam-Bibliothek")
+        Some(t!("Steam-Bibliothek"))
     } else if (direkt_im_heim && matches!(name.as_ref(), "Mail" | "Maildir" | "mail"))
         || ["cur", "new", "tmp"].iter().all(|u| inhalt.contains(*u))
     {
-        Some("Mailordner")
+        Some(t!("Mailordner"))
     } else if direkt_im_heim && name == "snap" {
-        Some("Snap-Programme")
+        Some(t!("Snap-Programme"))
     } else if name == "VirtualBox VMs" || inhalt.iter().any(|n| n.ends_with(".vbox")) {
-        Some("Virtuelle Maschinen")
+        Some(t!("Virtuelle Maschinen"))
     } else {
         None
     }
@@ -413,7 +416,7 @@ pub fn durchsuchen(orte: &[PathBuf], rahmen: &Rahmen, abbruch: &AtomicBool, mut 
     let mut stapel: Vec<(PathBuf, bool)> = orte.iter().rev().map(|o| (o.clone(), crate::git::wurzel(o).is_some())).collect();
     while let Some((ordner, im_projekt)) = stapel.pop() {
         if z.abgebrochen() {
-            return Err("Abgebrochen.".into());
+            return Err(t!("Abgebrochen.").into());
         }
         z.ordner(&ordner);
         let eintraege: Vec<(OsString, fs::FileType)> = match fs::read_dir(&ordner) {
@@ -482,7 +485,7 @@ pub fn durchsuchen(orte: &[PathBuf], rahmen: &Rahmen, abbruch: &AtomicBool, mut 
                 }
                 let klein = falten(&name);
                 if vm_abbild(&klein) {
-                    e.genannt.push(Genannt { pfad, was: "Abbild einer virtuellen Maschine", bytes: m.len() });
+                    e.genannt.push(Genannt { pfad, was: t!("Abbild einer virtuellen Maschine"), bytes: m.len() });
                     continue;
                 }
                 e.arten[art_von(&klein)].dazu(m.len());
@@ -507,7 +510,7 @@ pub fn durchsuchen(orte: &[PathBuf], rahmen: &Rahmen, abbruch: &AtomicBool, mut 
         }
     }
     if z.abgebrochen() {
-        return Err("Abgebrochen.".into());
+        return Err(t!("Abgebrochen.").into());
     }
     e.orte = orte;
     e.bytes = z.stand.bytes;

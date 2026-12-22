@@ -31,6 +31,7 @@ use crate::archivpasswort::{self, Geheim, PASSWORT};
 use crate::siebenzip;
 use crate::begrenzt;
 use crate::dateiop::{self, Bericht, Stand, Steuerung};
+use crate::{sprache, t, tf};
 
 /// Formate zum Packen
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,7 +113,7 @@ pub fn vorschlag(quellen: &[PathBuf], format: Format) -> String {
                 Path::new(name).file_stem().unwrap_or(name).to_string_lossy().into_owned()
             }
         }
-        _ => "Archiv".to_string(),
+        _ => t!("Archiv").to_string(),
     };
     format!("{grund}.{}", format.kennung())
 }
@@ -174,7 +175,7 @@ pub(crate) fn laufen_mit(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| vec![format!("{programm} ließ sich nicht starten: {}", dateiop::fehlertext(&e))])?;
+        .map_err(|e| vec![tf!("{programm} ließ sich nicht starten: {}", dateiop::fehlertext(&e), programm)])?;
     if let (Some(mut ein), Some(p)) = (kind.stdin.take(), passwort) {
         let _ = ein.write_all(p.zeile().bytes());
     }
@@ -273,24 +274,25 @@ pub(crate) fn entziffern(name: &str) -> OsString {
 /// Ein lesbarer Satz aus dem, was bsdtar auf stderr schrieb
 pub(crate) fn fehler_aus(zeilen: &[String]) -> String {
     let alles = zeilen.join(" ").to_lowercase();
-    if alles.contains("passphrase") || alles.contains("encrypt") || alles.contains("wrong password") || alles.contains(&PASSWORT.to_lowercase()) {
-        return PASSWORT.into();
+    let passwort = sprache::t(PASSWORT).to_lowercase();
+    if ["passphrase", "encrypt", "wrong password", passwort.as_str()].iter().any(|t| alles.contains(t)) {
+        return sprache::t(PASSWORT).into();
     }
     if alles.contains("unrecognized archive format") {
-        return "Das ist kein Archiv, das nexplorer kennt, oder es ist beschädigt.".into();
+        return t!("Das ist kein Archiv, das nexplorer kennt, oder es ist beschädigt.").into();
     }
     if kein_platz(&alles) {
-        return "Auf dem Laufwerk ist nicht genug Platz.".into();
+        return t!("Auf dem Laufwerk ist nicht genug Platz.").into();
     }
     if zeilen.iter().any(|z| ausbruch(z)) {
-        return "Es will Dateien außerhalb des Zielordners schreiben; nexplorer packt es deshalb nicht aus.".into();
+        return t!("Es will Dateien außerhalb des Zielordners schreiben; nexplorer packt es deshalb nicht aus.").into();
     }
     // „Error exit delayed from previous errors“ sagt nur, dass weiter oben etwas steht
     let mut brauchbar = zeilen.iter().rev().filter(|z| !z.trim().is_empty() && !z.contains("Error exit delayed"));
     // Nach dem Fehler kann noch Gelungenes kommen („x name“ ohne Grund dahinter)
     let letzte = brauchbar.clone().find(|z| z.contains(": ")).or_else(|| brauchbar.next()).cloned().unwrap_or_default();
     let letzte = letzte.trim_start_matches("bsdtar: ").trim().trim_end_matches(": Unknown error -1");
-    if letzte.is_empty() { "bsdtar ist mit einem Fehler beendet.".into() } else { letzte.to_string() }
+    if letzte.is_empty() { t!("bsdtar ist mit einem Fehler beendet.").into() } else { letzte.to_string() }
 }
 
 fn kein_platz(klein: &str) -> bool {
@@ -378,7 +380,7 @@ pub fn packen(
         }
     };
     if schutz.is_some() && !format.mit_passwort() {
-        bericht.fehler.push(format!("„{name}“ ließ sich nicht packen: {} kennt kein Passwort.", format.kennung()));
+        bericht.fehler.push(tf!("„{}“ ließ sich nicht packen: {} kennt kein Passwort.", name, format.kennung()));
         return bericht;
     }
     let geordnet = einordnen(quellen);
@@ -395,14 +397,16 @@ pub fn packen(
     };
     // Lieber gar kein Archiv als eins, das jeder öffnen kann
     let ergebnis = ergebnis.and_then(|_| match schutz {
-        Some(_) if !archivordner::ist_geheim(&teil) => Err(vec!["Der Schutz mit dem Passwort kam nicht zustande.".into()]),
+        Some(_) if !archivordner::ist_geheim(&teil) => {
+            Err(vec![t!("Der Schutz mit dem Passwort kam nicht zustande.").into()])
+        }
         _ => Ok(()),
     });
     if let Err(e) = ergebnis {
         let _ = fs::remove_file(&teil);
         bericht.abgebrochen = steuerung.abgebrochen();
         if !bericht.abgebrochen {
-            bericht.fehler.push(format!("„{name}“ ließ sich nicht packen: {}", fehler_aus(&e)));
+            bericht.fehler.push(tf!("„{}“ ließ sich nicht packen: {}", name, fehler_aus(&e)));
         }
         return bericht;
     }
@@ -413,7 +417,7 @@ pub fn packen(
         }
         Err(e) => {
             let _ = fs::remove_file(&teil);
-            bericht.fehler.push(format!("„{name}“ ließ sich nicht ablegen: {}", dateiop::fehlertext(&e)));
+            bericht.fehler.push(tf!("„{}“ ließ sich nicht ablegen: {}", name, dateiop::fehlertext(&e)));
         }
     }
     bericht
@@ -473,9 +477,9 @@ fn inhalt(archiv: &Path) -> Result<(Vec<String>, bool), String> {
     // Dieselbe Schreibweise der Namen wie beim Entpacken
     c.env("LC_ALL", "C.UTF-8").arg("-t").args(OHNE_PASSWORT).arg("-f").arg(archiv);
     const GRENZE: u64 = 512 * 1024 * 1024;
-    let aus = begrenzt::ausgabe(&c, 3600, GRENZE).ok_or("bsdtar ließ sich nicht starten.")?;
+    let aus = begrenzt::ausgabe(&c, 3600, GRENZE).ok_or(t!("bsdtar ließ sich nicht starten."))?;
     if aus.daten.len() as u64 == GRENZE {
-        return Err("Es nennt mehr Einträge, als nexplorer verarbeiten kann.".into());
+        return Err(t!("Es nennt mehr Einträge, als nexplorer verarbeiten kann.").into());
     }
     let liste: Vec<String> =
         String::from_utf8_lossy(&aus.daten).lines().filter(|z| !z.is_empty()).map(str::to_string).collect();
@@ -515,7 +519,7 @@ fn vorbereiten(archiv: &Path, steuerung: &Steuerung) -> Result<Vorbereitet, Stri
         _ => None,
     };
     if let Some(p) = passwort.as_deref().filter(|_| siebenzip::art(archiv).is_some()) {
-        let funde = siebenzip::liste(archiv, p)?.ok_or(PASSWORT)?;
+        let funde = siebenzip::liste(archiv, p)?.ok_or(sprache::t(PASSWORT))?;
         return Ok(Vorbereitet { eintraege: siebenzip::namen(&funde), vollstaendig: true, passwort, funde: Some(funde) });
     }
     let (eintraege, vollstaendig) = inhalt(archiv)?;
@@ -534,7 +538,7 @@ pub fn entpacken(archiv: &Path, ordner: &Path, steuerung: &Steuerung, melden: &m
             return bericht;
         }
         Err(e) => {
-            bericht.fehler.push(format!("„{titel}“ ließ sich nicht entpacken: {e}"));
+            bericht.fehler.push(tf!("„{}“ ließ sich nicht entpacken: {e}", titel, e));
             return bericht;
         }
     };
@@ -545,7 +549,7 @@ pub fn entpacken(archiv: &Path, ordner: &Path, steuerung: &Steuerung, melden: &m
     let stamm = stamm(archiv);
     let teil = versteckt(ordner, &stamm, "entpacken");
     if let Err(e) = fs::create_dir(&teil) {
-        bericht.fehler.push(format!("„{titel}“ ließ sich nicht entpacken: {}", dateiop::fehlertext(&e)));
+        bericht.fehler.push(tf!("„{}“ ließ sich nicht entpacken: {}", titel, dateiop::fehlertext(&e)));
         return bericht;
     }
     // Halb Entschlüsseltes geht niemanden sonst etwas an; am Ende bekommt der Ordner seine üblichen Rechte
@@ -572,10 +576,10 @@ pub fn entpacken(archiv: &Path, ordner: &Path, steuerung: &Steuerung, melden: &m
             wegraeumen(&teil);
             if !bericht.abgebrochen {
                 let fehler = fehler_aus(&zeilen);
-                if fehler == PASSWORT {
+                if fehler == sprache::t(PASSWORT) {
                     archivpasswort::vergessen(archiv);
                 }
-                bericht.fehler.push(format!("„{titel}“ ließ sich nicht entpacken: {fehler}"));
+                bericht.fehler.push(tf!("„{}“ ließ sich nicht entpacken: {fehler}", titel, fehler));
             }
             return bericht;
         }
@@ -584,7 +588,7 @@ pub fn entpacken(archiv: &Path, ordner: &Path, steuerung: &Steuerung, melden: &m
     if let Some(r) = rechte.filter(|_| fs::metadata(&teil).is_ok_and(|m| m.permissions().mode() & 0o7777 == 0o700)) {
         let _ = fs::set_permissions(&teil, r);
     }
-    let zusatz = |name: String| if fehlt.is_some() { format!("{name} (unvollständig)") } else { name };
+    let zusatz = |name: String| if fehlt.is_some() { tf!("{name} (unvollständig)", name) } else { name };
 
     // Einer oben: direkt hin; sonst der ganze Ordner unter dem Namen des Archivs
     let oben = oben(&eintraege);
@@ -597,7 +601,8 @@ pub fn entpacken(archiv: &Path, ordner: &Path, steuerung: &Steuerung, melden: &m
             r
         }
         _ => {
-            let r = ablegen(&teil, ordner, OsString::from(zusatz(if stamm.is_empty() { "Entpackt".into() } else { stamm })));
+            let stamm = if stamm.is_empty() { t!("Entpackt").into() } else { stamm };
+            let r = ablegen(&teil, ordner, OsString::from(zusatz(stamm)));
             if r.is_err() {
                 wegraeumen(&teil);
             }
@@ -608,14 +613,20 @@ pub fn entpacken(archiv: &Path, ordner: &Path, steuerung: &Steuerung, melden: &m
         Ok(ziel) => {
             if let Some(f) = fehlt {
                 let wo = ziel.file_name().unwrap_or_default().to_string_lossy();
-                let mehr = if vollstaendig { "" } else { " Das Archiv bricht vorzeitig ab, womöglich fehlt noch mehr." };
-                let dabei = if f.is_empty() { String::new() } else { format!(" Es fehlt: {}.", aufzaehlen(&f)) };
-                bericht.fehler.push(format!("„{titel}“ ist beschädigt.{dabei}{mehr} Alles Heile liegt in „{wo}“."));
+                let mut saetze = vec![tf!("„{}“ ist beschädigt.", titel)];
+                if !f.is_empty() {
+                    saetze.push(tf!("Es fehlt: {}.", aufzaehlen(&f)));
+                }
+                if !vollstaendig {
+                    saetze.push(t!("Das Archiv bricht vorzeitig ab, womöglich fehlt noch mehr.").into());
+                }
+                saetze.push(tf!("Alles Heile liegt in „{}“.", wo));
+                bericht.fehler.push(saetze.join(" "));
             }
             bericht.ziele.push(ziel);
             bericht.erledigt = 1;
         }
-        Err(e) => bericht.fehler.push(format!("„{titel}“ ließ sich nicht ablegen: {}", dateiop::fehlertext(&e))),
+        Err(e) => bericht.fehler.push(tf!("„{}“ ließ sich nicht ablegen: {}", titel, dateiop::fehlertext(&e))),
     }
     bericht
 }
@@ -690,11 +701,12 @@ pub(crate) fn beschaedigtes_loeschen(teil: &Path, innen: &Path) -> bool {
 
 /// „a.txt“, „b.txt“, „c.txt“ und 4 weitere
 fn aufzaehlen(namen: &[String]) -> String {
-    let mut text = namen.iter().take(3).map(|n| format!("„{}“", entziffern(n).to_string_lossy())).collect::<Vec<_>>().join(", ");
-    if namen.len() > 3 {
-        text += &format!(" und {} weitere", namen.len() - 3);
+    let namen_da = namen.iter().take(3).map(|n| tf!("„{}“", entziffern(n).to_string_lossy()));
+    let text = namen_da.collect::<Vec<_>>().join(", ");
+    match namen.len() {
+        0..=3 => text,
+        n => tf!("{} und {} weitere", text, n - 3),
     }
-    text
 }
 
 #[cfg(test)]

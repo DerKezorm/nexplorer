@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use crate::dateiop::{self, Bericht, Stand, Steuerung};
 use crate::papierkorb::{self, ImPapierkorb, Weggelegt};
+use crate::{merk, sprache, tf};
 
 /// Etwas, das geschehen ist, mit allem, was zum Umkehren nötig ist
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,11 +53,11 @@ fn name(p: &Path) -> String {
     p.file_name().unwrap_or(p.as_os_str()).to_string_lossy().into_owned()
 }
 
-/// „von „a.txt““ oder „von 3 Elementen“
-fn von(anzahl: usize, erster: Option<&Path>) -> String {
+/// Bei einem Eintrag `eins` mit seinem Namen, sonst `viele` mit der Anzahl (beide mit `merk!`)
+fn was(eins: &'static str, viele: &'static str, anzahl: usize, erster: Option<&Path>) -> String {
     match (anzahl, erster) {
-        (1, Some(p)) => format!("von „{}“", name(p)),
-        (n, _) => format!("von {n} Elementen"),
+        (1, Some(p)) => sprache::fuellen(sprache::t(eins), &[("name", &name(p))]),
+        (n, _) => sprache::fuellen(sprache::t(viele), &[("n", &sprache::zahl(n as u64))]),
     }
 }
 
@@ -109,35 +110,112 @@ impl Schritt {
     /// Für das Menü: „Rückgängig: Kopieren von 3 Elementen“
     pub fn beschreibung(&self) -> String {
         match self {
-            Schritt::Kopiert(z) => format!("Kopieren {}", von(z.len(), z.first().map(PathBuf::as_path))),
-            Schritt::Verschoben(p) => format!("Verschieben {}", von(p.len(), p.first().map(|(v, _)| v.as_path()))),
-            Schritt::Umbenannt { vorher, nachher } => format!("Umbenennen von „{}“ in „{}“", name(vorher), name(nachher)),
-            Schritt::Serie(p) => format!("Umbenennen {}", von(p.len(), p.first().map(|(v, _)| v.as_path()))),
-            Schritt::Angelegt(o) => format!("Anlegen von „{}“", name(o)),
-            Schritt::Leerordner(o) => format!("Anlegen {}", von(o.len(), o.first().map(PathBuf::as_path))),
-            Schritt::Verknuepft(z) => format!("Verknüpfen {}", von(z.len(), z.first().map(PathBuf::as_path))),
-            Schritt::Gepackt(a) => format!("Komprimieren von „{}“", name(a)),
-            Schritt::Entpackt(z) => format!("Entpacken {}", von(z.len(), z.first().map(PathBuf::as_path))),
-            Schritt::Weggeworfen(w) => {
-                format!("Wegwerfen {}", von(w.len(), w.first().map(|w| w.herkunft.as_path())))
-            }
-            Schritt::Zurueckgelegt(z) => format!("Zurücklegen {}", von(z.len(), z.first().map(PathBuf::as_path))),
-            Schritt::Beschlagwortet(a) => {
-                format!("Ändern der Schlagworte {}", von(a.len(), a.first().map(|(p, _, _)| p.as_path())))
-            }
-            Schritt::Symbol(a) => format!("Ändern des Symbols {}", von(a.len(), a.first().map(|(p, _, _)| p.as_path()))),
-            Schritt::Rechte(a) => format!("Ändern der Rechte {}", von(a.len(), a.first().map(|a| a.pfad.as_path()))),
-            Schritt::Gedreht(d) => format!("Drehen {}", von(d.len(), d.first().map(|d| d.pfad.as_path()))),
-            Schritt::Importiert(g) => format!("Importieren {}", von(g.kopien.len(), g.kopien.first().map(|k| k.0.as_path()))),
+            Schritt::Kopiert(z) => was(
+                merk!("Kopieren von „{name}“"),
+                merk!("Kopieren von {n} Elementen"),
+                z.len(),
+                z.first().map(PathBuf::as_path),
+            ),
+            Schritt::Verschoben(p) => was(
+                merk!("Verschieben von „{name}“"),
+                merk!("Verschieben von {n} Elementen"),
+                p.len(),
+                p.first().map(|(v, _)| v.as_path()),
+            ),
+            Schritt::Umbenannt { vorher, nachher } => tf!("Umbenennen von „{}“ in „{}“", name(vorher), name(nachher)),
+            Schritt::Serie(p) => was(
+                merk!("Umbenennen von „{name}“"),
+                merk!("Umbenennen von {n} Elementen"),
+                p.len(),
+                p.first().map(|(v, _)| v.as_path()),
+            ),
+            Schritt::Angelegt(o) => was(
+                merk!("Anlegen von „{name}“"),
+                merk!("Anlegen von {n} Elementen"),
+                1,
+                Some(o),
+            ),
+            Schritt::Leerordner(o) => was(
+                merk!("Anlegen von „{name}“"),
+                merk!("Anlegen von {n} Elementen"),
+                o.len(),
+                o.first().map(PathBuf::as_path),
+            ),
+            Schritt::Verknuepft(z) => was(
+                merk!("Verknüpfen von „{name}“"),
+                merk!("Verknüpfen von {n} Elementen"),
+                z.len(),
+                z.first().map(PathBuf::as_path),
+            ),
+            Schritt::Gepackt(a) => was(
+                merk!("Komprimieren von „{name}“"),
+                merk!("Komprimieren von {n} Elementen"),
+                1,
+                Some(a),
+            ),
+            Schritt::Entpackt(z) => was(
+                merk!("Entpacken von „{name}“"),
+                merk!("Entpacken von {n} Elementen"),
+                z.len(),
+                z.first().map(PathBuf::as_path),
+            ),
+            Schritt::Weggeworfen(w) => was(
+                merk!("Wegwerfen von „{name}“"),
+                merk!("Wegwerfen von {n} Elementen"),
+                w.len(),
+                w.first().map(|w| w.herkunft.as_path()),
+            ),
+            Schritt::Zurueckgelegt(z) => was(
+                merk!("Zurücklegen von „{name}“"),
+                merk!("Zurücklegen von {n} Elementen"),
+                z.len(),
+                z.first().map(PathBuf::as_path),
+            ),
+            Schritt::Beschlagwortet(a) => was(
+                merk!("Ändern der Schlagworte von „{name}“"),
+                merk!("Ändern der Schlagworte von {n} Elementen"),
+                a.len(),
+                a.first().map(|(p, _, _)| p.as_path()),
+            ),
+            Schritt::Symbol(a) => was(
+                merk!("Ändern des Symbols von „{name}“"),
+                merk!("Ändern des Symbols von {n} Elementen"),
+                a.len(),
+                a.first().map(|(p, _, _)| p.as_path()),
+            ),
+            Schritt::Rechte(a) => was(
+                merk!("Ändern der Rechte von „{name}“"),
+                merk!("Ändern der Rechte von {n} Elementen"),
+                a.len(),
+                a.first().map(|a| a.pfad.as_path()),
+            ),
+            Schritt::Gedreht(d) => was(
+                merk!("Drehen von „{name}“"),
+                merk!("Drehen von {n} Elementen"),
+                d.len(),
+                d.first().map(|d| d.pfad.as_path()),
+            ),
+            Schritt::Importiert(g) => was(
+                merk!("Importieren von „{name}“"),
+                merk!("Importieren von {n} Elementen"),
+                g.kopien.len(),
+                g.kopien.first().map(|k| k.0.as_path()),
+            ),
             Schritt::Folge(teile) => match teile.as_slice() {
                 // Eine geänderte Datei anstelle der alten (Bilder umwandeln, PDF-Seiten)
-                [Schritt::Weggeworfen(w), Schritt::Kopiert(z)] if w.len() == z.len() => {
-                    format!("Ersetzen {}", von(z.len(), z.first().map(PathBuf::as_path)))
-                }
+                [Schritt::Weggeworfen(w), Schritt::Kopiert(z)] if w.len() == z.len() => was(
+                    merk!("Ersetzen von „{name}“"),
+                    merk!("Ersetzen von {n} Elementen"),
+                    z.len(),
+                    z.first().map(PathBuf::as_path),
+                ),
                 // Gedreht, ein Teil davon neu geschrieben
-                [Schritt::Weggeworfen(_), Schritt::Kopiert(z), Schritt::Gedreht(d)] => {
-                    format!("Drehen {}", von(z.len() + d.len(), None))
-                }
+                [Schritt::Weggeworfen(_), Schritt::Kopiert(z), Schritt::Gedreht(d)] => was(
+                    merk!("Drehen von „{name}“"),
+                    merk!("Drehen von {n} Elementen"),
+                    z.len() + d.len(),
+                    None,
+                ),
                 _ => teile.last().map(Schritt::beschreibung).unwrap_or_default(),
             },
         }
@@ -289,7 +367,7 @@ impl Schritt {
                     }
                     // Nach dem Leeren kann unter demselben Namen etwas ganz anderes im Papierkorb liegen
                     if !w.noch_da() {
-                        bericht.fehler.push(format!("„{}“ liegt nicht mehr im Papierkorb.", name(&w.herkunft)));
+                        bericht.fehler.push(tf!("„{}“ liegt nicht mehr im Papierkorb.", name(&w.herkunft)));
                         continue;
                     }
                     let eintrag = ImPapierkorb {
@@ -390,7 +468,7 @@ fn fehler(pfad: &Path, e: &std::io::Error) -> String {
     if e.kind() == std::io::ErrorKind::AlreadyExists {
         return e.to_string();
     }
-    format!("„{}“: {}", name(pfad), dateiop::fehlertext(e))
+    tf!("„{}“: {}", name(pfad), dateiop::fehlertext(e))
 }
 
 /// Ein Eintrag im Journal: der Text bleibt der des ursprünglichen Schritts, auch wenn er schon einmal umgekehrt wurde
@@ -405,7 +483,7 @@ pub struct Eintrag {
     pub zeit: std::time::SystemTime,
 }
 
-const REST: &str = " (Rest)";
+const REST: &str = merk!(" (Rest)");
 
 /// Wie weit sich zurückgehen lässt
 pub const TIEFE: usize = 100;
@@ -455,8 +533,8 @@ impl Journal {
     /// Legt zurück, was sich nicht umkehren ließ, an seine alte Stelle im selben Stapel; ging ein Teil, sagt das der Text
     pub fn zuruecklegen(&mut self, eintrag: Eintrag, rest: Schritt, ganz: bool, rueckgaengig: bool) {
         let mut text = eintrag.text;
-        if !ganz && !text.ends_with(REST) {
-            text.push_str(REST);
+        if !ganz && !text.ends_with(sprache::t(REST)) {
+            text.push_str(sprache::t(REST));
         }
         let stapel = if rueckgaengig { &mut self.rueck } else { &mut self.vor };
         let i = stapel.partition_point(|e| e.nummer < eintrag.nummer);

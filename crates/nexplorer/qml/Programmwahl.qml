@@ -22,7 +22,8 @@ Dialogfenster {
     // [{kennung, name, symbol, empfohlen}]
     property var programme: []
 
-    title: nurStandard && arten.length === 1 ? "Standardprogramm für „" + (arten[0].typ || arten[0].mime) + "“" : "Öffnen mit"
+    title: nurStandard && arten.length === 1 ? qsTr("Standardprogramm für „%1“").arg(arten[0].typ || arten[0].mime)
+                                              : qsTr("Öffnen mit")
     preferredWidth: Kirigami.Units.gridUnit * 26
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.NoButton
@@ -69,7 +70,7 @@ Dialogfenster {
         Kirigami.SearchField {
             id: suche
             Layout.fillWidth: true
-            placeholderText: "Programm suchen …"
+            placeholderText: qsTr("Programm suchen …")
             onTextChanged: liste.currentIndex = 0
             onAccepted: dialog.oeffnen()
             Keys.onDownPressed: liste.incrementCurrentIndex()
@@ -87,7 +88,7 @@ Dialogfenster {
                 section.delegate: Kirigami.ListSectionHeader {
                     required property string section
                     width: ListView.view.width
-                    text: section === "true" ? "Passend" : "Alle Programme"
+                    text: section === "true" ? qsTr("Passend") : qsTr("Alle Programme")
                 }
                 delegate: QQC2.ItemDelegate {
                     id: zeile
@@ -95,7 +96,7 @@ Dialogfenster {
                     required property int index
                     width: ListView.view.width
                     highlighted: ListView.isCurrentItem
-                    text: modelData.name + (modelData.standard ? " (Standard)" : "")
+                    text: modelData.standard ? qsTr("%1 (Standard)").arg(modelData.name) : modelData.name
                     icon.name: modelData.symbol.startsWith("/") ? "" : modelData.symbol
                     icon.source: modelData.symbol.startsWith("/") ? "file://" + modelData.symbol : ""
                     onClicked: liste.currentIndex = index
@@ -110,19 +111,20 @@ Dialogfenster {
         QQC2.CheckBox {
             id: merken
             visible: dialog.arten.length === 1 && !dialog.nurStandard
-            text: dialog.arten.length === 1 ? "Immer damit öffnen: " + (dialog.arten[0].typ || dialog.arten[0].mime) : ""
+            text: dialog.arten.length === 1
+                ? qsTr("Immer damit öffnen: %1").arg(dialog.arten[0].typ || dialog.arten[0].mime) : ""
         }
     }
 
     customFooterActions: [
         Kirigami.Action {
-            text: dialog.nurStandard ? "Als Standard" : "Öffnen"
+            text: dialog.nurStandard ? qsTr("Als Standard") : qsTr("Öffnen")
             icon.source: "image://symbol/" + (dialog.nurStandard ? "check" : "external-link")
             enabled: dialog.gefiltert.length > 0
             onTriggered: dialog.oeffnen()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }

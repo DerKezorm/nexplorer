@@ -10,6 +10,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use crate::t;
+
 /// Ein Programm aus einer `.desktop`-Datei
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Programm {
@@ -370,7 +372,7 @@ pub fn fuer_alle(mimes: &[String], u: &Umgebung) -> Vec<(Programm, bool)> {
 
 /// Macht `kennung` zum Standard für `mime` in der ersten `mimeapps.list` (~/.config), ohne den Rest anzufassen
 pub fn als_standard(mime: &str, kennung: &str, u: &Umgebung) -> io::Result<()> {
-    let datei = u.zuordnungen.first().ok_or_else(|| io::Error::other("kein Ort für mimeapps.list"))?;
+    let datei = u.zuordnungen.first().ok_or_else(|| io::Error::other(t!("kein Ort für mimeapps.list")))?;
     let alt = fs::read_to_string(datei).unwrap_or_default();
     let neu = setzen(&setzen(&alt, "Default Applications", mime, kennung, false), "Added Associations", mime, kennung, true);
     if let Some(o) = datei.parent() {
@@ -565,7 +567,7 @@ fn terminal() -> Option<Vec<String>> {
 
 /// Öffnet das Terminal (wie für Programme mit `Terminal=true`) mit `ordner` als Arbeitsordner
 pub fn terminal_oeffnen(ordner: &Path) -> io::Result<()> {
-    let mut t = terminal().ok_or_else(|| io::Error::other("Kein Terminal gefunden"))?;
+    let mut t = terminal().ok_or_else(|| io::Error::other(t!("Kein Terminal gefunden")))?;
     // Ohne den Schalter fürs Ausführen (-e, --): nur die Shell
     t.pop();
     let mut befehl = t.clone();
@@ -591,7 +593,7 @@ fn im_ordner(programm: &str, ordner: &Path) -> Vec<String> {
 pub fn starten(p: &Programm, pfade: &[PathBuf]) -> io::Result<()> {
     for mut befehl in befehle(p, pfade) {
         if p.terminal {
-            let mut t = terminal().ok_or_else(|| io::Error::other("Kein Terminal gefunden"))?;
+            let mut t = terminal().ok_or_else(|| io::Error::other(t!("Kein Terminal gefunden")))?;
             t.append(&mut befehl);
             befehl = t;
         }
@@ -604,7 +606,7 @@ pub fn starten(p: &Programm, pfade: &[PathBuf]) -> io::Result<()> {
 /// Startet einen Befehl losgelöst von nexplorer, in einem eigenen Bereich des Systems, wenn es `systemd-run` gibt
 pub fn ausfuehren(mut befehl: Vec<String>, ordner: &Path) -> io::Result<()> {
     if befehl.is_empty() {
-        return Err(io::Error::other("Kein Befehl"));
+        return Err(io::Error::other(t!("Kein Befehl")));
     }
     if ausfuehrbar("systemd-run") {
         let mut b = vec!["systemd-run".into(), "--user".into(), "--scope".into(), "--slice=app.slice".into(), "--collect".into(), "--quiet".into(), "--".into()];

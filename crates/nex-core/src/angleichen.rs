@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::dateiop::{self, Art, Bericht, Entscheidung, Stand, Steuerung};
 use crate::vergleich::{self, Eintrag};
+use crate::tf;
 
 /// FAT und manche Netzlaufwerke merken sich die Zeit nur auf zwei Sekunden genau
 const UNGENAU: Duration = Duration::from_secs(2);
@@ -83,7 +84,7 @@ fn ausfuehren_in(
                 return (Entscheidung::Ersetzen, false);
             }
             let name = k.ziel.file_name().unwrap_or_default().to_string_lossy();
-            veraendert.push(format!("„{name}“ hat sich seit dem Vergleich geändert und bleibt, wie es ist."));
+            veraendert.push(tf!("„{}“ hat sich seit dem Vergleich geändert und bleibt, wie es ist.", name));
             (Entscheidung::Ueberspringen, false)
         }, heim);
         bytes += letzter.0;

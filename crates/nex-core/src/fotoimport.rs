@@ -19,6 +19,7 @@ use percent_encoding::{percent_encode, AsciiSet, CONTROLS};
 
 use crate::aufnahme::Tag;
 use crate::dateiop::{self, Art, Bericht, Entscheidung, Stand, Steuerung};
+use crate::{sprache, t, tf, tn};
 
 const FOTOS: [&str; 18] = [
     "jpg", "jpeg", "jpe", "heic", "heif", "hif", "avif", "png", "tif", "tiff", "webp", "gif", "jxl", "insp", "dng", "gpr", "bmp", "jp2",
@@ -81,7 +82,7 @@ pub fn dcim(ordner: &Path) -> Option<PathBuf> {
 /// Sucht alles, was sich importieren lässt, und sein Datum. `melden(angesehen, gefunden)` kommt zwischendurch; `None`
 /// nach einem Abbruch.
 pub fn suchen(wurzel: &Path, abbruch: &AtomicBool, melden: &mut dyn FnMut(usize, usize)) -> Result<Option<Vec<Fund>>, String> {
-    let haupt = dcim(wurzel).ok_or("Dort gibt es keinen Ordner „DCIM“ mit Fotos.")?;
+    let haupt = dcim(wurzel).ok_or(t!("Dort gibt es keinen Ordner „DCIM“ mit Fotos."))?;
     let mut funde = Vec::new();
     sammeln(&haupt, TIEFE, abbruch, &mut funde).map_err(|e| dateiop::fehlertext(&e))?;
     for o in FILMORDNER {
@@ -374,15 +375,17 @@ pub fn ausfuehren(
         b
     };
     if auf_der_karte(ziel, wurzel) {
-        return (scheitern(bericht, "Der Zielordner liegt auf dem Gerät selbst. Bitte einen anderen wählen.".into()), geholt);
+        let text = t!("Der Zielordner liegt auf dem Gerät selbst. Bitte einen anderen wählen.");
+        return (scheitern(bericht, text.into()), geholt);
     }
     if let Err(e) = ordner_anlegen(ziel, &mut geholt.ordner) {
-        return (scheitern(bericht, format!("Der Zielordner lässt sich nicht anlegen: {}", dateiop::fehlertext(&e))), geholt);
+        let text = tf!("Der Zielordner lässt sich nicht anlegen: {}", dateiop::fehlertext(&e));
+        return (scheitern(bericht, text), geholt);
     }
     let bytes: u64 = posten.iter().map(|p| p.merk.groesse).sum();
     if let Some(l) = crate::laufwerk::von(ziel).filter(|l| l.gesamt > 0 && l.frei < bytes) {
         aufraeumen(&mut geholt);
-        let text = format!("Am Ziel ist zu wenig Platz: Gebraucht werden {}, frei sind {}.",
+        let text = tf!("Am Ziel ist zu wenig Platz: Gebraucht werden {}, frei sind {}.",
                            groesse_text(bytes), groesse_text(l.frei));
         return (scheitern(bericht, text), geholt);
     }
@@ -400,7 +403,8 @@ pub fn ausfuehren(
         }
         let ordner = ziel.join(unter);
         if let Err(e) = ordner_anlegen(&ordner, &mut geholt.ordner) {
-            bericht.fehler.push(format!("Der Ordner „{}“ lässt sich nicht anlegen: {}", unter.display(), dateiop::fehlertext(&e)));
+            let grund = dateiop::fehlertext(&e);
+            bericht.fehler.push(tf!("Der Ordner „{}“ lässt sich nicht anlegen: {}", unter.display(), grund));
             offen -= gruppe.len();
             continue;
         }
@@ -439,8 +443,11 @@ pub fn ausfuehren(
         let weg = !b.fehler.is_empty() && dcim(wurzel).is_none();
         if weg {
             bericht.anhaengen(Bericht { fehler: Vec::new(), ..b });
-            let fehlen = if offen == 1 { "1 Datei fehlt".to_string() } else { format!("{offen} Dateien fehlen") };
-            bericht.fehler.push(format!("Das Gerät ist nicht mehr da, {fehlen} noch. Beim nächsten Mal holt nexplorer nur diese."));
+            bericht.fehler.push(tn!(
+                offen,
+                "Das Gerät ist nicht mehr da, 1 Datei fehlt noch. Beim nächsten Mal holt nexplorer nur diese.|\
+                 Das Gerät ist nicht mehr da, {n} Dateien fehlen noch. Beim nächsten Mal holt nexplorer nur diese."
+            ));
             break;
         }
         bericht.anhaengen(b);
@@ -477,7 +484,7 @@ fn groesse_text(bytes: u64) -> String {
         b if b >= 1 << 30 => (b as f64 / (1u64 << 30) as f64, "GiB"),
         b => (b as f64 / (1 << 20) as f64, "MiB"),
     };
-    format!("{wert:.1} {einheit}").replace('.', ",")
+    format!("{} {einheit}", sprache::dezimal(wert, 1))
 }
 
 /// Liegt `ziel` auf der Karte? Auch über eine Verknüpfung, und auch, wenn es den Ordner noch nicht gibt

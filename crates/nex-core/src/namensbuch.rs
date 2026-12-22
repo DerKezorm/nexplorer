@@ -29,6 +29,7 @@ use sha2::{Digest, Sha256};
 
 use crate::eintrag::{aus_kennung, kennung, Art, Eintrag};
 use crate::suche::Anfrage;
+use crate::{t, tf};
 
 const ANFANG: &[u8; 10] = b"nexnamen1\n";
 /// Kennung, Zeitpunkt und Zahl
@@ -310,12 +311,14 @@ type Lesen<'a> = dyn Fn(&Path) -> io::Result<fs::ReadDir> + Sync + 'a;
 /// Ein Verzeichnis mit Lücken gibt es nicht: Was sich aus anderen Gründen als fehlendem Recht nicht lesen lässt, beendet
 /// das Lesen, außer es sind nur wenige Ordner und das Laufwerk antwortet sonst.
 fn einlesen(wurzel: &Path, erstellt: u64, abbruch: &AtomicBool, gelesen: &AtomicUsize, da: &(dyn Fn() -> bool + Sync), lesen: &Lesen<'_>) -> Result<Vec<u8>, Fehler> {
-    let weg = || Fehler::Grund("Die Verbindung war währenddessen weg. Die Namen von vorher gelten weiter.".into());
+    let weg = || Fehler::Grund(t!("Die Verbindung war währenddessen weg. Die Namen von vorher gelten weiter.").into());
     if !da() {
-        return Err(Fehler::Grund("Das Netzlaufwerk ist nicht verbunden.".into()));
+        return Err(Fehler::Grund(t!("Das Netzlaufwerk ist nicht verbunden.").into()));
     }
     // Schon der erste Ordner muss gehen
-    fs::read_dir(wurzel).map_err(|e| Fehler::Grund(format!("Das Netzlaufwerk lässt sich nicht lesen: {}", crate::dateiop::fehlertext(&e))))?;
+    fs::read_dir(wurzel).map_err(|e| {
+        Fehler::Grund(tf!("Das Netzlaufwerk lässt sich nicht lesen: {}", crate::dateiop::fehlertext(&e)))
+    })?;
     let auslassen = crate::suche::nicht_durchsuchen();
     // Ordner, die noch zu lesen sind (Pfad, Nummer, Tiefe), und wie viele gerade gelesen werden
     let schlange = Mutex::new((vec![(wurzel.to_path_buf(), 0u32, 0u16)], 0usize));
@@ -391,7 +394,9 @@ fn einlesen(wurzel: &Path, erstellt: u64, abbruch: &AtomicBool, gelesen: &Atomic
         }
         gelesen.store(s.zahl as usize, Ordering::Relaxed);
         if s.zahl as usize > HOECHSTENS {
-            beenden(Fehler::Grund(format!("Dort liegen mehr als {} Millionen Dateien, das ist zu viel zum Merken.", HOECHSTENS / 1_000_000)));
+            let millionen = HOECHSTENS / 1_000_000;
+            let text = tf!("Dort liegen mehr als {} Millionen Dateien, das ist zu viel zum Merken.", millionen);
+            beenden(Fehler::Grund(text));
         }
         unterordner
     };
@@ -590,7 +595,9 @@ impl Ablage {
     }
 
     fn auffrischen_mit(&self, id: &str, abbruch: &AtomicBool, gelesen: &AtomicUsize, da: &(dyn Fn(&Path) -> bool + Sync), lesen: &Lesen<'_>) -> Result<(), Fehler> {
-        let platte = |e: io::Error| Fehler::Grund(format!("Die Namen ließen sich nicht speichern: {}", crate::dateiop::fehlertext(&e)));
+        let platte = |e: io::Error| {
+            Fehler::Grund(tf!("Die Namen ließen sich nicht speichern: {}", crate::dateiop::fehlertext(&e)))
+        };
         let erstellt = jetzt();
         let wurzel = self
             .aendern(|l| {
@@ -599,13 +606,13 @@ impl Ablage {
                 e.wurzel()
             })
             .map_err(platte)?
-            .ok_or_else(|| Fehler::Grund("Das Netzlaufwerk ist nicht verbunden.".into()))?;
+            .ok_or_else(|| Fehler::Grund(t!("Das Netzlaufwerk ist nicht verbunden.").into()))?;
         let ziel = self.datei(id);
         let teil = ziel.with_extension("neu");
         let mut f = OpenOptions::new().create(true).truncate(false).write(true).mode(0o600).open(&teil).map_err(platte)?;
         // SAFETY: gültige Nummer; die Sperre endet mit dem Schließen
         if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            return Err(Fehler::Grund("Die Namen werden gerade schon eingelesen.".into()));
+            return Err(Fehler::Grund(t!("Die Namen werden gerade schon eingelesen.").into()));
         }
         let ergebnis = einlesen(&wurzel, erstellt, abbruch, gelesen, &|| da(&wurzel), lesen).and_then(|bytes| {
             f.set_len(0).and_then(|()| f.write_all(&bytes)).and_then(|()| f.sync_all()).map_err(platte)?;
@@ -694,14 +701,15 @@ pub fn stand_text(sekunden: u64) -> String {
     // Mittags gestern: auch bei der Zeitumstellung der Tag davor
     let gestern = ortszeit((jetzt() + 12 * 3600).saturating_sub((heute.tm_hour as u64 + 24) * 3600));
     let tag = |t: &libc::tm| (t.tm_year, t.tm_yday);
-    let vorn = if tag(&d) == tag(&heute) {
-        "heute".to_string()
+    let uhr = format!("{:02}:{:02}", d.tm_hour, d.tm_min);
+    if tag(&d) == tag(&heute) {
+        tf!("heute {uhr}", uhr)
     } else if tag(&d) == tag(&gestern) {
-        "gestern".to_string()
+        tf!("gestern {uhr}", uhr)
     } else {
-        format!("{:02}.{:02}.{}", d.tm_mday, d.tm_mon + 1, d.tm_year + 1900)
-    };
-    format!("{vorn} {:02}:{:02}", d.tm_hour, d.tm_min)
+        let (tag, monat, jahr) = (format!("{:02}", d.tm_mday), format!("{:02}", d.tm_mon + 1), d.tm_year + 1900);
+        tf!("{tag}.{monat}.{jahr}", tag, monat, jahr) + " " + &uhr
+    }
 }
 
 /// Läuft der Rechner gerade auf Akku?

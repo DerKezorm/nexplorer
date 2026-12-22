@@ -25,7 +25,7 @@ Dialogfenster {
 
     signal meldung(string text)
 
-    title: ziel || "Teilen"
+    title: ziel || qsTr("Teilen")
     preferredWidth: Kirigami.Units.gridUnit * 28
     padding: 0
     minimumHeight: Kirigami.Units.gridUnit * 10
@@ -44,7 +44,7 @@ Dialogfenster {
             if (modell.data(modell.index(i, 0), Qt.UserRole + 1) === kennung)
                 zeile = i
         if (zeile < 0) {
-            meldung("„" + name + "“ steht für diese Auswahl nicht zur Verfügung.")
+            meldung(qsTr("„%1“ steht für diese Auswahl nicht zur Verfügung.").arg(name))
             return
         }
         auftrag.index = -1
@@ -90,13 +90,13 @@ Dialogfenster {
                     if (dialog.adresse) {
                         dialog.fertig = true
                     } else {
-                        dialog.meldung("„" + dialog.ziel + "“: erledigt.")
+                        dialog.meldung(qsTr("„%1“: erledigt.").arg(dialog.ziel))
                         dialog.close()
                     }
                     break
                 }
                 case PurposeJobController.Error:
-                    dialog.fehler = job && job.errorString ? job.errorString : "Das Teilen hat nicht geklappt."
+                    dialog.fehler = job && job.errorString ? job.errorString : qsTr("Das Teilen hat nicht geklappt.")
                     dialog.fertig = true
                     break
                 case PurposeJobController.Cancelled:
@@ -116,7 +116,7 @@ Dialogfenster {
                 Layout.fillWidth: true
                 visible: true
                 type: dialog.fehler ? Kirigami.MessageType.Error : Kirigami.MessageType.Positive
-                text: Darstellung.klartext(dialog.fehler || "Geteilt. Die Adresse:")
+                text: Darstellung.klartext(dialog.fehler || qsTr("Geteilt. Die Adresse:"))
             }
             RowLayout {
                 visible: dialog.adresse !== ""
@@ -129,15 +129,15 @@ Dialogfenster {
                     selectByMouse: true
                 }
                 QQC2.Button {
-                    text: "Kopieren"
+                    text: qsTr("Kopieren")
                     onClicked: {
                         adressfeld.selectAll()
                         adressfeld.copy()
-                        dialog.meldung("Adresse kopiert.")
+                        dialog.meldung(qsTr("Adresse kopiert."))
                     }
                 }
                 QQC2.Button {
-                    text: "Öffnen"
+                    text: qsTr("Öffnen")
                     onClicked: Qt.openUrlExternally(dialog.adresse)
                 }
             }
@@ -146,7 +146,7 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Schließen"
+            text: qsTr("Schließen")
             icon.source: "image://symbol/x"
             visible: dialog.fertig
             onTriggered: dialog.close()

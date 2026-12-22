@@ -83,7 +83,7 @@ Item {
                 readonly property bool drin: pfad === spalte.markiert
 
                 Accessible.role: Accessible.ListItem
-                Accessible.name: name + (istOrdner ? ", Ordner" : "")
+                Accessible.name: istOrdner ? qsTr("%1, Ordner").arg(name) : name
                 Accessible.selectable: true
                 Accessible.selected: drin
                 Accessible.onPressAction: spalte.gewaehlt(pfad, false)
@@ -157,7 +157,7 @@ Item {
                 wrapMode: Text.Wrap
                 visible: !inhalt.laedt && zeilen.count === 0
                 textFormat: Text.PlainText
-                text: inhalt.fehler || "Leer"
+                text: inhalt.fehler || qsTr("Leer")
                 opacity: 0.7
             }
         }

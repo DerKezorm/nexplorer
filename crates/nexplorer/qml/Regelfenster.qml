@@ -29,8 +29,9 @@ Dialogfenster {
     onRegelnChanged: messen.restart()
     onFehlerChanged: messen.restart()
 
-    title: (bearbeitet ? (offen < regeln.length ? "Regel bearbeiten" : "Neue Regel") + " für „" : "Regeln für „")
-           + ordner.slice(ordner.lastIndexOf("/") + 1) + "“"
+    title: (!bearbeitet ? qsTr("Regeln für „%1“") : offen < regeln.length ? qsTr("Regel bearbeiten für „%1“")
+                                                                          : qsTr("Neue Regel für „%1“"))
+           .arg(ordner.slice(ordner.lastIndexOf("/") + 1))
     preferredWidth: Kirigami.Units.gridUnit * 38
     padding: Kirigami.Units.largeSpacing
 
@@ -85,7 +86,7 @@ Dialogfenster {
         if (was.currentIndex === 0 && !marken.uebernehmen())
             return
         if (!bedingungen.vollstaendig) {
-            fehler = "Einer Bedingung fehlt noch der Wert."
+            fehler = qsTr("Einer Bedingung fehlt noch der Wert.")
             return
         }
         const r = entwurf()
@@ -100,14 +101,14 @@ Dialogfenster {
 
     function aktionText(r) {
         if (r.papierkorb)
-            return "in den Papierkorb"
+            return qsTr("in den Papierkorb")
         const t = []
         if (r.ziel)
-            t.push("nach " + r.ziel)
+            t.push(qsTr("nach %1").arg(r.ziel))
         if (r.muster)
-            t.push("umbenennen in „" + r.muster + "“")
+            t.push(qsTr("umbenennen in „%1“").arg(r.muster))
         if (r.schlagworte.length > 0)
-            t.push("Schlagwort " + r.schlagworte.join(", "))
+            t.push(qsTr("Schlagwort %1").arg(r.schlagworte.join(", ")))
         return t.join(" · ")
     }
 
@@ -120,7 +121,7 @@ Dialogfenster {
 
     QD.FolderDialog {
         id: ordnerwahl
-        title: "Wohin mit den Dateien?"
+        title: qsTr("Wohin mit den Dateien?")
         onAccepted: {
             const p = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, "")).replace(/(.)\/$/, "$1")
             const heim = dialog.seite.modell.heim
@@ -131,19 +132,19 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: "Sichern"
+            text: qsTr("Sichern")
             icon.source: "image://symbol/check"
             visible: dialog.bearbeitet
             onTriggered: dialog.fertig()
         },
         Kirigami.Action {
-            text: "Zurück"
+            text: qsTr("Zurück")
             icon.source: "image://symbol/arrow-left"
             visible: dialog.bearbeitet
             onTriggered: dialog.offen = -1
         },
         Kirigami.Action {
-            text: "Schließen"
+            text: qsTr("Schließen")
             icon.source: "image://symbol/x"
             visible: !dialog.bearbeitet
             onTriggered: dialog.close()
@@ -168,15 +169,15 @@ Dialogfenster {
             visible: !dialog.bearbeitet
             wrapMode: Text.Wrap
             opacity: 0.7
-            text: "Liegt hier eine Datei, auf die eine Regel passt, macht nexplorer über der Liste einen Vorschlag. Es geschieht "
-                  + "nichts, bevor du ihn bestätigst. Passen mehrere Regeln, gilt die oberste."
+            text: qsTr("Liegt hier eine Datei, auf die eine Regel passt, macht nexplorer über der Liste einen "
+                + "Vorschlag. Es geschieht nichts, bevor du ihn bestätigst. Passen mehrere Regeln, gilt die oberste.")
         }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: !dialog.bearbeitet && Ordnerregeln.kaputt
             type: Kirigami.MessageType.Warning
-            text: "Ein Teil der gespeicherten Regeln lässt sich nicht lesen. Sobald du hier etwas änderst, legt nexplorer die "
-                  + "alte Datei als „ordnerregeln.json.kaputt“ daneben."
+            text: qsTr("Ein Teil der gespeicherten Regeln lässt sich nicht lesen. Sobald du hier etwas änderst, legt "
+                + "nexplorer die alte Datei als „ordnerregeln.json.kaputt“ daneben.")
         }
         Gruppe {
             visible: !dialog.bearbeitet && dialog.regeln.length > 0
@@ -230,24 +231,24 @@ Dialogfenster {
                     }
                     Symbolknopf {
                         icon.source: "image://symbol/chevron-up"
-                        beschriftung: "Nach oben"
+                        beschriftung: qsTr("Nach oben", "Reihenfolge")
                         enabled: zeile.index > 0
                         onClicked: dialog.verschieben(zeile.index, zeile.index - 1)
                     }
                     Symbolknopf {
                         icon.source: "image://symbol/chevron-down"
-                        beschriftung: "Nach unten"
+                        beschriftung: qsTr("Nach unten", "Reihenfolge")
                         enabled: zeile.index < dialog.regeln.length - 1
                         onClicked: dialog.verschieben(zeile.index, zeile.index + 1)
                     }
                     Symbolknopf {
                         icon.source: "image://symbol/pencil"
-                        beschriftung: "Bearbeiten"
+                        beschriftung: qsTr("Bearbeiten")
                         onClicked: dialog.oeffnenZum(zeile.index)
                     }
                     Symbolknopf {
                         icon.source: "image://symbol/x"
-                        beschriftung: "Regel entfernen"
+                        beschriftung: qsTr("Regel entfernen")
                         onClicked: dialog.sichern(dialog.regeln.filter((_, i) => i !== zeile.index))
                     }
                 }
@@ -260,7 +261,7 @@ Dialogfenster {
             Symbolknopf {
                 mitText: true
                 icon.source: "image://symbol/plus"
-                beschriftung: "Neue Regel …"
+                beschriftung: qsTr("Neue Regel …")
                 onClicked: dialog.oeffnenZum(dialog.regeln.length)
             }
             Item { Layout.fillWidth: true }
@@ -268,7 +269,7 @@ Dialogfenster {
                 visible: dialog.abgelehnte
                 mitText: true
                 icon.source: "image://symbol/rotate-ccw"
-                beschriftung: "Abgelehntes wieder vorschlagen"
+                beschriftung: qsTr("Abgelehntes wieder vorschlagen")
                 onClicked: {
                     Ordnerregeln.wiederVorschlagen(dialog.ordner)
                     dialog.lesen()
@@ -276,7 +277,7 @@ Dialogfenster {
             }
         }
         Gruppe {
-            titel: "Beispiele"
+            titel: qsTr("Beispiele")
             visible: !dialog.bearbeitet && dialog.beispiele.length > 0
             Repeater {
                 model: dialog.beispiele
@@ -305,8 +306,8 @@ Dialogfenster {
                         }
                     }
                     QQC2.Button {
-                        text: "Einschalten"
-                        Accessible.name: beispiel.modelData.name + " einschalten"
+                        text: qsTr("Einschalten")
+                        Accessible.name: qsTr("%1 einschalten").arg(beispiel.modelData.name)
                         onClicked: dialog.sichern(dialog.regeln.concat([Object.assign({}, beispiel.modelData, { an: true })]))
                     }
                 }
@@ -320,12 +321,12 @@ Dialogfenster {
             spacing: Kirigami.Units.smallSpacing
             QQC2.Label {
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 8
-                text: "Name"
+                text: qsTr("Name")
             }
             QQC2.TextField {
                 id: name
                 Layout.fillWidth: true
-                placeholderText: "etwa „Bilder einsortieren“, leer: nach den Bedingungen"
+                placeholderText: qsTr("etwa „Bilder einsortieren“, leer: nach den Bedingungen")
                 onAccepted: dialog.fertig()
             }
         }
@@ -333,7 +334,7 @@ Dialogfenster {
             id: bedingungen
             visible: dialog.bearbeitet
             Layout.fillWidth: true
-            ueberschrift: "Für Dateien, auf die das passt"
+            ueberschrift: qsTr("Für Dateien, auf die das passt")
             wort: "Bedingung"
             nurDateien: true
         }
@@ -343,13 +344,13 @@ Dialogfenster {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
-            text: "Text in Bildern und gescannten PDFs findet nexplorer nur, wenn dafür die Texterkennung läuft (Einstellungen › "
-                  + "Suche). Auf Netzlaufwerken liest es den Inhalt nicht."
+            text: qsTr("Text in Bildern und gescannten PDFs findet nexplorer nur, wenn dafür die Texterkennung läuft "
+                + "(Einstellungen › Suche). Auf Netzlaufwerken liest es den Inhalt nicht.")
         }
         Kirigami.Heading {
             visible: dialog.bearbeitet
             level: 4
-            text: "Was damit geschehen soll"
+            text: qsTr("Was damit geschehen soll")
         }
         Gruppe {
             visible: dialog.bearbeitet
@@ -357,20 +358,21 @@ Dialogfenster {
                 Segmente {
                     id: was
                     Layout.fillWidth: true
-                    namen: ["Einsortieren", "In den Papierkorb"]
+                    namen: [qsTr("Einsortieren"), qsTr("In den Papierkorb")]
                 }
             }
             Angabe {
                 visible: was.currentIndex === 0
-                beschriftung: "Verschieben nach"
+                beschriftung: qsTr("Verschieben nach")
                 QQC2.TextField {
                     id: ziel
                     Layout.fillWidth: true
-                    placeholderText: "leer: bleibt in diesem Ordner"
+                    placeholderText: qsTr("leer: bleibt in diesem Ordner")
                     onAccepted: dialog.fertig()
                 }
                 Repeater {
-                    model: [["Jahr", "{jahr}"], ["Monat", "{monat}"]]
+                    model: [[qsTr("Jahr"), "{" + qsTr("jahr", "Platzhalter") + "}"],
+                            [qsTr("Monat"), "{" + qsTr("monat", "Platzhalter") + "}"]]
                     delegate: Einsetzknopf {
                         required property var modelData
                         text: modelData[0]
@@ -380,7 +382,7 @@ Dialogfenster {
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/folder-open"
-                    beschriftung: "Ordner wählen …"
+                    beschriftung: qsTr("Ordner wählen …")
                     onClicked: {
                         ordnerwahl.currentFolder = "file://" + dialog.ordner.split("/").map(encodeURIComponent).join("/")
                         ordnerwahl.open()
@@ -389,15 +391,16 @@ Dialogfenster {
             }
             Angabe {
                 visible: was.currentIndex === 0
-                beschriftung: "Umbenennen in"
+                beschriftung: qsTr("Umbenennen in")
                 QQC2.TextField {
                     id: muster
                     Layout.fillWidth: true
-                    placeholderText: "leer: behält ihren Namen"
+                    placeholderText: qsTr("leer: behält ihren Namen")
                     onAccepted: dialog.fertig()
                 }
                 Repeater {
-                    model: [["Name", "{name}"], ["Datum", "{datum}"], ["Nummer", "{n}"]]
+                    model: [[qsTr("Name"), "{name}"], [qsTr("Datum"), "{" + qsTr("datum", "Platzhalter") + "}"],
+                            [qsTr("Nummer"), "{n}"]]
                     delegate: Einsetzknopf {
                         required property var modelData
                         text: modelData[0]
@@ -408,7 +411,7 @@ Dialogfenster {
             }
             Angabe {
                 visible: was.currentIndex === 0
-                beschriftung: "Schlagworte"
+                beschriftung: qsTr("Schlagworte")
                 Schlagwortwahl {
                     id: marken
                     Layout.fillWidth: true
@@ -426,8 +429,9 @@ Dialogfenster {
                 textFormat: Text.PlainText
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
-                text: "Jahr, Monat und Datum sind die, an denen die Datei zuletzt geändert wurde. Fehlende Ordner legt nexplorer an, "
-                      + "die Dateiendung bleibt. Überschrieben wird nie: Gibt es den Namen schon, kommt eine Nummer dahinter."
+                text: qsTr("Jahr, Monat und Datum sind die, an denen die Datei zuletzt geändert wurde. Fehlende "
+                    + "Ordner legt nexplorer an, die Dateiendung bleibt. Überschrieben wird nie: Gibt es den Namen "
+                    + "schon, kommt eine Nummer dahinter.")
             }
         }
         QQC2.Label {
@@ -448,7 +452,7 @@ Dialogfenster {
     component Einsetzknopf: QQC2.ToolButton {
         property string stueck: ""
         property var feld: null
-        QQC2.ToolTip.text: stueck + " einsetzen"
+        QQC2.ToolTip.text: qsTr("%1 einsetzen").arg(stueck)
         QQC2.ToolTip.visible: hovered
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
         onClicked: {

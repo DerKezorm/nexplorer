@@ -5,6 +5,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use crate::t;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Nutzer {
     pub pid: u32,
@@ -96,7 +98,7 @@ fn name(dir: &Path) -> String {
 /// Bittet ein eigenes Programm, sich zu beenden (SIGTERM, wie beim Schließen über die Leiste)
 pub fn beenden(pid: u32) -> std::io::Result<()> {
     if pid == 0 || pid == std::process::id() {
-        return Err(std::io::Error::other("nexplorer beendet sich nicht selbst"));
+        return Err(std::io::Error::other(t!("nexplorer beendet sich nicht selbst")));
     }
     // SAFETY: kill mit einer festen PID und SIGTERM berührt keinen Speicher
     if unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }

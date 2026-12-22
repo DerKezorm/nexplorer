@@ -61,8 +61,11 @@ FocusScope {
 
     // Für Bildschirmleser: was der Eintrag ist
     function vorlesen(z) {
-        return z.kopf === 1 ? "Gruppe " + z.name + ", " + z.gruppenzahl + (z.gruppenzahl === 1 ? " Element" : " Elemente")
-             : z.name + (z.istOrdner ? ", Ordner" : z.fotozeichen ? ", Foto aus " + z.fotodateien.split("\n").length + " Dateien" : "")
+        return z.kopf === 1 ? qsTr("Gruppe %1, 1 Element|Gruppe %1, %Ln Elemente", "", z.gruppenzahl).arg(z.name)
+             : z.istOrdner ? qsTr("%1, Ordner").arg(z.name)
+             : z.fotozeichen ? qsTr("%1, Foto aus einer Datei|%1, Foto aus %Ln Dateien", "",
+                                    z.fotodateien.split("\n").length).arg(z.name)
+             : z.name
     }
 
     function anzeigeName(name, istOrdner) {
@@ -341,18 +344,19 @@ FocusScope {
     // Alle Spalten außer dem Namen, in der Reihenfolge der Anzeige. `spalte`: Nummer fürs Sortieren im Ordnermodell,
     // `breite` in gridUnits
     readonly property var spaltenArten: [
-        { key: "schlagworte", text: "Schlagworte", spalte: 10, breite: 6 },
-        { key: "groesse", text: "Größe", spalte: 1, breite: 6, rechts: true },
-        { key: "geaendert", text: modell.papierkorb ? "Gelöscht" : "Geändert", spalte: 2, breite: 9 },
-        { key: "erstellt", text: "Erstellt", spalte: 4, breite: 9 },
-        { key: "zugriff", text: "Zuletzt geöffnet", spalte: 5, breite: 9 },
-        { key: "art", text: modell.papierkorb ? "Ursprünglicher Ort" : modell.suche ? "Ort" : "Art", spalte: 3,
+        { key: "schlagworte", text: qsTr("Schlagworte"), spalte: 10, breite: 6 },
+        { key: "groesse", text: qsTr("Größe"), spalte: 1, breite: 6, rechts: true },
+        { key: "geaendert", text: modell.papierkorb ? qsTr("Gelöscht") : qsTr("Geändert"), spalte: 2, breite: 9 },
+        { key: "erstellt", text: qsTr("Erstellt"), spalte: 4, breite: 9 },
+        { key: "zugriff", text: qsTr("Zuletzt geöffnet"), spalte: 5, breite: 9 },
+        { key: "art", text: modell.papierkorb ? qsTr("Ursprünglicher Ort")
+                                           : modell.suche ? qsTr("Ort") : qsTr("Art"), spalte: 3,
           breite: modell.suche ? 18 : modell.papierkorb ? 14 : 10 },
-        { key: "abmessungen", text: "Abmessungen", spalte: 11, breite: 7, rechts: true },
-        { key: "rechte", text: "Rechte", spalte: 6, breite: 6 },
-        { key: "besitzer", text: "Besitzer", spalte: 7, breite: 6 },
-        { key: "gruppe", text: "Gruppe", spalte: 8, breite: 6 },
-        { key: "ziel", text: "Verknüpfung zu", spalte: 9, breite: 12 }
+        { key: "abmessungen", text: qsTr("Abmessungen"), spalte: 11, breite: 7, rechts: true },
+        { key: "rechte", text: qsTr("Rechte"), spalte: 6, breite: 6 },
+        { key: "besitzer", text: qsTr("Besitzer"), spalte: 7, breite: 6 },
+        { key: "gruppe", text: qsTr("Gruppe"), spalte: 8, breite: 6 },
+        { key: "ziel", text: qsTr("Verknüpfung zu"), spalte: 9, breite: 12 }
     ]
     function spaltenBreite(key) {
         const gezogen = spaltenBreiten[key]
@@ -410,7 +414,7 @@ FocusScope {
             return ""
         if (modell.inhalt_art === 1)
             return Qt.locale().formattedDataSize(wert, 1)
-        return wert === 1 ? "1 Element" : wert.toLocaleString(Qt.locale(), "f", 0) + " Elemente"
+        return qsTr("1 Element|%Ln Elemente", "", wert)
     }
 
     // Ordner in den sichtbaren Zeilen zählen lassen, sobald die Liste still steht (nur, wo die Spalte zu sehen ist)
@@ -801,7 +805,10 @@ FocusScope {
         auswahlStand++
     }
     readonly property real auswahlGroesse: { auswahlStand; datenStand; return modell.groesseVon(gezeigteListe()) }
-    readonly property string auswahlText: { auswahlStand; datenStand; return umfangSatz(gezeigteListe(), "ausgewählt") }
+    readonly property string auswahlText: {
+        auswahlStand; datenStand
+        return qsTr("%1 ausgewählt").arg(umfangImSatz(gezeigteListe()))
+    }
 
 
     // Farbe und Symbol je Schlagwort, für die Spalte der Details und die Plakette der Symbolansicht
@@ -826,8 +833,8 @@ FocusScope {
     // Die vierte Spalte zeigt, wo ein Eintrag liegt: im Papierkorb der alte Ort, bei einer Suche der Ordner des Treffers
     readonly property bool mitOrt: modell.papierkorb || modell.suche !== ""
     // „Zuletzt verwendet“ aus der Seitenleiste ist im Modell eine besondere Suche; hier ihr Name, sonst ""
-    readonly property string zuletzt: modell.suche === "zuletzt:dateien" ? "Zuletzt geöffnete Dateien"
-                                    : modell.suche === "zuletzt:orte" ? "Zuletzt besuchte Orte" : ""
+    readonly property string zuletzt: modell.suche === "zuletzt:dateien" ? qsTr("Zuletzt geöffnete Dateien")
+                                    : modell.suche === "zuletzt:orte" ? qsTr("Zuletzt besuchte Orte") : ""
 
     // Ebenso die flache Ansicht: alle Dateien aus allen Unterordnern in einer Liste
     readonly property bool flach: modell.suche === "flach:dateien"
@@ -835,7 +842,7 @@ FocusScope {
 
     // Für Sätze: „im Persönlichen Ordner“ oder „in /usr“
     function imOrt(ort) {
-        return ort === modell.heim ? "im Persönlichen Ordner" : "in " + kurzerOrt(ort)
+        return ort === modell.heim ? qsTr("im Persönlichen Ordner") : qsTr("in %1").arg(kurzerOrt(ort))
     }
 
     // ~ statt des Heimverzeichnisses, wie in der Pfadleiste
@@ -912,7 +919,7 @@ FocusScope {
         const arten = JSON.parse(modell.artenVon(liste)).map(a => a.mime)
         teilenLader.active = true
         if (teilenLader.status !== Loader.Ready) {
-            gescheitert("Teilen geht nicht: KDE Purpose fehlt.")
+            gescheitert(qsTr("Teilen geht nicht: KDE Purpose fehlt."))
             return
         }
         teilenLader.item.zeigen(teilenEingabe(liste, arten), kennung, name)
@@ -1015,13 +1022,15 @@ FocusScope {
     function mitBeidateien(pfade) {
         return modell.fotos_da && pfade.length > 0 ? Array.from(modell.mitBeidateien(pfade)) : pfade
     }
-    // „3 Elemente“ oder „1 Foto, 3 Dateien“; `umfangSatz` mit einem Wort dahinter
+    // „3 Elemente“, „1 Foto, 3 Dateien“ oder „5 Elemente, davon 2 Fotos mit 6 Dateien“
     function umfang(pfade) {
-        return modell.fotos_da ? modell.umfang(pfade) : pfade.length === 1 ? "1 Element" : pfade.length + " Elemente"
+        return modell.fotos_da ? modell.umfang(pfade) : qsTr("1 Element|%Ln Elemente", "", pfade.length)
     }
-    function umfangSatz(pfade, wort) {
-        const u = umfang(pfade)
-        return u + (u.indexOf(", davon") >= 0 ? ", " : " ") + wort
+    // Für einen Satz, der danach weitergeht: der Einschub „davon …“ (Fotos und anderes gemischt) endet mit einem Komma
+    function umfangImSatz(pfade) {
+        const gemischt = modell.fotos_da && modell.fotosUnter(pfade) > 0
+                         && pfade.some(p => modell.fotosUnter([p]) === 0)
+        return umfang(pfade) + (gemischt ? "," : "")
     }
 
     // Die ausgewählten Ordner (für „In neuem Tab öffnen“)
@@ -1186,7 +1195,7 @@ FocusScope {
         const getippt = umbenennPfad !== "" && e && e.text !== e.name
         umbenennenBeenden(false, false)
         if (getippt)
-            meldung("Umbenennen abgebrochen: „" + e.name + "“ heißt weiter so.")
+            meldung(qsTr("Umbenennen abgebrochen: „%1“ heißt weiter so.").arg(e.name))
     }
 
     // Der Fokus ist nicht (mehr) im Feld. Nur wer im selben Ordner woanders hinklickt, übernimmt damit den Namen; nicht,
@@ -1258,7 +1267,7 @@ FocusScope {
         if (pfade.length === 0 || !schreibbar)
             return
         modell.ausschneiden(pfade)
-        meldung(umfangSatz(pfade, "ausgeschnitten"))
+        meldung(qsTr("%1 ausgeschnitten").arg(umfangImSatz(pfade)))
     }
 
     function umbenennen() {
@@ -1283,7 +1292,8 @@ FocusScope {
     // Nur, was ausgewählt ist: Der Rahmen der Tastatur allein (nach dem Löschen, nach Strg+Klick) genügt nicht
     function umbenennenBeginnen() {
         if (auswahlAnzahl !== 1) {
-            meldung(auswahlAnzahl === 0 ? "Zum Umbenennen erst etwas auswählen." : "Hier geht Umbenennen nur einzeln.")
+            meldung(auswahlAnzahl === 0 ? qsTr("Zum Umbenennen erst etwas auswählen.")
+                                        : qsTr("Hier geht Umbenennen nur einzeln."))
             return
         }
         const pfad = gezeigteListe()[0]
@@ -1302,7 +1312,7 @@ FocusScope {
     function hierGehtNichts() {
         if (zuletzt === "")
             return false
-        meldung("„Zuletzt verwendet“ ist eine Liste und kein Ordner. Öffne erst den Ordner, in den es soll.")
+        meldung(qsTr("„Zuletzt verwendet“ ist eine Liste und kein Ordner. Öffne erst den Ordner, in den es soll."))
         return true
     }
 
@@ -1390,7 +1400,7 @@ FocusScope {
         if (schreibbar && !modell.papierkorb && !modell.netz && liste.length > 0)
             modell.bilderDrehen(liste, viertel)
         else if (liste.length === 0)
-            meldung("Kein Bild ausgewählt.")
+            meldung(qsTr("Kein Bild ausgewählt."))
     }
 
     // In die Sammelablage (der Seitenleiste): nur der Verweis, die Dateien bleiben, wo sie sind
@@ -1399,9 +1409,10 @@ FocusScope {
         if (pfade.length === 0 || modell.netz || modell.papierkorb)
             return
         const neu = Ablage.hinzufuegen(pfade)
-        meldung(neu === 0 ? "Schon in der Sammelablage."
-                : (neu === pfade.length ? umfang(pfade) : neu === 1 ? "1 Element" : neu + " Elemente")
-                  + " in der Sammelablage; zusammen " + Ablage.anzahl + ".")
+        meldung(neu === 0 ? qsTr("Schon in der Sammelablage.")
+                : qsTr("%1 in der Sammelablage; zusammen %2.")
+                    .arg(neu === pfade.length ? umfang(pfade) : qsTr("1 Element|%Ln Elemente", "", neu))
+                    .arg(Ablage.anzahl))
     }
 
     function archiveInAuswahl() {
@@ -1413,7 +1424,10 @@ FocusScope {
         if (pfade.length === 0 || modell.papierkorb)
             return
         modell.textKopieren(pfade.join("\n"))
-        meldung(pfade.length === 1 ? "Adresse kopiert: " + pfade[0] : pfade.length + " Adressen kopiert" + (pfade.length > auswahlAnzahl ? " (" + umfang(pfade) + ")" : ""))
+        meldung(pfade.length === 1 ? qsTr("Adresse kopiert: %1").arg(pfade[0])
+                : pfade.length > auswahlAnzahl
+                ? qsTr("1 Adresse kopiert (%1)|%Ln Adressen kopiert (%1)", "", pfade.length).arg(umfang(pfade))
+                : qsTr("1 Adresse kopiert|%Ln Adressen kopiert", "", pfade.length))
     }
 
     // Die ausgewählten Dateien mit einem bestimmten Programm öffnen
@@ -1474,9 +1488,9 @@ FocusScope {
                                                 && modell.schublade_recht !== "read"
     readonly property bool schubladeAendern: schubladeSchreibbar && Nextrans.darf_anlegen
     function schubladeNurLesen() {
-        return !Nextrans.verbunden ? "Nicht mit nextrans verbunden."
-             : modell.schublade_recht === "read" ? "Diese Schublade ist mit dir nur zum Lesen geteilt."
-             : "Dafür braucht der Schlüssel „Lesen und schreiben“. Ändere sein Recht in nextrans."
+        return !Nextrans.verbunden ? qsTr("Nicht mit nextrans verbunden.")
+             : modell.schublade_recht === "read" ? qsTr("Diese Schublade ist mit dir nur zum Lesen geteilt.")
+             : qsTr("Dafür braucht der Schlüssel „Lesen und schreiben“. Ändere sein Recht in nextrans.")
     }
     // Orte der Schublade herunterladen: nach `ziel` (leer: Downloads)
     // (über den Auftrag des Modells, damit die Seite Fortschritt und Ende zeigt)
@@ -1503,7 +1517,7 @@ FocusScope {
             return
         }
         loeschDialog.pfade = pfade
-        loeschDialog.wieViel = umfangSatz(pfade, "werden")
+        loeschDialog.wieViel = umfangImSatz(pfade)
         loeschDialog.open()
     }
 
@@ -1519,7 +1533,7 @@ FocusScope {
         if (pfade.length === 0)
             return
         modell.kopieren(pfade)
-        meldung(umfangSatz(pfade, "kopiert"))
+        meldung(qsTr("%1 kopiert").arg(umfangImSatz(pfade)))
     }
 
     Connections {
@@ -1538,7 +1552,7 @@ FocusScope {
             wurzel.bereinigen()
             if (wurzel.umbenennPfad !== "" && wurzel.modell.zeileVon(wurzel.umbenennPfad) < 0) {
                 wurzel.umbenennenBeenden(false, true)
-                wurzel.meldung("Umbenennen abgebrochen: Die Datei ist nicht mehr in der Liste.")
+                wurzel.meldung(qsTr("Umbenennen abgebrochen: Die Datei ist nicht mehr in der Liste."))
             }
             wurzel.aktuellesNachziehen()
             wurzel.ganzNeu = false
@@ -1618,7 +1632,7 @@ FocusScope {
             Spaltenkopf {
                 Layout.fillWidth: wurzel.nameBreite === 0
                 Layout.preferredWidth: wurzel.nameBreite
-                daten: ({ key: "name", text: "Name", spalte: 0, breite: -1 })
+                daten: ({ key: "name", text: qsTr("Name"), spalte: 0, breite: -1 })
             }
             Repeater {
                 model: wurzel.sichtbareSpalten
@@ -1660,7 +1674,7 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Übliche Breiten"
+                text: qsTr("Übliche Breiten")
                 icon.source: "image://symbol/undo-2"
                 enabled: Object.keys(wurzel.spaltenBreiten).length > 0
                 onTriggered: wurzel.spaltenBreiten = ({})
@@ -1822,7 +1836,7 @@ FocusScope {
 
             Keys.onPressed: ereignis => wurzel.taste(ereignis)
             Accessible.role: Accessible.List
-            Accessible.name: "Dateien"
+            Accessible.name: qsTr("Dateien")
             onActiveFocusChanged: if (activeFocus && wurzel.umbenennPfad !== "") Qt.callLater(wurzel.umbenennenVerlassen)
 
             // Klick auf freie Fläche hebt die Auswahl auf, rechts gibt es das Menü der Fläche
@@ -2224,7 +2238,7 @@ FocusScope {
 
             Keys.onPressed: ereignis => wurzel.taste(ereignis)
             Accessible.role: Accessible.List
-            Accessible.name: "Dateien"
+            Accessible.name: qsTr("Dateien")
             onActiveFocusChanged: if (activeFocus && wurzel.umbenennPfad !== "") Qt.callLater(wurzel.umbenennenVerlassen)
 
             TapHandler {
@@ -2544,17 +2558,17 @@ FocusScope {
             property var uris: []
             property string ziel: ""
             Menuepunkt {
-                text: "Hierher verschieben"
+                text: qsTr("Hierher verschieben")
                 icon.source: "image://symbol/move-right"
                 onTriggered: wurzel.modell.ablegen(ablageMenue.uris, ablageMenue.ziel, true)
             }
             Menuepunkt {
-                text: "Hierher kopieren"
+                text: qsTr("Hierher kopieren")
                 icon.source: "image://symbol/copy"
                 onTriggered: wurzel.modell.ablegen(ablageMenue.uris, ablageMenue.ziel, false)
             }
             Menuepunkt {
-                text: "Hierher verknüpfen"
+                text: qsTr("Hierher verknüpfen")
                 icon.source: "image://symbol/link"
                 visible: !ablageMenue.ziel.startsWith("nextrans:")
                 height: visible ? implicitHeight : 0
@@ -2562,7 +2576,7 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
             }
         }
@@ -2575,32 +2589,32 @@ FocusScope {
         sourceComponent: Menue {
             id: schubladenMenue
             Menuepunkt {
-                text: "Öffnen"
+                text: qsTr("Öffnen")
                 icon.source: "image://symbol/folder-open"
                 onTriggered: wurzel.auswahlOeffnen()
             }
             Menuepunkt {
-                text: "Herunterladen"
+                text: qsTr("Herunterladen")
                 icon.source: "image://symbol/download"
                 onTriggered: wurzel.herunterladen("")
             }
             Menuepunkt {
                 visible: wurzel.gegenueber !== "" && !wurzel.gegenueber.startsWith("nextrans:")
-                text: "In den anderen Bereich herunterladen"
+                text: qsTr("In den anderen Bereich herunterladen")
                 kuerzel: "Umschalt+F5"
                 icon.source: "image://symbol/move-right"
                 onTriggered: wurzel.herunterladen(wurzel.gegenueber)
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Umbenennen …"
+                text: qsTr("Umbenennen …")
                 kuerzel: "F2"
                 icon.source: "image://symbol/pencil"
                 enabled: wurzel.schubladeAendern && wurzel.auswahlAnzahl <= 1
                 onTriggered: wurzel.umbenennen()
             }
             Menuepunkt {
-                text: "Löschen …"
+                text: qsTr("Löschen …")
                 kuerzel: "Entf"
                 icon.source: "image://symbol/circle-x"
                 enabled: wurzel.schubladeAendern
@@ -2608,13 +2622,13 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Link für Gäste kopieren"
+                text: qsTr("Link für Gäste kopieren")
                 icon.source: "image://symbol/link"
                 visible: wurzel.modell.schublade_recht === "owner"
                 onTriggered: wurzel.gastlinkKopieren()
             }
             Menuepunkt {
-                text: "In nextrans öffnen"
+                text: qsTr("In nextrans öffnen")
                 icon.source: "qrc:/symbole/nextrans.svg"
                 onTriggered: Qt.openUrlExternally(Nextrans.schubladeAdresse(wurzel.modell.schublade))
             }
@@ -2629,14 +2643,14 @@ FocusScope {
             property bool einfuegbar: false
             onAboutToShow: einfuegbar = wurzel.schubladeSchreibbar && wurzel.einfuegeArtLesen() !== ""
             Menuepunkt {
-                text: "Neuer Ordner …"
+                text: qsTr("Neuer Ordner …")
                 kuerzel: "Strg+Umschalt+N"
                 icon.source: "image://symbol/folder-plus"
                 enabled: wurzel.schubladeSchreibbar
                 onTriggered: wurzel.neuerOrdner()
             }
             Menuepunkt {
-                text: "Einfügen (hochladen)"
+                text: qsTr("Einfügen (hochladen)")
                 kuerzel: "Strg+V"
                 icon.source: "image://symbol/clipboard-paste"
                 enabled: schubladenFlaeche.einfuegbar
@@ -2644,18 +2658,18 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Link für Gäste kopieren"
+                text: qsTr("Link für Gäste kopieren")
                 icon.source: "image://symbol/link"
                 visible: wurzel.modell.schublade_recht === "owner"
                 onTriggered: wurzel.gastlinkKopieren()
             }
             Menuepunkt {
-                text: "In nextrans öffnen"
+                text: qsTr("In nextrans öffnen")
                 icon.source: "qrc:/symbole/nextrans.svg"
                 onTriggered: Qt.openUrlExternally(Nextrans.schubladeAdresse(wurzel.modell.schublade))
             }
             Menuepunkt {
-                text: "Neu laden"
+                text: qsTr("Neu laden")
                 kuerzel: "F5"
                 icon.source: "image://symbol/refresh-cw"
                 onTriggered: wurzel.modell.neuLaden()
@@ -2679,7 +2693,7 @@ FocusScope {
                 return
             }
             wurzel.modell.textKopieren(adresse)
-            wurzel.meldung("Link für Gäste kopiert: " + adresse)
+            wurzel.meldung(qsTr("Link für Gäste kopiert: %1").arg(adresse))
         }
     }
 
@@ -2689,26 +2703,26 @@ FocusScope {
         sourceComponent: Menue {
             id: korbMenue
             Menuepunkt {
-                text: "Zurücklegen"
+                text: qsTr("Zurücklegen")
                 icon.source: "image://symbol/undo-2"
                 onTriggered: wurzel.zuruecklegen()
             }
             Menuepunkt {
-                text: "Kopieren"
+                text: qsTr("Kopieren")
                 kuerzel: "Strg+C"
                 icon.source: "image://symbol/copy"
                 onTriggered: wurzel.kopieren()
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Endgültig löschen …"
+                text: qsTr("Endgültig löschen …")
                 kuerzel: "Umschalt+Entf"
                 icon.source: "image://symbol/circle-x"
                 onTriggered: wurzel.loeschenFragen()
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Eigenschaften"
+                text: qsTr("Eigenschaften")
                 kuerzel: "Alt+Eingabe"
                 icon.source: "image://symbol/info"
                 onTriggered: wurzel.eigenschaftenZeigen()
@@ -2722,7 +2736,7 @@ FocusScope {
         sourceComponent: Menue {
             id: korbFlaechenMenue
             Menuepunkt {
-                text: "Papierkorb leeren …"
+                text: qsTr("Papierkorb leeren …")
                 icon.source: "image://symbol/trash-2"
                 enabled: ansicht.count > 0
                 onTriggered: leerenDialog.open()
@@ -2734,11 +2748,11 @@ FocusScope {
         id: leerenDialog
         zeichen: "trash-2"
         gefahr: true
-        titel: "Papierkorb leeren?"
-        text: "Alles im Papierkorb wird gelöscht. Das lässt sich nicht rückgängig machen."
+        titel: qsTr("Papierkorb leeren?")
+        text: qsTr("Alles im Papierkorb wird gelöscht. Das lässt sich nicht rückgängig machen.")
         knoepfe: [
             Kirigami.Action {
-                text: "Papierkorb leeren"
+                text: qsTr("Papierkorb leeren")
                 icon.source: "image://symbol/trash-2"
                 onTriggered: {
                     wurzel.modell.papierkorbLeeren()
@@ -2746,7 +2760,7 @@ FocusScope {
                 }
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: leerenDialog.close()
             }
@@ -2836,7 +2850,7 @@ FocusScope {
                 ansicht.forceActiveFocus()
             }
             Menuepunkt {
-                text: "Neuer Ordner …"
+                text: qsTr("Neuer Ordner …")
                 kuerzel: "Strg+Umschalt+N"
                 icon.source: "image://symbol/folder-plus"
                 enabled: wurzel.schreibbar && !wurzel.modell.suche
@@ -2844,14 +2858,14 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Ausschneiden"
+                text: qsTr("Ausschneiden")
                 kuerzel: "Strg+X"
                 icon.source: "image://symbol/scissors"
                 enabled: dialogMenue.ordnen && dialogMenue.mitAuswahl
                 onTriggered: wurzel.ausschneiden()
             }
             Menuepunkt {
-                text: "Kopieren"
+                text: qsTr("Kopieren")
                 kuerzel: "Strg+C"
                 icon.source: "image://symbol/copy"
                 enabled: dialogMenue.mitAuswahl
@@ -2865,14 +2879,14 @@ FocusScope {
                 onTriggered: wurzel.modell.einfuegen()
             }
             Menuepunkt {
-                text: "Hier duplizieren"
+                text: qsTr("Hier duplizieren")
                 kuerzel: "Strg+D"
                 icon.source: "image://symbol/copy-plus"
                 enabled: dialogMenue.ordnen && dialogMenue.mitAuswahl
                 onTriggered: wurzel.duplizieren()
             }
             Menuepunkt {
-                text: "In neuen Ordner verschieben …"
+                text: qsTr("In neuen Ordner verschieben …")
                 kuerzel: "Strg+Alt+M"
                 icon.source: "image://symbol/folder-input"
                 enabled: dialogMenue.ordnen && dialogMenue.mitAuswahl && wurzel.modell.suche === ""
@@ -2880,14 +2894,14 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Umbenennen"
+                text: qsTr("Umbenennen")
                 kuerzel: "F2"
                 icon.source: "image://symbol/pencil"
                 enabled: wurzel.schreibbar && wurzel.auswahlAnzahl === 1
                 onTriggered: wurzel.umbenennen()
             }
             Menuepunkt {
-                text: "In den Papierkorb werfen"
+                text: qsTr("In den Papierkorb werfen")
                 kuerzel: "Entf"
                 icon.source: "image://symbol/trash-2"
                 visible: !wurzel.modell.netz && !wurzel.menueUmschalt
@@ -2896,7 +2910,7 @@ FocusScope {
                 onTriggered: wurzel.wegwerfen()
             }
             Menuepunkt {
-                text: "Endgültig löschen …"
+                text: qsTr("Endgültig löschen …")
                 kuerzel: "Umschalt+Entf"
                 icon.source: "image://symbol/circle-x"
                 visible: wurzel.modell.netz || wurzel.menueUmschalt
@@ -2906,7 +2920,8 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: Auftragsliste.kannRueckgaengig ? "Rückgängig: " + Auftragsliste.rueckgaengigText : "Rückgängig"
+                text: Auftragsliste.kannRueckgaengig ? qsTr("Rückgängig: %1").arg(Auftragsliste.rueckgaengigText)
+                                                     : qsTr("Rückgängig")
                 kuerzel: "Strg+Z"
                 icon.source: "image://symbol/undo-2"
                 enabled: Auftragsliste.kannRueckgaengig
@@ -2914,14 +2929,14 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Schnellansicht"
+                text: qsTr("Schnellansicht")
                 kuerzel: "Leertaste"
                 icon.source: "image://symbol/eye"
                 enabled: wurzel.auswahlAnzahl > 0 || wurzel.aktuellerPfad !== ""
                 onTriggered: wurzel.schnellansichtZeigen()
             }
             Menuepunkt {
-                text: "Versteckte Dateien zeigen"
+                text: qsTr("Versteckte Dateien zeigen")
                 icon.source: "image://symbol/eye-off"
                 checkable: true
                 checked: wurzel.modell.versteckte
@@ -2932,8 +2947,8 @@ FocusScope {
 
     // Was Einfügen gerade täte (Ordnermodell::einfuegeArt); nachgesehen, wenn ein Menü aufgeht
     property string einfuegeArt: ""
-    readonly property string einfuegeText: einfuegeArt === "text" ? "Text als Datei einfügen"
-                                         : einfuegeArt === "bild" ? "Bild als Datei einfügen" : "Einfügen"
+    readonly property string einfuegeText: einfuegeArt === "text" ? qsTr("Text als Datei einfügen")
+                                         : einfuegeArt === "bild" ? qsTr("Bild als Datei einfügen") : qsTr("Einfügen")
     function einfuegeArtLesen() {
         einfuegeArt = modell.einfuegeArt()
         return einfuegeArt
@@ -3008,21 +3023,21 @@ FocusScope {
                 wurzel.untermenueZeigen(zeilenMenue, komprimierenMenue, packbar)
             }
             Menuepunkt {
-                text: "Öffnen"
+                text: qsTr("Öffnen")
                 kuerzel: "Eingabe"
                 icon.source: "image://symbol/external-link"
                 onTriggered: wurzel.auswahlOeffnen()
             }
             // Ein Archiv wie einen Ordner betreten (Doppelklick tut dasselbe; zu Ark führt „Öffnen mit“)
             Menuepunkt {
-                text: "Als Ordner öffnen"
+                text: qsTr("Als Ordner öffnen")
                 icon.source: "image://symbol/package-open"
                 visible: zeilenMenue.archive === 1 && wurzel.auswahlAnzahl === 1 && !wurzel.modell.papierkorb
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.modell.alsOrdnerOeffnen(wurzel.gezeigteListe()[0])
             }
             Menuepunkt {
-                text: "In neuem Tab öffnen"
+                text: qsTr("In neuem Tab öffnen")
                 icon.source: "image://symbol/square-plus"
                 visible: zeilenMenue.ordner > 0 && !wurzel.modell.papierkorb
                 height: visible ? implicitHeight : 0
@@ -3030,13 +3045,13 @@ FocusScope {
             }
             Menue {
                 id: oeffnenMitMenue
-                title: "Öffnen mit"
+                title: qsTr("Öffnen mit")
                 icon.source: "image://symbol/app-window"
                 Instantiator {
                     model: zeilenMenue.programme
                     delegate: Menuepunkt {
                         required property var modelData
-                        text: modelData.name + (modelData.standard ? " (Standard)" : "")
+                        text: modelData.standard ? qsTr("%1 (Standard)").arg(modelData.name) : modelData.name
                         // Symbole der Programme kommen aus dem Thema oder als Datei
                         icon.name: modelData.symbol.startsWith("/") ? "" : modelData.symbol
                         icon.source: modelData.symbol.startsWith("/") ? "file://" + modelData.symbol : ""
@@ -3050,34 +3065,34 @@ FocusScope {
                     height: visible ? implicitHeight : 0
                 }
                 Menuepunkt {
-                    text: "Anderes Programm …"
+                    text: qsTr("Anderes Programm …")
                     icon.source: "image://symbol/search"
                     onTriggered: wurzel.anderesProgramm()
                 }
             }
             Menuepunkt {
-                text: "Schnellansicht"
+                text: qsTr("Schnellansicht")
                 kuerzel: "Leertaste"
                 icon.source: "image://symbol/eye"
                 onTriggered: wurzel.schnellansichtZeigen()
             }
             // Ein Foto aus mehreren Dateien (RAW und JPEG): an die einzelnen Dateien kommen und zurück
             Menuepunkt {
-                text: "Dateien einzeln zeigen"
+                text: qsTr("Dateien einzeln zeigen")
                 icon.source: "image://symbol/files"
                 visible: zeilenMenue.fotos > 0
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.modell.einzelnZeigen(wurzel.gezeigteListe(), true)
             }
             Menuepunkt {
-                text: "Wieder als ein Foto zeigen"
+                text: qsTr("Wieder als ein Foto zeigen")
                 icon.source: "image://symbol/file-stack"
                 visible: zeilenMenue.einzeln
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.modell.einzelnZeigen(wurzel.gezeigteListe(), false)
             }
             Menuepunkt {
-                text: "Alle dieser Art auswählen"
+                text: qsTr("Alle dieser Art auswählen")
                 icon.source: "image://symbol/list-checks"
                 visible: !wurzel.einzeln
                 height: visible ? implicitHeight : 0
@@ -3085,7 +3100,7 @@ FocusScope {
             }
             // Bei Treffern einer Suche: dorthin, wo sie liegen, und dort ausgewählt
             Menuepunkt {
-                text: "Im Ordner zeigen"
+                text: qsTr("Im Ordner zeigen")
                 icon.source: "image://symbol/folder-open"
                 visible: wurzel.modell.suche !== ""
                 height: visible ? implicitHeight : 0
@@ -3099,7 +3114,7 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Ausschneiden"
+                text: qsTr("Ausschneiden")
                 kuerzel: "Strg+X"
                 icon.source: "image://symbol/scissors"
                 visible: !wurzel.imArchiv
@@ -3107,7 +3122,7 @@ FocusScope {
                 onTriggered: wurzel.ausschneiden()
             }
             Menuepunkt {
-                text: "Kopieren"
+                text: qsTr("Kopieren")
                 kuerzel: "Strg+C"
                 icon.source: "image://symbol/copy"
                 onTriggered: wurzel.kopieren()
@@ -3122,7 +3137,7 @@ FocusScope {
                 onTriggered: wurzel.modell.einfuegen()
             }
             Menuepunkt {
-                text: "Kopieren nach …"
+                text: qsTr("Kopieren nach …")
                 kuerzel: "Strg+Umschalt+C"
                 icon.source: "image://symbol/folder-output"
                 visible: !wurzel.dialog && !wurzel.modell.papierkorb
@@ -3130,7 +3145,7 @@ FocusScope {
                 onTriggered: wurzel.nachOrt(false)
             }
             Menuepunkt {
-                text: "Verschieben nach …"
+                text: qsTr("Verschieben nach …")
                 kuerzel: "Strg+Umschalt+X"
                 icon.source: "image://symbol/folder-symlink"
                 visible: !wurzel.dialog && !wurzel.modell.papierkorb && !wurzel.imArchiv && wurzel.schreibbar
@@ -3138,7 +3153,7 @@ FocusScope {
                 onTriggered: wurzel.nachOrt(true)
             }
             Menuepunkt {
-                text: "Hier duplizieren"
+                text: qsTr("Hier duplizieren")
                 kuerzel: "Strg+D"
                 icon.source: "image://symbol/copy-plus"
                 visible: !wurzel.imArchiv
@@ -3146,7 +3161,7 @@ FocusScope {
                 onTriggered: wurzel.duplizieren()
             }
             Menuepunkt {
-                text: "In neuen Ordner verschieben …"
+                text: qsTr("In neuen Ordner verschieben …")
                 kuerzel: "Strg+Alt+M"
                 icon.source: "image://symbol/folder-input"
                 visible: wurzel.schreibbar && !wurzel.modell.papierkorb && wurzel.modell.suche === ""
@@ -3154,13 +3169,14 @@ FocusScope {
                 onTriggered: wurzel.inNeuenOrdner()
             }
             Menuepunkt {
-                text: "Adresse kopieren"
+                text: qsTr("Adresse kopieren")
                 kuerzel: "Strg+Alt+C"
                 icon.source: "image://symbol/clipboard-copy"
                 onTriggered: wurzel.adresseKopieren()
             }
             Menuepunkt {
-                text: wurzel.gegenueberName ? "Kopieren nach „" + wurzel.gegenueberName + "“" : "In den anderen Bereich kopieren"
+                text: wurzel.gegenueberName ? qsTr("Kopieren nach „%1“").arg(wurzel.gegenueberName)
+                                            : qsTr("In den anderen Bereich kopieren")
                 kuerzel: "Umschalt+F5"
                 icon.source: "image://symbol/copy"
                 visible: wurzel.gegenueber !== ""
@@ -3168,8 +3184,8 @@ FocusScope {
                 onTriggered: wurzel.hinueber(false)
             }
             Menuepunkt {
-                text: wurzel.gegenueberName ? "Verschieben nach „" + wurzel.gegenueberName + "“"
-                                            : "In den anderen Bereich verschieben"
+                text: wurzel.gegenueberName ? qsTr("Verschieben nach „%1“").arg(wurzel.gegenueberName)
+                                            : qsTr("In den anderen Bereich verschieben")
                 kuerzel: "Umschalt+F6"
                 icon.source: "image://symbol/move-right"
                 visible: wurzel.gegenueber !== "" && !wurzel.imArchiv
@@ -3181,7 +3197,7 @@ FocusScope {
                 height: visible ? implicitHeight : 0
             }
             Menuepunkt {
-                text: wurzel.auswahlAnzahl > 1 ? "Umbenennen …" : "Umbenennen"
+                text: wurzel.auswahlAnzahl > 1 ? qsTr("Umbenennen …") : qsTr("Umbenennen")
                 kuerzel: "F2"
                 icon.source: "image://symbol/pencil"
                 visible: !wurzel.imArchiv
@@ -3189,7 +3205,7 @@ FocusScope {
                 onTriggered: wurzel.umbenennen()
             }
             Menuepunkt {
-                text: "An den alten Platz zurücklegen"
+                text: qsTr("An den alten Platz zurücklegen")
                 icon.source: "image://symbol/undo-2"
                 visible: wurzel.imNetzkorb
                 height: visible ? implicitHeight : 0
@@ -3197,7 +3213,7 @@ FocusScope {
             }
             // Wie in Dolphin: Papierkorb, mit gedrückter Umschalttaste (oder ohne Papierkorb im Netz) endgültig löschen
             Menuepunkt {
-                text: "In den Papierkorb werfen"
+                text: qsTr("In den Papierkorb werfen")
                 kuerzel: "Entf"
                 icon.source: "image://symbol/trash-2"
                 visible: !wurzel.modell.netz && !wurzel.menueUmschalt && !wurzel.imArchiv
@@ -3205,7 +3221,7 @@ FocusScope {
                 onTriggered: wurzel.wegwerfen()
             }
             Menuepunkt {
-                text: "Endgültig löschen …"
+                text: qsTr("Endgültig löschen …")
                 kuerzel: "Umschalt+Entf"
                 icon.source: "image://symbol/circle-x"
                 visible: (wurzel.modell.netz || wurzel.menueUmschalt) && !wurzel.imArchiv
@@ -3216,23 +3232,24 @@ FocusScope {
             // Komprimieren in einem Untermenü, Entpacken direkt (nur bei Archiven)
             Menue {
                 id: komprimierenMenue
-                title: "Komprimieren"
+                title: qsTr("Komprimieren")
                 icon.source: "image://symbol/file-archive"
                 Menuepunkt {
-                    text: "Als ZIP"
+                    text: qsTr("Als ZIP")
                     kuerzel: "Strg+Alt+K"
                     icon.source: "image://symbol/file-archive"
                     onTriggered: wurzel.packenZip()
                 }
                 Menuepunkt {
-                    text: "Komprimieren als …"
+                    text: qsTr("Komprimieren als …")
                     kuerzel: "Strg+Umschalt+K"
                     icon.source: "image://symbol/package"
                     onTriggered: wurzel.packenFragen()
                 }
             }
             Menuepunkt {
-                text: zeilenMenue.archive > 1 ? zeilenMenue.archive + " Archive entpacken" : "Entpacken"
+                text: zeilenMenue.archive > 1
+                    ? qsTr("1 Archiv entpacken|%Ln Archive entpacken", "", zeilenMenue.archive) : qsTr("Entpacken")
                 kuerzel: "Strg+Alt+E"
                 icon.source: "image://symbol/package-open"
                 visible: wurzel.packenGeht && zeilenMenue.archive > 0 && wurzel.schreibbar
@@ -3240,35 +3257,35 @@ FocusScope {
                 onTriggered: wurzel.entpacken(false)
             }
             Menuepunkt {
-                text: "In den anderen Bereich entpacken"
+                text: qsTr("In den anderen Bereich entpacken")
                 icon.source: "image://symbol/package-open"
                 visible: wurzel.packenGeht && zeilenMenue.archive > 0 && wurzel.gegenueber !== "" && !wurzel.imArchiv
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.entpacken(true)
             }
             Menuepunkt {
-                text: "Nach links drehen"
+                text: qsTr("Nach links drehen")
                 icon.source: "image://symbol/rotate-ccw"
                 visible: zeilenMenue.bilder.length > 0 && wurzel.schreibbar
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.bilderDrehen(3, zeilenMenue.bilder)
             }
             Menuepunkt {
-                text: "Nach rechts drehen"
+                text: qsTr("Nach rechts drehen")
                 icon.source: "image://symbol/rotate-cw"
                 visible: zeilenMenue.bilder.length > 0 && wurzel.schreibbar
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.bilderDrehen(1, zeilenMenue.bilder)
             }
             Menuepunkt {
-                text: zeilenMenue.bilder.length > 1 ? zeilenMenue.bilder.length + " Bilder umwandeln …" : "Bild umwandeln …"
+                text: qsTr("Bild umwandeln …|%Ln Bilder umwandeln …", "", zeilenMenue.bilder.length)
                 icon.source: "image://symbol/image"
                 visible: zeilenMenue.bilder.length > 0 && wurzel.schreibbar
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.bilderUmwandeln(zeilenMenue.bilder)
             }
             Menuepunkt {
-                text: wurzel.auswahlAnzahl === 2 ? "Vergleichen" : "Mit dem anderen Bereich vergleichen"
+                text: wurzel.auswahlAnzahl === 2 ? qsTr("Vergleichen") : qsTr("Mit dem anderen Bereich vergleichen")
                 kuerzel: "Strg+Alt+V"
                 icon.source: "image://symbol/git-compare"
                 visible: !wurzel.modell.netz && !wurzel.imArchiv && (wurzel.auswahlAnzahl === 2 || (wurzel.wechselbar && wurzel.auswahlAnzahl === 1))
@@ -3276,15 +3293,16 @@ FocusScope {
                 onTriggered: wurzel.vergleichen()
             }
             Menuepunkt {
-                text: zeilenMenue.pdf === "pdf" ? "PDF-Seiten bearbeiten …" : zeilenMenue.pdf === "pdfs" ? "Zu einer PDF zusammenfügen …"
-                                                : "PDF daraus machen …"
+                text: zeilenMenue.pdf === "pdf" ? qsTr("PDF-Seiten bearbeiten …")
+                    : zeilenMenue.pdf === "pdfs" ? qsTr("Zu einer PDF zusammenfügen …")
+                    : qsTr("PDF daraus machen …")
                 icon.source: zeilenMenue.pdf === "pdfs" ? "image://symbol/file-stack" : "image://symbol/file-pen"
                 visible: zeilenMenue.pdf !== ""
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.pdfBearbeiten(wurzel.gezeigteListe(), zeilenMenue.pdf !== "pdf")
             }
             Menuepunkt {
-                text: "Frühere Fassungen …"
+                text: qsTr("Frühere Fassungen …")
                 icon.source: "image://symbol/file-clock"
                 visible: zeilenMenue.fassungen
                 height: visible ? implicitHeight : 0
@@ -3293,19 +3311,19 @@ FocusScope {
             // Wie in Dolphin: KDE Connect, Nextcloud, Zwischenablage, E-Mail, Bluetooth, Imgur … (KDE Purpose)
             Menue {
                 id: teilenMenue
-                title: "Teilen"
+                title: qsTr("Teilen")
                 icon.source: "image://symbol/share-2"
                 enabled: (wurzel.teilenModell !== null || Nextrans.verbunden || Nexpaper.verbunden) && !wurzel.modell.netz && !wurzel.modell.papierkorb
                          && !wurzel.imArchiv
                 Menuepunkt {
                     visible: Nextrans.verbunden
-                    text: "In nextrans-Schublade legen …"
+                    text: qsTr("In nextrans-Schublade legen …")
                     icon.source: "qrc:/symbole/nextrans.svg"
                     onTriggered: wurzel.nachNextrans()
                 }
                 Menuepunkt {
                     visible: Nexpaper.verbunden
-                    text: "In den Eingang von nexpaper"
+                    text: qsTr("In den Eingang von nexpaper")
                     icon.source: "qrc:/symbole/nexpaper.svg"
                     onTriggered: wurzel.anNexpaper(JSON.stringify(wurzel.gezeigteListe()))
                 }
@@ -3329,11 +3347,12 @@ FocusScope {
             }
             Menue {
                 id: hintergrundMenue
-                title: "Als Hintergrundbild festlegen"
+                title: qsTr("Als Hintergrundbild festlegen")
                 icon.source: "image://symbol/wallpaper"
                 Repeater {
-                    model: [["schreibtisch", "Für den Schreibtisch", "monitor"], ["sperrbildschirm", "Für den Sperrbildschirm", "lock"],
-                            ["beides", "Für beides", "image"]]
+                    model: [["schreibtisch", qsTr("Für den Schreibtisch"), "monitor"],
+                            ["sperrbildschirm", qsTr("Für den Sperrbildschirm"), "lock"],
+                            ["beides", qsTr("Für beides"), "image"]]
                     delegate: Menuepunkt {
                         required property var modelData
                         text: modelData[1]
@@ -3343,8 +3362,9 @@ FocusScope {
                             if (f)
                                 wurzel.gescheitert(f)
                             else
-                                wurzel.meldung(modelData[0] === "schreibtisch" ? "Hintergrundbild gesetzt."
-                                               : "Hintergrundbild gesetzt; der Sperrbildschirm zeigt es, wenn er das Bild-Modul nutzt.")
+                                wurzel.meldung(modelData[0] === "schreibtisch" ? qsTr("Hintergrundbild gesetzt.")
+                                               : qsTr("Hintergrundbild gesetzt; "
+                                                      + "der Sperrbildschirm zeigt es, wenn er das Bild-Modul nutzt."))
                         }
                     }
                 }
@@ -3374,7 +3394,7 @@ FocusScope {
             }
             Menue {
                 id: aktionenMenue
-                title: "Aktionen"
+                title: qsTr("Aktionen")
                 icon.source: "image://symbol/zap"
                 enabled: zeilenMenue.dienste.aktionen.length + zeilenMenue.dienste.gruppen.length > 0
                 Instantiator {
@@ -3413,7 +3433,7 @@ FocusScope {
             Menuetrenner {}
             Menue {
                 id: schlagwortMenue
-                title: "Schlagworte"
+                title: qsTr("Schlagworte")
                 icon.source: "image://symbol/tag"
                 enabled: !wurzel.modell.netz && !wurzel.imArchiv
                 // Wie viele der ausgewählten Einträge welches Schlagwort tragen
@@ -3440,20 +3460,20 @@ FocusScope {
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Neues Schlagwort …"
+                    text: qsTr("Neues Schlagwort …")
                     icon.source: "image://symbol/plus"
                     onTriggered: wurzel.schlagwortNeu()
                 }
             }
             Menuepunkt {
-                text: "Zur Sammelablage"
+                text: qsTr("Zur Sammelablage")
                 icon.source: "image://symbol/inbox"
                 visible: !wurzel.modell.netz && !wurzel.modell.papierkorb && !wurzel.imArchiv
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.sammeln()
             }
             Menuepunkt {
-                text: "Zu den Favoriten"
+                text: qsTr("Zu den Favoriten")
                 icon.source: "image://symbol/star"
                 visible: zeilenMenue.ordner > 0
                 height: visible ? implicitHeight : 0
@@ -3463,7 +3483,7 @@ FocusScope {
                 }
             }
             Menuepunkt {
-                text: "Symbol ändern …"
+                text: qsTr("Symbol ändern …")
                 icon.source: "image://symbol/folder"
                 visible: zeilenMenue.ordner > 0
                 height: visible ? implicitHeight : 0
@@ -3472,7 +3492,7 @@ FocusScope {
                 }
             }
             Menuepunkt {
-                text: "Regeln für diesen Ordner …"
+                text: qsTr("Regeln für diesen Ordner …")
                 icon.source: "image://symbol/wand-sparkles"
                 visible: !wurzel.dialog && zeilenMenue.ordner === 1 && wurzel.auswahlAnzahl === 1 && !wurzel.modell.papierkorb && !wurzel.imArchiv
                 height: visible ? implicitHeight : 0
@@ -3480,7 +3500,7 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Statistik"
+                text: qsTr("Statistik")
                 kuerzel: "Strg+Alt+S"
                 icon.source: "image://symbol/chart-pie"
                 visible: zeilenMenue.ordner === 1 && wurzel.auswahlAnzahl === 1 && !wurzel.modell.netz && !wurzel.modell.papierkorb
@@ -3488,7 +3508,7 @@ FocusScope {
                 onTriggered: wurzel.statistikZeigen(wurzel.gezeigteListe()[0])
             }
             Menuepunkt {
-                text: "Eigenschaften"
+                text: qsTr("Eigenschaften")
                 kuerzel: "Alt+Eingabe"
                 icon.source: "image://symbol/info"
                 visible: !wurzel.imArchiv
@@ -3628,14 +3648,15 @@ FocusScope {
                 wurzel.untermenueZeigen(flaechenMenue, flaechenAktionen, dienste.length > 3)
             }
             Menuepunkt {
-                text: Auftragsliste.kannRueckgaengig ? "Rückgängig: " + Auftragsliste.rueckgaengigText : "Rückgängig"
+                text: Auftragsliste.kannRueckgaengig ? qsTr("Rückgängig: %1").arg(Auftragsliste.rueckgaengigText)
+                                                     : qsTr("Rückgängig")
                 kuerzel: "Strg+Z"
                 icon.source: "image://symbol/undo-2"
                 enabled: Auftragsliste.kannRueckgaengig
                 onTriggered: wurzel.modell.rueckgaengig()
             }
             Menuepunkt {
-                text: "Papierkorb dieses Netzlaufwerks"
+                text: qsTr("Papierkorb dieses Netzlaufwerks")
                 icon.source: "image://symbol/trash-2"
                 visible: wurzel.modell.netzkorb !== "" && !wurzel.imNetzkorb
                 height: visible ? implicitHeight : 0
@@ -3644,13 +3665,13 @@ FocusScope {
             Menuetrenner {}
             Menue {
                 id: neuMenue
-                title: "Neu erstellen"
+                title: qsTr("Neu erstellen")
                 icon.source: "image://symbol/plus"
                 enabled: wurzel.schreibbar && !wurzel.zuletzt
                 property var vorlagen: []
                 onAboutToShow: vorlagen = JSON.parse(wurzel.modell.vorlagen())
                 Menuepunkt {
-                    text: "Ordner …"
+                    text: qsTr("Ordner …")
                     kuerzel: "Strg+Umschalt+N"
                     icon.source: "image://symbol/folder-plus"
                     onTriggered: wurzel.neuerOrdner()
@@ -3660,7 +3681,7 @@ FocusScope {
                     model: neuMenue.vorlagen
                     delegate: Menuepunkt {
                         required property var modelData
-                        text: modelData.name + " …"
+                        text: qsTr("%1 …").arg(modelData.name)
                         icon.name: modelData.symbol
                         onTriggered: wurzel.neueDatei(modelData)
                     }
@@ -3678,10 +3699,10 @@ FocusScope {
             Menuetrenner {}
             Menue {
                 id: sortierMenue
-                title: "Sortieren nach"
+                title: qsTr("Sortieren nach")
                 icon.source: "image://symbol/arrow-up-down"
                 Repeater {
-                    model: ["Name", "Größe", "Datum", "Art"]
+                    model: [qsTr("Name"), qsTr("Größe"), qsTr("Datum"), qsTr("Art")]
                     delegate: Menuepunkt {
                         required property int index
                         required property string modelData
@@ -3697,7 +3718,7 @@ FocusScope {
                 }
                 Menuetrenner {}
                 Menuepunkt {
-                    text: "Absteigend"
+                    text: qsTr("Absteigend")
                     checkable: true
                     checked: wurzel.modell.absteigend
                     onTriggered: {
@@ -3731,7 +3752,7 @@ FocusScope {
             }
             Menue {
                 id: flaechenAktionen
-                title: "Aktionen"
+                title: qsTr("Aktionen")
                 icon.source: "image://symbol/zap"
                 Instantiator {
                     model: flaechenMenue.dienste.length > 3 ? flaechenMenue.dienste : []
@@ -3747,7 +3768,7 @@ FocusScope {
             }
             Menuetrenner {}
             Menuepunkt {
-                text: "Statistik dieses Ordners"
+                text: qsTr("Statistik dieses Ordners")
                 kuerzel: "Strg+Alt+S"
                 icon.source: "image://symbol/chart-pie"
                 visible: !wurzel.modell.netz && !wurzel.modell.papierkorb && !wurzel.zuletzt && wurzel.modell.suche === ""
@@ -3755,21 +3776,21 @@ FocusScope {
                 onTriggered: wurzel.statistikZeigen(wurzel.modell.ordner)
             }
             Menuepunkt {
-                text: "Regeln für diesen Ordner …"
+                text: qsTr("Regeln für diesen Ordner …")
                 icon.source: "image://symbol/wand-sparkles"
                 visible: !wurzel.dialog && !wurzel.modell.papierkorb && !wurzel.imArchiv && !wurzel.zuletzt && wurzel.modell.suche === ""
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.ordnerregelnZeigen(wurzel.modell.ordner)
             }
             Menuepunkt {
-                text: "Frühere Fassungen dieses Ordners …"
+                text: qsTr("Frühere Fassungen dieses Ordners …")
                 icon.source: "image://symbol/folder-clock"
                 visible: flaechenMenue.fassungen
                 height: visible ? implicitHeight : 0
                 onTriggered: wurzel.fassungenZeigen(wurzel.modell.ordner)
             }
             Menuepunkt {
-                text: "Eigenschaften dieses Ordners"
+                text: qsTr("Eigenschaften dieses Ordners")
                 kuerzel: "Alt+Eingabe"
                 icon.source: "image://symbol/info"
                 onTriggered: wurzel.eigenschaftenZeigen()
@@ -3784,10 +3805,11 @@ FocusScope {
         property var vorlage: null
         // Einträge, die gleich in den neuen Ordner kommen („In neuen Ordner verschieben“)
         property var hinein: []
-        titel: vorlage ? "Neue Datei: " + vorlage.name : hinein.length > 0 ? "In neuen Ordner verschieben" : "Neuer Ordner"
+        titel: vorlage ? qsTr("Neue Datei: %1").arg(vorlage.name)
+             : hinein.length > 0 ? qsTr("In neuen Ordner verschieben") : qsTr("Neuer Ordner")
         readonly property string hinweis: wurzel.modell.namePruefen(ordnerName.text)
         onOpened: {
-            ordnerName.text = vorlage ? vorlage.dateiname : "Neuer Ordner"
+            ordnerName.text = vorlage ? vorlage.dateiname : qsTr("Neuer Ordner")
             ordnerName.forceActiveFocus()
             // Bei Dateien nur den Namen vor der Endung markieren
             const punkt = vorlage ? ordnerName.text.lastIndexOf(".") : -1
@@ -3830,19 +3852,19 @@ FocusScope {
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
                 text: ordnerDialog.hinein.length === 1
-                    ? "„" + ordnerDialog.hinein[0].split("/").pop() + "“ kommt hinein."
-                    : wurzel.umfangSatz(ordnerDialog.hinein, "kommen hinein.")
+                    ? qsTr("„%1“ kommt hinein.").arg(ordnerDialog.hinein[0].split("/").pop())
+                    : qsTr("%1 kommen hinein.").arg(wurzel.umfangImSatz(ordnerDialog.hinein))
             }
         }
         knoepfe: [
             Kirigami.Action {
-                text: ordnerDialog.hinein.length > 0 ? "Verschieben" : "Anlegen"
+                text: ordnerDialog.hinein.length > 0 ? qsTr("Verschieben") : qsTr("Anlegen")
                 icon.source: "image://symbol/" + (ordnerDialog.vorlage ? "file-plus" : "folder-plus")
                 enabled: ordnerDialog.hinweis.length === 0
                 onTriggered: ordnerDialog.anlegen()
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: ordnerDialog.close()
             }
@@ -3853,11 +3875,11 @@ FocusScope {
         id: oeffnenDialog
         zeichen: "external-link"
         property var pfade: []
-        titel: pfade.length + " Elemente öffnen?"
-        text: "Jede Datei öffnet sich in ihrem Programm, jeder Ordner in einem neuen Tab."
+        titel: qsTr("1 Element öffnen?|%Ln Elemente öffnen?", "", pfade.length)
+        text: qsTr("Jede Datei öffnet sich in ihrem Programm, jeder Ordner in einem neuen Tab.")
         knoepfe: [
             Kirigami.Action {
-                text: "Alle öffnen"
+                text: qsTr("Alle öffnen")
                 icon.source: "image://symbol/external-link"
                 onTriggered: {
                     oeffnenDialog.close()
@@ -3865,7 +3887,7 @@ FocusScope {
                 }
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: oeffnenDialog.close()
             }
@@ -3879,22 +3901,29 @@ FocusScope {
         gefahr: true
         property var pfade: []
         property string wieViel: ""
-        titel: "Endgültig löschen?"
-        text: ((pfade.length === 1
-                   ? "„" + pfade[0].split("/").pop() + "“ wird"
-                   : wieViel)
-                  + (wurzel.modell.papierkorb ? " aus dem Papierkorb gelöscht."
-                     : wurzel.inSchublade ? " aus der Schublade gelöscht, für alle, die sie sehen. nextrans hat keinen Papierkorb."
-                     : wurzel.imNetzkorb ? " aus dem Papierkorb des Netzlaufwerks gelöscht."
-                     : wurzel.modell.netz && wurzel.modell.netzkorb !== ""
-                       ? " gelöscht. Dieses Netzlaufwerk hat einen eigenen Papierkorb; meist landet Gelöschtes dort, versprechen kann nexplorer es nicht."
-                     : wurzel.modell.netz ? " gelöscht. Auf diesem Netzlaufwerk ist kein Papierkorb zu sehen."
-                     : " gelöscht, ohne Papierkorb.")
-                  + (wurzel.modell.netz && wurzel.modell.netzkorb !== "" && !wurzel.imNetzkorb
-                     ? " Strg+Z holt es nicht zurück." : " Das lässt sich nicht rückgängig machen."))
+        titel: qsTr("Endgültig löschen?")
+        // Der erste Satz für eine Datei („%1“ ist ihr Name) und für mehrere (%1 sagt, wie viele)
+        readonly property var saetze: wurzel.modell.papierkorb
+            ? [qsTr("„%1“ wird aus dem Papierkorb gelöscht."), qsTr("%1 werden aus dem Papierkorb gelöscht.")]
+            : wurzel.inSchublade
+            ? [qsTr("„%1“ wird aus der Schublade gelöscht, für alle, die sie sehen. nextrans hat keinen Papierkorb."),
+               qsTr("%1 werden aus der Schublade gelöscht, für alle, die sie sehen. nextrans hat keinen Papierkorb.")]
+            : wurzel.imNetzkorb
+            ? [qsTr("„%1“ wird aus dem Papierkorb des Netzlaufwerks gelöscht."),
+               qsTr("%1 werden aus dem Papierkorb des Netzlaufwerks gelöscht.")]
+            : wurzel.modell.netz ? [qsTr("„%1“ wird gelöscht."), qsTr("%1 werden gelöscht.")]
+            : [qsTr("„%1“ wird gelöscht, ohne Papierkorb."), qsTr("%1 werden gelöscht, ohne Papierkorb.")]
+        readonly property bool netzMitKorb: wurzel.modell.netz && wurzel.modell.netzkorb !== "" && !wurzel.imNetzkorb
+                                            && !wurzel.inSchublade && !wurzel.modell.papierkorb
+        text: [pfade.length === 1 ? saetze[0].arg(pfade[0].split("/").pop()) : saetze[1].arg(wieViel),
+               netzMitKorb ? qsTr("Dieses Netzlaufwerk hat einen eigenen Papierkorb; meist landet Gelöschtes dort, "
+                                  + "versprechen kann nexplorer es nicht. Strg+Z holt es nicht zurück.")
+               : wurzel.modell.netz && !wurzel.imNetzkorb && !wurzel.inSchublade && !wurzel.modell.papierkorb
+               ? qsTr("Auf diesem Netzlaufwerk ist kein Papierkorb zu sehen. Das lässt sich nicht rückgängig machen.")
+               : qsTr("Das lässt sich nicht rückgängig machen.")].join(" ")
         knoepfe: [
             Kirigami.Action {
-                text: "Endgültig löschen"
+                text: qsTr("Endgültig löschen")
                 icon.source: "image://symbol/circle-x"
                 onTriggered: {
                     wurzel.modell.loeschen(loeschDialog.pfade)
@@ -3902,7 +3931,7 @@ FocusScope {
                 }
             },
             Kirigami.Action {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onTriggered: loeschDialog.close()
             }
@@ -3936,45 +3965,48 @@ FocusScope {
             : wurzel.flach ? "image://symbol/layers"
             : wurzel.modell.suche ? "image://symbol/search"
             : wurzel.modell.papierkorb ? "image://symbol/trash-2" : "image://symbol/folder-open"
-        text: Darstellung.klartext(wurzel.modell.kein_zugriff ? "Kein Zugriff auf diesen Ordner"
+        text: Darstellung.klartext(wurzel.modell.kein_zugriff ? qsTr("Kein Zugriff auf diesen Ordner")
             : wurzel.modell.fehler
-            || (wurzel.modell.verborgen > 0 ? (wurzel.modell.waehlen === 2 ? "Hier sind keine Ordner" : "Hier ist nichts Passendes") : "")
-            || (wurzel.zuletzt ? "Noch nichts verwendet"
-                : wurzel.flach ? "Hier und in den Unterordnern liegen keine Dateien"
-                : wurzel.modell.suche ? "Keine Treffer für „" + wurzel.modell.suche + "“"
-                : wurzel.modell.papierkorb ? "Der Papierkorb ist leer"
-                : wurzel.inSchublade && wurzel.modell.ordner.split("/").length <= 2 ? "Diese Schublade ist leer"
-                : "Dieser Ordner ist leer"))
+            || (wurzel.modell.verborgen > 0 ? (wurzel.modell.waehlen === 2 ? qsTr("Hier sind keine Ordner")
+                                                                          : qsTr("Hier ist nichts Passendes")) : "")
+            || (wurzel.zuletzt ? qsTr("Noch nichts verwendet")
+                : wurzel.flach ? qsTr("Hier und in den Unterordnern liegen keine Dateien")
+                : wurzel.modell.suche ? qsTr("Keine Treffer für „%1“").arg(Suchen.anzeige(wurzel.modell.suche))
+                : wurzel.modell.papierkorb ? qsTr("Der Papierkorb ist leer")
+                : wurzel.inSchublade && wurzel.modell.ordner.split("/").length <= 2 ? qsTr("Diese Schublade ist leer")
+                : qsTr("Dieser Ordner ist leer")))
         // Wie Dolphin: Systemordner wie /boot lassen sich als Administrator ansehen; das Passwort fragt das System ab
         helpfulAction: wurzel.modell.kein_zugriff ? alsAdminAktion : null
         Kirigami.Action {
             id: alsAdminAktion
-            text: "Als Administrator öffnen …"
+            text: qsTr("Als Administrator öffnen …")
             icon.source: "image://symbol/shield-user"
             onTriggered: wurzel.modell.alsAdmin()
         }
         explanation: Darstellung.klartext(wurzel.modell.kein_zugriff
-            ? "Diesen Ordner dürfen nur Administratoren lesen. Als Administrator kannst du hineinsehen; das System fragt"
-              + " dafür nach deinem Passwort. Ändern lässt sich darin nichts."
+            ? qsTr("Diesen Ordner dürfen nur Administratoren lesen. Als Administrator kannst du hineinsehen; "
+                   + "das System fragt dafür nach deinem Passwort. Ändern lässt sich darin nichts.")
             : wurzel.modell.verborgen > 0 && !wurzel.modell.fehler
             ? (wurzel.modell.waehlen === 2
-               ? (wurzel.modell.verborgen === 1 ? "Eine Datei ist" : wurzel.modell.verborgen + " Dateien sind")
-                 + " ausgeblendet, weil ein Ordner gewählt wird."
-               : wurzel.modell.verborgen === 1 ? "Eine Datei hat einen anderen Typ und ist ausgeblendet."
-               : wurzel.modell.verborgen + " Dateien haben einen anderen Typ und sind ausgeblendet.")
+               ? qsTr("Eine Datei ist ausgeblendet, weil ein Ordner gewählt wird."
+                      + "|%Ln Dateien sind ausgeblendet, weil ein Ordner gewählt wird.", "", wurzel.modell.verborgen)
+               : qsTr("Eine Datei hat einen anderen Typ und ist ausgeblendet."
+                      + "|%Ln Dateien haben einen anderen Typ und sind ausgeblendet.", "", wurzel.modell.verborgen))
             : wurzel.zuletzt && !wurzel.modell.fehler
-            ? "Hier erscheint, was Programme zuletzt geöffnet haben" + (wurzel.modell.suche === "zuletzt:orte" ? " und wo du warst." : ".")
+            ? (wurzel.modell.suche === "zuletzt:orte"
+               ? qsTr("Hier erscheint, was Programme zuletzt geöffnet haben und wo du warst.")
+               : qsTr("Hier erscheint, was Programme zuletzt geöffnet haben."))
             : wurzel.flach && !wurzel.modell.fehler
-            ? (wurzel.modell.versteckte ? "" : "Versteckte Dateien sind ausgeblendet.")
+            ? (wurzel.modell.versteckte ? "" : qsTr("Versteckte Dateien sind ausgeblendet."))
             : wurzel.modell.suche && !wurzel.modell.fehler
-            ? (/(^|\s)(inhalt|content):/i.test(wurzel.modell.suche)
-               ? "Gesucht wird im Text von Textdateien, PDFs, Office-Dokumenten und erkannten Scans, "
-               : "Gesucht wird im Namen, ")
-              + wurzel.imOrt(wurzel.modell.ordner) + " und allen Ordnern darin."
-              + (wurzel.modell.netz && /(^|\s)(inhalt|content):/i.test(wurzel.modell.suche)
-                 ? " Auf Netzlaufwerken liest nexplorer keinen Inhalt." : "")
-              + (wurzel.modell.versteckte ? "" : " Versteckte Dateien sind ausgeblendet.")
+            ? [(sucheImInhalt
+                ? qsTr("Gesucht wird im Text von Textdateien, PDFs, Office-Dokumenten und erkannten Scans, "
+                       + "%1 und allen Ordnern darin.")
+                : qsTr("Gesucht wird im Namen, %1 und allen Ordnern darin.")).arg(wurzel.imOrt(wurzel.modell.ordner)),
+               wurzel.modell.netz && sucheImInhalt ? qsTr("Auf Netzlaufwerken liest nexplorer keinen Inhalt.") : "",
+               wurzel.modell.versteckte ? "" : qsTr("Versteckte Dateien sind ausgeblendet.")].filter(t => t).join(" ")
             : "")
+        readonly property bool sucheImInhalt: /(^|\s)(inhalt|content):/i.test(wurzel.modell.suche)
     }
 
     QQC2.BusyIndicator {
@@ -3995,9 +4027,9 @@ FocusScope {
             const gestern = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - 1)
             const zeit = d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
             if (d.toDateString() === heute.toDateString())
-                return "Heute, " + zeit
+                return qsTr("Heute, %1").arg(zeit)
             if (d.toDateString() === gestern.toDateString())
-                return "Gestern, " + zeit
+                return qsTr("Gestern, %1").arg(zeit)
             return d.toLocaleString(Qt.locale(), Locale.ShortFormat)
         }
     }

@@ -26,7 +26,7 @@ RowLayout {
         id: feld
         Layout.preferredWidth: Kirigami.Units.gridUnit * 12
         enabled: !suche.fenster.seite.modell.papierkorb
-        placeholderText: suche.fenster.seite.imInhalt ? "Im Inhalt suchen …" : "Suchen …"
+        placeholderText: suche.fenster.seite.imInhalt ? qsTr("Im Inhalt suchen …") : qsTr("Suchen …")
         focusSequences: suche.mitKuerzel ? [StandardKey.Find] : []
         // Neu in die Leiste gekommen: gleich mit der laufenden Suche, aber nur die Wörter; die Regeln (art:… usw.) stehen in der Leiste über der Liste (Suchregeln.qml)
         Component.onCompleted: text = suche.fenster.seite.woerter

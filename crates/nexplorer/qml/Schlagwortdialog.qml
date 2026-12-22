@@ -22,7 +22,7 @@ Dialogfenster {
 
     readonly property var farben: JSON.parse(Schlagworte.farben()).map(f => [f.farbe, f.name])
 
-    title: alt ? "Schlagwort bearbeiten" : "Neues Schlagwort"
+    title: alt ? qsTr("Schlagwort bearbeiten") : qsTr("Neues Schlagwort")
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.NoButton
 
@@ -87,13 +87,13 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: dialog.alt ? "Übernehmen" : "Anlegen"
+            text: dialog.alt ? qsTr("Übernehmen") : qsTr("Anlegen")
             icon.source: "image://symbol/check"
             enabled: feld.text.trim() !== "" && dialog.fehler === ""
             onTriggered: dialog.fertig()
         },
         Kirigami.Action {
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             icon.source: "image://symbol/x"
             onTriggered: dialog.close()
         }
@@ -113,7 +113,7 @@ Dialogfenster {
             QQC2.TextField {
                 id: feld
                 Layout.fillWidth: true
-                placeholderText: "Name, etwa Arbeit oder Urlaub 2024"
+                placeholderText: qsTr("Name, etwa Arbeit oder Urlaub 2024")
                 onTextChanged: {
                     const name = text.trim()
                     // Beim Bearbeiten darf der alte Name bleiben, auch in anderer Schreibweise
@@ -135,7 +135,7 @@ Dialogfenster {
         Farbreihe {
             Layout.fillWidth: true
             Layout.preferredWidth: Kirigami.Units.gridUnit * 22
-            titel: "Farbe des Schlagworts"
+            titel: qsTr("Farbe des Schlagworts")
             farben: dialog.farben
             farbe: dialog.farbe
             onGewaehlt: f => dialog.farbe = f
@@ -148,7 +148,7 @@ Dialogfenster {
             symbol: dialog.symbol
             ton: dialog.farbe.slice(1)
             ohneSymbol: "tag"
-            ohneText: "Etikett (wie üblich)"
+            ohneText: qsTr("Etikett (wie üblich)")
             onGewaehlt: s => dialog.symbol = s
         }
     }

@@ -33,7 +33,7 @@ Symbolknopf {
         }
         QQC2.Label {
             visible: knopf.fehlerzahl > 0
-            text: knopf.fehlerzahl === 1 ? "1 Fehler" : knopf.fehlerzahl + " Fehler"
+            text: qsTr("1 Fehler|%Ln Fehler", "", knopf.fehlerzahl)
         }
         // Ein Laufwerk ist weg: Das soll man auch sehen, ohne die Liste zu öffnen
         Symbol {
@@ -44,7 +44,7 @@ Symbolknopf {
         }
         QQC2.Label {
             visible: Auftragsliste.getrennt > 0
-            text: "Verbindung weg"
+            text: qsTr("Verbindung weg")
         }
         QQC2.BusyIndicator {
             visible: Auftragsliste.aktiv > 0 && Auftragsliste.anteil < 0
@@ -61,7 +61,7 @@ Symbolknopf {
         }
         QQC2.Label {
             visible: Auftragsliste.aktiv > 0
-            text: Auftragsliste.aktiv === 1 ? "1 Auftrag" : Auftragsliste.aktiv + " Aufträge"
+            text: qsTr("1 Auftrag|%Ln Aufträge", "", Auftragsliste.aktiv)
         }
     }
 
@@ -70,11 +70,11 @@ Symbolknopf {
         if (sekunden < 0)
             return ""
         if (sekunden < 60)
-            return "noch " + Math.max(1, Math.round(sekunden)) + " Sek."
+            return qsTr("noch %1 Sek.").arg(Math.max(1, Math.round(sekunden)))
         if (sekunden < 3600)
-            return "noch " + Math.round(sekunden / 60) + " Min."
+            return qsTr("noch %1 Min.").arg(Math.round(sekunden / 60))
         const h = Math.floor(sekunden / 3600)
-        return "noch " + h + " Std. " + Math.round((sekunden - h * 3600) / 60) + " Min."
+        return qsTr("noch %1 Std. %2 Min.").arg(h).arg(Math.round((sekunden - h * 3600) / 60))
     }
 
     function groesse(b) {
@@ -107,7 +107,9 @@ Symbolknopf {
                         textFormat: TextEdit.PlainText
                         background: null
                         text: knopf.fehler.map(a => a.titel + "\n" + a.fehler.map(f => "•  " + f).join("\n")
-                                                    + (a.mehr > 0 ? "\n… und " + a.mehr + " weitere" : "")).join("\n\n")
+                                                    + (a.mehr <= 0 ? "" : "\n"
+                                                       + qsTr("… und 1 weitere|… und %Ln weitere", "", a.mehr)))
+                              .join("\n\n")
                     }
                 }
                 Repeater {
@@ -120,11 +122,11 @@ Symbolknopf {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
-                            text: nochmal.modelData.nochmal === 1 ? "1 Datei ging nicht." : nochmal.modelData.nochmal + " Dateien gingen nicht."
+                            text: qsTr("1 Datei ging nicht.|%Ln Dateien gingen nicht.", "", nochmal.modelData.nochmal)
                         }
                         Symbolknopf {
                             mitText: true
-                            beschriftung: "Noch einmal versuchen"
+                            beschriftung: qsTr("Noch einmal versuchen")
                             icon.source: "image://symbol/rotate-cw"
                             onClicked: Auftragsliste.nochEinmal(nochmal.modelData.nummer)
                         }
@@ -133,7 +135,7 @@ Symbolknopf {
                 Symbolknopf {
                     Layout.alignment: Qt.AlignRight
                     mitText: true
-                    beschriftung: "Gelesen"
+                    beschriftung: qsTr("Gelesen")
                     icon.source: "image://symbol/check"
                     onClicked: Auftragsliste.fehlerGelesen()
                 }
@@ -184,19 +186,19 @@ Symbolknopf {
                         Symbolknopf {
                             visible: auftrag.laeuft && auftrag.gesamt > 0 && !auftrag.abbruch && !auftrag.getrennt
                             icon.source: auftrag.angehalten ? "image://symbol/play" : "image://symbol/pause"
-                            beschriftung: auftrag.angehalten ? "Fortsetzen" : "Anhalten"
+                            beschriftung: auftrag.angehalten ? qsTr("Fortsetzen") : qsTr("Anhalten")
                             onClicked: Auftragsliste.anhalten(auftrag.kennung, !auftrag.angehalten)
                         }
                         Symbolknopf {
                             visible: !auftrag.laeuft && !auftrag.abbruch
                             icon.source: "image://symbol/play"
-                            beschriftung: "Sofort starten, ohne zu warten"
+                            beschriftung: qsTr("Sofort starten, ohne zu warten")
                             onClicked: Auftragsliste.sofort(auftrag.kennung)
                         }
                         Symbolknopf {
                             visible: !auftrag.getrennt
                             icon.source: "image://symbol/circle-stop"
-                            beschriftung: "Abbrechen"
+                            beschriftung: qsTr("Abbrechen")
                             onClicked: Auftragsliste.abbrechen(auftrag.kennung)
                         }
                     }
@@ -276,24 +278,26 @@ Symbolknopf {
                         textFormat: Text.PlainText
                         text: {
                             if (auftrag.abbruch)
-                                return "Wird abgebrochen, räumt auf …"
+                                return qsTr("Wird abgebrochen, räumt auf …")
                             if (auftrag.fragt)
-                                return "Wartet auf deine Antwort"
+                                return qsTr("Wartet auf deine Antwort")
                             if (auftrag.getrennt)
-                                return "Verbindung zu „" + auftrag.weg + "“ weg. Es geht weiter, sobald sie zurück ist."
+                                return qsTr("Verbindung zu „%1“ weg. Es geht weiter, sobald sie zurück ist.")
+                                    .arg(auftrag.weg)
                             if (!auftrag.laeuft)
-                                return "Wartet, bis die Übertragung davor fertig oder angehalten ist"
+                                return qsTr("Wartet, bis die Übertragung davor fertig oder angehalten ist")
                             // Sticks und Karten: fertig ist erst, was dort liegt. Verschieben auf ein anderes Laufwerk:
                             // gelöscht wird erst, wenn die Kopie sicher liegt
                             if (auftrag.phase === 1)
-                                return "Wird fest auf den Datenträger geschrieben, bitte nicht abziehen …"
+                                return qsTr("Wird fest auf den Datenträger geschrieben, bitte nicht abziehen …")
                             if (auftrag.phase === 2)
-                                return "Löscht am alten Ort, was verschoben ist …"
+                                return qsTr("Löscht am alten Ort, was verschoben ist …")
                             if (auftrag.gesamt <= 0)
-                                return "Läuft …"
-                            let teile = [knopf.groesse(auftrag.bytes) + " von " + knopf.groesse(auftrag.gesamt)]
+                                return qsTr("Läuft …")
+                            let teile = [qsTr("%1 von %2").arg(knopf.groesse(auftrag.bytes))
+                                         .arg(knopf.groesse(auftrag.gesamt))]
                             if (auftrag.angehalten)
-                                teile.unshift("Angehalten")
+                                teile.unshift(qsTr("Angehalten"))
                             else {
                                 if (auftrag.tempo >= 0)
                                     teile.push(knopf.groesse(auftrag.tempo) + "/s")
@@ -318,13 +322,13 @@ Symbolknopf {
                         Layout.alignment: Qt.AlignRight
                         Symbolknopf {
                             mitText: true
-                            beschriftung: "Jetzt versuchen"
+                            beschriftung: qsTr("Jetzt versuchen")
                             icon.source: "image://symbol/rotate-cw"
                             onClicked: Auftragsliste.jetztVersuchen(auftrag.kennung)
                         }
                         Symbolknopf {
                             mitText: true
-                            beschriftung: "Abbrechen"
+                            beschriftung: qsTr("Abbrechen")
                             icon.source: "image://symbol/circle-stop"
                             onClicked: Auftragsliste.abbrechen(auftrag.kennung)
                         }
@@ -336,7 +340,7 @@ Symbolknopf {
                 Layout.alignment: Qt.AlignRight
                 visible: Auftragsliste.aktiv > 1
                 mitText: true
-                beschriftung: "Alle abbrechen"
+                beschriftung: qsTr("Alle abbrechen")
                 icon.source: "image://symbol/circle-stop"
                 onClicked: Auftragsliste.alleAbbrechen()
             }

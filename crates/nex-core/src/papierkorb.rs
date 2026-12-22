@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dateiop::{self, Stand, Steuerung};
+use crate::{t, tf};
 use percent_encoding::{percent_decode, percent_encode, AsciiSet, NON_ALPHANUMERIC};
 
 /// Was in der .trashinfo unkodiert bleibt (RFC 2396 „unreserved“ und der Schrägstrich)
@@ -38,7 +39,7 @@ impl Weggelegt {
 
 /// Legt eine Datei oder einen Ordner in den passenden Papierkorb.
 pub fn wegwerfen(pfad: &Path) -> io::Result<Weggelegt> {
-    let heim = heim_papierkorb().ok_or_else(|| io::Error::other("Kein Heimverzeichnis"))?;
+    let heim = heim_papierkorb().ok_or_else(|| io::Error::other(t!("Kein Heimverzeichnis")))?;
     wegwerfen_mit(pfad, &heim)
 }
 
@@ -71,7 +72,7 @@ pub fn weglegen(
 ) -> io::Result<Weggelegt> {
     let heim = match heim {
         Some(h) => h.to_path_buf(),
-        None => heim_papierkorb().ok_or_else(|| io::Error::other("Kein Heimverzeichnis"))?,
+        None => heim_papierkorb().ok_or_else(|| io::Error::other(t!("Kein Heimverzeichnis")))?,
     };
     match wegwerfen_mit(pfad, &heim) {
         Err(e) if e.kind() == io::ErrorKind::Unsupported => {
@@ -110,7 +111,7 @@ fn beschreibbar(ordner: &Path) -> bool {
 }
 
 fn kein_papierkorb() -> io::Error {
-    io::Error::new(io::ErrorKind::Unsupported, "Hier gibt es keinen Papierkorb. Umschalt+Entf löscht endgültig.")
+    io::Error::new(io::ErrorKind::Unsupported, t!("Hier gibt es keinen Papierkorb. Umschalt+Entf löscht endgültig."))
 }
 
 /// Der volle Pfad, wenn es den Eintrag gibt und er sich wegwerfen lässt
@@ -118,7 +119,7 @@ fn zum_wegwerfen(pfad: &Path) -> io::Result<PathBuf> {
     let pfad = crate::adresse::voll(pfad, None);
     fs::symlink_metadata(&pfad)?;
     if pfad.parent().is_none() {
-        return Err(io::Error::other("Root (/) lässt sich nicht wegwerfen"));
+        return Err(io::Error::other(t!("Root (/) lässt sich nicht wegwerfen")));
     }
     Ok(pfad)
 }
@@ -186,7 +187,7 @@ fn ablegen(
         }
     }
 
-    let name = pfad.file_name().ok_or_else(|| io::Error::other("Pfad ohne Namen"))?;
+    let name = pfad.file_name().ok_or_else(|| io::Error::other(t!("Pfad ohne Namen")))?;
     let name = platz_lassen(name);
     let datum = jetzt_lokal();
     let inhalt = format!(
@@ -341,7 +342,7 @@ pub fn zuruecklegen_mit(
     if ziel.symlink_metadata().is_ok() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            format!("„{}“ gibt es dort schon", ziel.display()),
+            tf!("„{}“ gibt es dort schon", ziel.display()),
         ));
     }
     // Legt fehlende Ordner an, überschreibt nie und kopiert, wenn die Herkunft auf einem anderen Laufwerk liegt

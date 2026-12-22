@@ -17,6 +17,7 @@ use nex_core::adresse;
 use nex_core::dateiwahl::{self, Art, Auftrag, Eingabe, Ergebnis, Typfilter};
 use nex_core::dialogordner;
 use nex_core::programme::{self, Umgebung};
+use nex_core::{t, tf};
 use serde_json::json;
 
 #[cxx_qt::bridge]
@@ -252,7 +253,7 @@ impl qobject::Dateiwahl {
         let text = match argumente().map(|a| Auftrag::aus_argumenten(&a)) {
             Some(Ok(a)) => serde_json::to_string(&a).unwrap_or_default(),
             Some(Err(f)) => json!({ "fehler": f }).to_string(),
-            None => json!({ "fehler": "kein --dialog" }).to_string(),
+            None => json!({ "fehler": t!("kein --dialog") }).to_string(),
         };
         QString::from(&text)
     }
@@ -271,7 +272,7 @@ impl qobject::Dateiwahl {
     pub fn fest_setzen(&self, programm: &QString, speichern: bool, ordner: &QString) -> QString {
         let ging = match dialogordner::speicherort() {
             Some(d) => dialogordner::setzen(&d, &programm.to_string(), speichern, &ordner.to_string()),
-            None => Err("Der Persönliche Ordner fehlt.".into()),
+            None => Err(t!("Der Persönliche Ordner fehlt.").into()),
         };
         QString::from(&ging.err().unwrap_or_default())
     }
@@ -320,7 +321,7 @@ impl qobject::Dateiwahl {
                 let p = p.with_file_name(self.mit_endung(&QString::from(&name), filter, offen).to_string());
                 if p.is_dir() {
                     let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    json!({ "fehler": format!("„{name}“ ist schon ein Ordner.") })
+                    json!({ "fehler": tf!("„{name}“ ist schon ein Ordner.", name) })
                 } else {
                     json!({ "datei": p, "gibts": p.symlink_metadata().is_ok() })
                 }
@@ -344,7 +345,8 @@ impl qobject::Dateiwahl {
     }
 
     pub fn anlegen(&self, ordner: &QString) -> QString {
-        let text = std::fs::create_dir_all(ordner.to_string()).err().map(|e| format!("Der Ordner ließ sich nicht anlegen: {e}"));
+        let fehler = std::fs::create_dir_all(ordner.to_string()).err();
+        let text = fehler.map(|e| tf!("Der Ordner ließ sich nicht anlegen: {e}", e));
         QString::from(&text.unwrap_or_default())
     }
 

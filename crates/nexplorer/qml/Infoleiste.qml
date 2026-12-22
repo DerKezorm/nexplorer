@@ -92,7 +92,7 @@ Rectangle {
             font.weight: Font.DemiBold
             textFormat: Text.PlainText
             text: parent.anzahl > 1 ? leiste.liste.auswahlText
-                : parent.m.suche ? "Suche" : (parent.m.ordner.split("/").pop() || "root")
+                : parent.m.suche ? qsTr("Suche") : (parent.m.ordner.split("/").pop() || "root")
         }
         QQC2.Label {
             Layout.fillWidth: true
@@ -105,10 +105,10 @@ Rectangle {
                 const o = parent.m.ordneranzahl, d = parent.m.dateianzahl
                 const teile = []
                 if (o)
-                    teile.push(o === 1 ? "1 Ordner" : o + " Ordner")
+                    teile.push(qsTr("1 Ordner|%Ln Ordner", "", o))
                 if (d)
-                    teile.push(d === 1 ? "1 Datei" : d + " Dateien")
-                return teile.length ? teile.join(", ") : "Leer"
+                    teile.push(qsTr("1 Datei|%Ln Dateien", "", d))
+                return teile.length ? teile.join(", ") : qsTr("Leer")
             }
         }
     }

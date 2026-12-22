@@ -5,6 +5,8 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::t;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vorlage {
     /// Im Menü, etwa „Textdatei“
@@ -32,8 +34,8 @@ pub fn alle() -> Vec<Vorlage> {
 /// Wie [`alle`], mit vorgegebenen Orten
 pub fn aus(kde: &[PathBuf], xdg: Option<&Path>, sprache: &str) -> Vec<Vorlage> {
     let mut liste = vec![Vorlage {
-        name: "Textdatei".into(),
-        dateiname: "Neue Textdatei.txt".into(),
+        name: t!("Textdatei").into(),
+        dateiname: t!("Neue Textdatei.txt").into(),
         symbol: "text-plain".into(),
         datei: None,
     }];

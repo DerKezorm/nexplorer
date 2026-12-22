@@ -4,6 +4,8 @@
 
 use regex::{Regex, RegexBuilder};
 
+use crate::{t, tf};
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Art {
     #[default]
@@ -118,7 +120,7 @@ fn glob_als_ausdruck(glob: &str) -> Result<String, String> {
                     klasse.push(k);
                 }
                 if !zu {
-                    return Err("Eine eckige Klammer „[“ ist nicht geschlossen.".into());
+                    return Err(t!("Eine eckige Klammer „[“ ist nicht geschlossen.").into());
                 }
                 klasse.push(']');
                 aus.push_str(&klasse);
@@ -131,27 +133,31 @@ fn glob_als_ausdruck(glob: &str) -> Result<String, String> {
 
 fn erklaeren(fehler: &regex::Error) -> String {
     match fehler {
-        regex::Error::CompiledTooBig(_) => "Der Ausdruck ist zu groß.".into(),
+        regex::Error::CompiledTooBig(_) => t!("Der Ausdruck ist zu groß.").into(),
         regex::Error::Syntax(text) => {
             let letzte = text.lines().rev().find(|z| z.starts_with("error:")).unwrap_or("");
             let grund = letzte.trim_start_matches("error:").trim();
             let deutsch = match grund {
-                g if g.contains("unclosed group") => "Eine runde Klammer „(“ ist nicht geschlossen.",
-                g if g.contains("unopened group") => "Zu einer „)“ fehlt die öffnende Klammer.",
-                g if g.contains("unclosed character class") => "Eine eckige Klammer „[“ ist nicht geschlossen.",
-                g if g.contains("repetition operator missing expression") => "Vor „*“, „+“ oder „?“ fehlt, was wiederholt werden soll.",
-                g if g.contains("incomplete escape") => "Nach „\\“ fehlt ein Zeichen.",
-                g if g.contains("unrecognized escape") => "Diese Folge mit „\\“ gibt es nicht.",
-                g if g.contains("repetition quantifier") || g.contains("decimal") => "Eine Anzahl in „{…}“ stimmt nicht.",
+                g if g.contains("unclosed group") => t!("Eine runde Klammer „(“ ist nicht geschlossen."),
+                g if g.contains("unopened group") => t!("Zu einer „)“ fehlt die öffnende Klammer."),
+                g if g.contains("unclosed character class") => t!("Eine eckige Klammer „[“ ist nicht geschlossen."),
+                g if g.contains("repetition operator missing expression") => {
+                    t!("Vor „*“, „+“ oder „?“ fehlt, was wiederholt werden soll.")
+                }
+                g if g.contains("incomplete escape") => t!("Nach „\\“ fehlt ein Zeichen."),
+                g if g.contains("unrecognized escape") => t!("Diese Folge mit „\\“ gibt es nicht."),
+                g if g.contains("repetition quantifier") || g.contains("decimal") => {
+                    t!("Eine Anzahl in „{…}“ stimmt nicht.")
+                }
                 _ => "",
             };
             if deutsch.is_empty() {
-                format!("Kein gültiger Ausdruck ({grund}).")
+                tf!("Kein gültiger Ausdruck ({grund}).", grund)
             } else {
                 deutsch.into()
             }
         }
-        _ => "Kein gültiger Ausdruck.".into(),
+        _ => t!("Kein gültiger Ausdruck.").into(),
     }
 }
 
