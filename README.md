@@ -8,6 +8,7 @@
 Quick look on the space bar, panes you can split any way you like, search as you type, and undo for everything.</p>
 
 <p align="center">
+  <a href="https://github.com/DerKezorm/nexplorer/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/DerKezorm/nexplorer"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
   <img alt="Desktop: KDE Plasma 6" src="https://img.shields.io/badge/desktop-KDE%20Plasma%206-1d99f3">
   <img alt="Written in Rust and QML" src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Qt%206-b7410e">
@@ -159,11 +160,20 @@ the sidebar and sending documents to [nexpaper](https://github.com/DerKezorm/nex
 
 ## Install
 
-There is no ready-made package yet. nexplorer is built from this repository; the first build takes a few minutes.
-
 ### Arch Linux, CachyOS, EndeavourOS, Manjaro
 
-This makes a proper pacman package, with everything nexplorer needs:
+Download the package from the [latest release](https://github.com/DerKezorm/nexplorer/releases/latest) and install it
+from the folder you saved it to. It brings along everything nexplorer needs:
+
+```sh
+sudo pacman -U ./nexplorer-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+It is for 64-bit PCs (x86_64) and an up-to-date system. To remove it: `sudo pacman -R nexplorer`.
+
+### Build the package yourself
+
+For the newest state of this repository; the first build takes a few minutes:
 
 ```sh
 sudo pacman -S --needed base-devel git
@@ -177,8 +187,6 @@ To update later, in the same folder:
 ```sh
 git checkout PKGBUILD && git pull && makepkg -si
 ```
-
-To remove it: `sudo pacman -R nexplorer`.
 
 ### Other distributions
 

@@ -50,17 +50,31 @@ optdepends=(
 makedepends=(git rust cmake extra-cmake-modules)
 options=(!debug !lto)
 
-# Die Version aus Cargo.toml, dazu die Zahl der Commits: So ist jeder neue Commit ein Update für pacman -Syu.
+# Auf einem Release-Tag die Version aus Cargo.toml, sonst dazu die Zahl der Commits: So ist jeder neue Commit ein
+# Update für pacman -Syu.
 pkgver() {
     cd "$startdir/.."
-    printf '%s.r%s.g%s' "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+    local fassung; fassung="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+    if [ "$(git describe --tags --exact-match 2>/dev/null)" = "v$fassung" ]; then
+        printf '%s' "$fassung"
+        return
+    fi
+    printf '%s.r%s.g%s' "$fassung" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+# Ohne die Ordner des Rechners, auf dem gebaut wird: Sie stünden sonst in den Fehlermeldungen des fertigen Programms.
+# In build() und check() gleich, sonst baut cargo zweimal.
+_flaggen() {
+    local wurzel; wurzel="$(cd "$startdir/.." && pwd)"
+    export RUSTFLAGS="-C opt-level=3 --remap-path-prefix=$HOME=~ --remap-path-prefix=$wurzel=nexplorer"
+    export CFLAGS="${CFLAGS//-march=native/-march=x86-64} -ffile-prefix-map=$HOME=~ -ffile-prefix-map=$wurzel=nexplorer"
+    export CXXFLAGS="${CXXFLAGS//-march=native/-march=x86-64} -ffile-prefix-map=$HOME=~ -ffile-prefix-map=$wurzel=nexplorer"
 }
 
 build() {
     cd "$startdir/.."
     # Für jeden x86-64-Rechner, nicht nur für den, auf dem gebaut wird (makepkg.conf setzt oft -march=native)
-    export CFLAGS="${CFLAGS//-march=native/-march=x86-64}" CXXFLAGS="${CXXFLAGS//-march=native/-march=x86-64}"
-    export RUSTFLAGS="-C opt-level=3"
+    _flaggen
     # Steht unter Hilfe › Über nexplorer
     export NEXPLORER_FASSUNG="$pkgver"
     # Eigener Zielordner, damit der Bau fürs Paket den der Entwicklung nicht jedes Mal neu anstößt
@@ -69,7 +83,7 @@ build() {
 
 check() {
     cd "$startdir/.."
-    export RUSTFLAGS="-C opt-level=3"
+    _flaggen
     CARGO_TARGET_DIR="$startdir/../target/paket" cargo test --release --locked -p nex-core
 }
 
