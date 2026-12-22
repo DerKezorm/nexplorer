@@ -1,0 +1,27 @@
+[package]
+name = "nexplorer"
+description = "Dateimanager für KDE Plasma: Rust-Kern, Qt/QML-Oberfläche"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+nex-core = { path = "../nex-core" }
+cxx = "1.0.95"
+cxx-qt = "0.10"
+cxx-qt-lib = { version = "0.10", features = ["qt_full"] }
+cxx-qt-lib-extras = "0.10"
+serde = "1"
+serde_json = "1"
+dirs = "7"
+zbus = "6.7.0"
+sha2 = "0.11"
+ureq = { version = "3.6.0", default-features = false, features = ["rustls", "platform-verifier", "json"] }
+
+[build-dependencies]
+cxx-qt-build = "0.10"
+
+[dev-dependencies]
+tempfile = "3"

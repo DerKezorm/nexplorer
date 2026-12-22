@@ -1,0 +1,706 @@
+//! Netzlaufwerke für QML: die eingerichteten Verbindungen (gespeichert in `~/.config/nexplorer/netzlaufwerke.json`,
+//! Passwörter im Schlüsselbund über `secret-tool`), Verbinden über kio-fuse, Suchen im Netz über Avahi. Ein Objekt für
+//! alle Fenster, damit überall derselbe Zustand gilt. Alles, was ins Netz geht, läuft in eigenen Threads.
+
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+use nex_core::netz::{self, Art, Verbindung};
+use serde_json::{json, Value};
+
+#[cxx_qt::bridge]
+pub mod qobject {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qml_singleton]
+        /// Zählt hoch, wenn sich Verbindungen oder ihr Zustand ändern; QML hängt seine Listen daran
+        #[qproperty(i32, stand)]
+        /// Die Suche im Netz läuft
+        #[qproperty(bool, sucht)]
+        type Netzwerk = super::NetzwerkRust;
+    }
+
+    impl cxx_qt::Threading for Netzwerk {}
+
+    #[auto_cxx_name]
+    extern "RustQt" {
+        /// Eingerichtete Verbindungen und vom System eingehängte Laufwerke als JSON-Liste: id, name, adresse, art,
+        /// symbol, zustand (getrennt, verbindet, verbunden, fehler), pfad (lokal, wenn bekannt), fehler, system
+        #[qinvokable]
+        fn liste(self: &Netzwerk) -> QString;
+
+        /// Wo die Laufwerke lokal liegen, als JSON-Liste mit pfad und name, längste Pfade zuerst (für die Pfadleiste)
+        #[qinvokable]
+        fn wurzeln(self: &Netzwerk) -> QString;
+
+        /// Der Ordner mit den Verweisen auf iPhone und iPad, mit / am Ende; leer, wenn es keinen geben kann
+        #[qinvokable]
+        fn geraeteordner(self: &Netzwerk) -> QString;
+
+        /// Angaben einer Verbindung als JSON (art, server, port, ordner, benutzer, name)
+        #[qinvokable]
+        fn angaben(self: &Netzwerk, id: &QString) -> QString;
+
+        /// Prüft Angaben: JSON mit adresse (ohne Passwort) und fehler
+        #[qinvokable]
+        fn vorschau(self: &Netzwerk, angaben: &QString) -> QString;
+
+        /// Angaben aus einer eingefügten Adresse wie smb://nas/Fotos, sonst leer
+        #[qinvokable]
+        fn aus_adresse(self: &Netzwerk, text: &QString) -> QString;
+
+        /// Legt eine Verbindung an oder ändert sie (mit id). JSON mit id oder fehler.
+        #[qinvokable]
+        fn speichern(self: Pin<&mut Netzwerk>, angaben: &QString) -> QString;
+
+        /// Entfernt eine Verbindung samt gemerktem Passwort
+        #[qinvokable]
+        fn entfernen(self: Pin<&mut Netzwerk>, id: &QString);
+
+        /// Hängt eine Verbindung ein. Ohne Passwort zuerst mit dem aus dem Schlüsselbund. Antwort über verbunden,
+        /// anmelden oder fehlgeschlagen.
+        #[qinvokable]
+        fn verbinden(self: Pin<&mut Netzwerk>, id: &QString, passwort: &QString, merken: bool);
+
+        /// Sucht Geräte im Netz, die SMB, SFTP oder WebDAV anbieten; Antwort über gefunden
+        #[qinvokable]
+        fn suchen(self: Pin<&mut Netzwerk>);
+
+        /// Liegt dieser Pfad im Netz? Fasst ihn nicht an.
+        #[qinvokable]
+        fn ist_netz(self: &Netzwerk, pfad: &QString) -> bool;
+
+        /// Was „Netzwerk“ außer gefundenen Servern zeigt, soweit das System es kann: JSON-Liste mit id, name, text,
+        /// symbol und adresse (eine KIO-Adresse für kio-fuse wie `smb:/`)
+        #[qinvokable]
+        fn quellen(self: &Netzwerk) -> QString;
+
+        /// Sucht erreichbare Geräte von KDE Connect; Antwort über geraete
+        #[qinvokable]
+        fn geraete_suchen(self: Pin<&mut Netzwerk>);
+
+        /// Hängt eine KIO-Adresse über kio-fuse ein; Antwort über verbunden oder fehlgeschlagen, mit der Adresse als id
+        #[qinvokable]
+        fn adresse_oeffnen(self: Pin<&mut Netzwerk>, adresse: &QString);
+
+        /// Hängt ein Gerät von KDE Connect ein (dessen eigenes sshfs); Antwort über verbunden oder fehlgeschlagen mit
+        /// der id `kdeconnect:<gerät>`
+        #[qinvokable]
+        fn geraet_oeffnen(self: Pin<&mut Netzwerk>, id: &QString);
+
+        #[qsignal]
+        fn verbunden(self: Pin<&mut Netzwerk>, id: QString, pfad: QString);
+        /// Ein Passwort fehlt oder passt nicht; `hinweis` sagt, was war
+        #[qsignal]
+        fn anmelden(self: Pin<&mut Netzwerk>, id: QString, hinweis: QString);
+        #[qsignal]
+        fn fehlgeschlagen(self: Pin<&mut Netzwerk>, id: QString, text: QString);
+        /// Funde der Suche als JSON-Liste mit name, art, server, port, ordner
+        #[qsignal]
+        fn gefunden(self: Pin<&mut Netzwerk>, funde: QString);
+        /// Erreichbare Geräte von KDE Connect als JSON-Liste mit id und name
+        #[qsignal]
+        fn geraete(self: Pin<&mut Netzwerk>, liste: QString);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Zustand {
+    Getrennt,
+    Verbindet,
+    Verbunden,
+    Fehler,
+}
+
+pub struct NetzwerkRust {
+    stand: i32,
+    sucht: bool,
+    verbindungen: Vec<Verbindung>,
+    zustand: HashMap<String, (Zustand, String)>,
+    lokal: HashMap<String, PathBuf>,
+}
+
+impl Default for NetzwerkRust {
+    fn default() -> Self {
+        Self { stand: 0, sucht: false, verbindungen: laden(), zustand: HashMap::new(), lokal: HashMap::new() }
+    }
+}
+
+// ---- Speichern ----
+
+fn zu_json(v: &Verbindung) -> Value {
+    json!({ "id": v.id, "name": v.name, "art": v.art.schema(), "server": v.server, "port": v.port,
+            "ordner": v.ordner, "benutzer": v.benutzer })
+}
+
+fn aus_json(w: &Value) -> Option<Verbindung> {
+    let text = |k: &str| w.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let port = match w.get("port") {
+        Some(Value::Number(n)) => n.as_u64().and_then(|p| u16::try_from(p).ok()),
+        Some(Value::String(s)) => s.trim().parse().ok(),
+        _ => None,
+    }
+    .filter(|&p| p > 0);
+    Some(Verbindung {
+        id: text("id"),
+        name: text("name"),
+        art: Art::aus_schema(&text("art"))?,
+        server: text("server"),
+        port,
+        ordner: text("ordner"),
+        benutzer: text("benutzer"),
+    })
+}
+
+fn laden() -> Vec<Verbindung> {
+    let Some(datei) = netz::speicherort() else { return Vec::new() };
+    let Ok(text) = std::fs::read_to_string(datei) else { return Vec::new() };
+    let Ok(Value::Array(liste)) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+    liste.iter().filter_map(aus_json).collect()
+}
+
+fn sichern(verbindungen: &[Verbindung]) -> Result<(), String> {
+    let datei = netz::speicherort().ok_or("Kein Ordner für Einstellungen gefunden.")?;
+    if let Some(ordner) = datei.parent() {
+        std::fs::create_dir_all(ordner).map_err(|e| e.to_string())?;
+    }
+    let text = serde_json::to_string_pretty(&verbindungen.iter().map(zu_json).collect::<Vec<_>>()).unwrap_or_default();
+    std::fs::write(datei, text + "\n").map_err(|e| format!("Konnte die Netzlaufwerke nicht speichern: {e}"))
+}
+
+// ---- Schlüsselbund (Secret Service über secret-tool; das Passwort geht nur über stdin und stdout) ----
+
+pub(crate) mod schluessel {
+    use super::*;
+
+    const ANWENDUNG: &str = "nexplorer";
+
+    fn befehl(teile: &[&str]) -> Command {
+        let mut c = Command::new("secret-tool");
+        c.args(teile).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        c
+    }
+
+    pub fn holen(adresse: &str) -> Option<String> {
+        let aus = befehl(&["lookup", "anwendung", ANWENDUNG, "adresse", adresse]).output().ok()?;
+        let pw = String::from_utf8(aus.stdout).ok()?;
+        (aus.status.success() && !pw.is_empty()).then_some(pw)
+    }
+
+    pub fn merken(adresse: &str, name: &str, passwort: &str) -> bool {
+        let label = format!("nexplorer: {name}");
+        let Ok(mut kind) = befehl(&["store", "--label", &label, "anwendung", ANWENDUNG, "adresse", adresse]).spawn()
+        else {
+            return false;
+        };
+        if let Some(mut ein) = kind.stdin.take() {
+            let _ = ein.write_all(passwort.as_bytes());
+        }
+        kind.wait().map(|s| s.success()).unwrap_or(false)
+    }
+
+    pub fn vergessen(adresse: &str) {
+        let _ = befehl(&["clear", "anwendung", ANWENDUNG, "adresse", adresse]).status();
+    }
+}
+
+// ---- Einhängen ----
+
+pub(crate) enum Fehlschlag {
+    /// Server antwortet nicht: kein Passwort hilft
+    Unerreichbar(String),
+    /// Erreichbar, aber kio-fuse hat es nicht eingehängt: meist Anmeldung, manchmal ein falscher Ordner
+    Abgelehnt(String),
+    /// kio-fuse fehlt oder läuft nicht
+    Fehlt(String),
+}
+
+/// Antwortet der Server überhaupt? kio-fuse meldet sonst bei allem nur „nicht gefunden“.
+fn erreichbar(v: &Verbindung) -> Result<(), String> {
+    let port = v.port.unwrap_or(v.art.standardport());
+    let ziele: Vec<_> = (v.server.as_str(), port)
+        .to_socket_addrs()
+        .map_err(|_| format!("Den Server „{}“ gibt es im Netz nicht (Name unbekannt).", v.server))?
+        .collect();
+    for ziel in &ziele {
+        if TcpStream::connect_timeout(ziel, Duration::from_secs(4)).is_ok() {
+            return Ok(());
+        }
+    }
+    Err(format!("„{}“ antwortet nicht (Port {port}). Ist der Server an und im selben Netz?", v.server))
+}
+
+fn einhaengen(v: &Verbindung, passwort: Option<&str>) -> Result<PathBuf, Fehlschlag> {
+    erreichbar(v).map_err(Fehlschlag::Unerreichbar)?;
+    let adresse = v.adresse_zum_einhaengen(passwort).ok_or(Fehlschlag::Abgelehnt("Ungültige Adresse.".into()))?;
+    kio_fuse(&adresse, passwort, FRIST)
+}
+
+/// So lange darf kio-fuse zum Einhängen brauchen; ein hängender Server hielte sonst alles auf
+const FRIST: Duration = Duration::from_secs(40);
+
+/// Ist kio-fuse installiert? Es startet erst, wenn jemand es über D-Bus ruft.
+pub(crate) fn kio_fuse_da() -> bool {
+    let orte = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
+    let mut alle = orte.split(':').filter(|o| !o.is_empty()).chain(["/usr/local/share", "/usr/share"]);
+    alle.any(|o| std::path::Path::new(o).join("dbus-1/services/org.kde.KIOFuse.service").exists())
+}
+
+/// Lässt kio-fuse eine KIO-Adresse einhängen und gibt zurück, wo sie lokal liegt
+pub(crate) fn kio_fuse(adresse: &str, passwort: Option<&str>, frist: Duration) -> Result<PathBuf, Fehlschlag> {
+    let antwort = zbus::block_on(async {
+        let bus = zbus::connection::Builder::session().method_timeout(frist).build().await?;
+        bus.call_method(
+            Some("org.kde.KIOFuse"),
+            "/org/kde/KIOFuse",
+            Some("org.kde.KIOFuse.VFS"),
+            "mountUrl",
+            &(adresse,),
+        )
+        .await
+    });
+    match antwort {
+        Ok(nachricht) => nachricht
+            .body()
+            .deserialize::<String>()
+            .map(PathBuf::from)
+            .map_err(|e| Fehlschlag::Abgelehnt(e.to_string())),
+        Err(zbus::Error::MethodError(name, text, _)) if name.as_str().contains("ServiceUnknown") => {
+            let _ = text;
+            Err(Fehlschlag::Fehlt(
+                "Zum Einhängen braucht nexplorer kio-fuse (Paket „kio-fuse“, dazu „kio-extras“).".into(),
+            ))
+        }
+        Err(zbus::Error::MethodError(_, text, _)) => {
+            // „KIOFuse failed to mount <adresse>: <grund>“; die Adresse kann das Passwort enthalten
+            let text = text.unwrap_or_default();
+            let grund = text.rsplit(": ").next().unwrap_or("").to_string();
+            Err(Fehlschlag::Abgelehnt(match passwort {
+                Some(pw) if !pw.is_empty() => grund.replace(pw, "…"),
+                _ => grund,
+            }))
+        }
+        Err(zbus::Error::InputOutput(e)) if e.kind() == std::io::ErrorKind::TimedOut => {
+            Err(Fehlschlag::Unerreichbar("Es kam keine Antwort. Versuch es noch einmal; hilft das nicht, melde dich ab und wieder an.".into()))
+        }
+        Err(e) => Err(Fehlschlag::Fehlt(e.to_string())),
+    }
+}
+
+// ---- Netzwerk durchstöbern ----
+
+/// Was KIO außer Servern im Netz anbietet, wie Dolphins „Netzwerk“ (remote:/): id, Name, Erklärung, Symbol, Adresse,
+/// und welche KIO-Erweiterung es braucht (ohne sie fehlt die Kachel). Nicht dabei, weil kio-fuse es nicht einhängt: MTP
+/// (abgelehnt, „does not support mounting of URLs with a scheme of mtp“) und die Übersicht von Bluetooth („Not a
+/// directory“). iPhone und iPad gehen über src/apfel.rs.
+const QUELLEN: [(&str, &str, &str, &str, &str, &str); 1] = [
+    ("smb", "Freigegebene Ordner", "Windows- und Samba-Freigaben im Netz", "folder-tree", "smb:/", "smb"),
+];
+
+/// Ist eine KIO-Erweiterung installiert? Gesucht wird, wo Qt 6 auf den üblichen Systemen seine Erweiterungen hat.
+pub(crate) fn kio_vorhanden(name: &str) -> bool {
+    let mut orte: Vec<PathBuf> = std::env::var("QT_PLUGIN_PATH")
+        .unwrap_or_default()
+        .split(':')
+        .filter(|p| !p.is_empty())
+        .map(PathBuf::from)
+        .collect();
+    for o in ["/usr/lib/qt6/plugins", "/usr/lib64/qt6/plugins", "/usr/lib/x86_64-linux-gnu/qt6/plugins",
+              "/usr/lib/aarch64-linux-gnu/qt6/plugins"] {
+        orte.push(PathBuf::from(o));
+    }
+    orte.iter().any(|o| o.join(format!("kf6/kio/{name}.so")).exists())
+}
+
+/// `kdeconnect-cli -a --id-name-only`: je Zeile „<id> <name>“
+fn kdeconnect_geraete() -> Vec<Value> {
+    let mut b = Command::new("kdeconnect-cli");
+    b.args(["-a", "--id-name-only"]);
+    ausgabe_mit_frist(b, Duration::from_secs(4))
+        .lines()
+        .filter_map(|z| z.split_once(' '))
+        .filter(|(id, _)| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+        .map(|(id, name)| json!({ "id": id, "name": name.trim() }))
+        .collect()
+}
+
+/// KDE Connect hängt das Telefon selbst ein (sshfs); `mountAndWait` wartet darauf, `mountPoint` sagt, wo
+fn kdeconnect_einhaengen(id: &str) -> Result<PathBuf, String> {
+    let pfad = format!("/modules/kdeconnect/devices/{id}/sftp");
+    let rufen = |methode: &'static str| {
+        let pfad = pfad.clone();
+        zbus::block_on(async move {
+            let bus = zbus::Connection::session().await?;
+            bus.call_method(Some("org.kde.kdeconnect"), pfad.as_str(), Some("org.kde.kdeconnect.device.sftp"), methode, &())
+                .await
+        })
+    };
+    let fehler = |e: zbus::Error| match e {
+        zbus::Error::MethodError(name, _, _) if name.as_str().contains("UnknownObject") || name.as_str().contains("UnknownMethod") => {
+            "Auf dem Gerät ist „Dateisystem durchsuchen“ in KDE Connect aus, oder es ist nicht mehr erreichbar.".to_string()
+        }
+        zbus::Error::MethodError(name, _, _) if name.as_str().contains("ServiceUnknown") => {
+            "KDE Connect läuft nicht.".to_string()
+        }
+        e => e.to_string(),
+    };
+    let ok: bool = rufen("mountAndWait").map_err(fehler)?.body().deserialize().unwrap_or(false);
+    if !ok {
+        let grund: String = rufen("getMountError").ok().and_then(|n| n.body().deserialize().ok()).unwrap_or_default();
+        return Err(if grund.is_empty() { "KDE Connect konnte das Gerät nicht einhängen.".into() } else { grund });
+    }
+    let wo: String = rufen("mountPoint").map_err(fehler)?.body().deserialize().map_err(|e| e.to_string())?;
+    if wo.is_empty() {
+        return Err("KDE Connect sagt nicht, wo das Gerät liegt.".into());
+    }
+    Ok(PathBuf::from(wo))
+}
+
+// ---- Suchen ----
+
+/// Ein Befehl mit Zeitlimit; was er bis dahin ausgegeben hat
+fn ausgabe_mit_frist(mut befehl: Command, frist: Duration) -> String {
+    let Ok(mut kind) = befehl.stdout(Stdio::piped()).stderr(Stdio::null()).stdin(Stdio::null()).spawn() else {
+        return String::new();
+    };
+    let mut aus = kind.stdout.take();
+    let leser = thread::spawn(move || {
+        let mut text = String::new();
+        if let Some(a) = aus.as_mut() {
+            let _ = a.read_to_string(&mut text);
+        }
+        text
+    });
+    let beginn = Instant::now();
+    while beginn.elapsed() < frist {
+        if let Ok(Some(_)) = kind.try_wait() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    let _ = kind.kill();
+    let _ = kind.wait();
+    leser.join().unwrap_or_default()
+}
+
+fn suche() -> Vec<netz::Fund> {
+    let faeden: Vec<_> = netz::DIENSTE
+        .iter()
+        .map(|dienst| {
+            thread::spawn(move || {
+                let mut b = Command::new("avahi-browse");
+                b.args(["-p", "-t", "-r", dienst]);
+                ausgabe_mit_frist(b, Duration::from_secs(5))
+            })
+        })
+        .collect();
+    let text: String = faeden.into_iter().filter_map(|f| f.join().ok()).collect::<Vec<_>>().join("\n");
+    netz::funde_lesen(&text)
+}
+
+// ---- Für QML ----
+
+fn qs(s: &str) -> QString {
+    QString::from(s)
+}
+
+fn zustand_text(z: Zustand) -> &'static str {
+    match z {
+        Zustand::Getrennt => "getrennt",
+        Zustand::Verbindet => "verbindet",
+        Zustand::Verbunden => "verbunden",
+        Zustand::Fehler => "fehler",
+    }
+}
+
+fn symbol(art: Art) -> &'static str {
+    match art {
+        Art::Smb | Art::Sftp => "server",
+        Art::Webdav | Art::Webdavs => "cloud",
+    }
+}
+
+impl NetzwerkRust {
+    fn finden(&self, id: &str) -> Option<&Verbindung> {
+        self.verbindungen.iter().find(|v| v.id == id)
+    }
+
+    /// Wo die Verbindung lokal liegt: wie zuletzt eingehängt, sonst wie kio-fuse sie einhängen würde
+    fn lokaler_pfad(&self, v: &Verbindung, kio: Option<&PathBuf>) -> Option<PathBuf> {
+        self.lokal.get(&v.id).cloned().or_else(|| kio.map(|w| v.lokal(w)))
+    }
+}
+
+impl qobject::Netzwerk {
+    fn geaendert(mut self: Pin<&mut Self>) {
+        let n = self.stand + 1;
+        self.as_mut().set_stand(n);
+    }
+
+    fn zustand_setzen(mut self: Pin<&mut Self>, id: &str, z: Zustand, fehler: String) {
+        self.as_mut().rust_mut().zustand.insert(id.to_string(), (z, fehler));
+        self.geaendert();
+    }
+
+    pub fn liste(&self) -> QString {
+        let mut liste: Vec<Value> = self
+            .verbindungen
+            .iter()
+            .map(|v| {
+                let (z, fehler) = self.zustand.get(&v.id).cloned().unwrap_or((Zustand::Getrennt, String::new()));
+                // Auch nach einem Fehler: dann steht man womöglich noch drin
+                let pfad = self.lokal.get(&v.id).cloned();
+                json!({ "id": v.id, "name": v.name, "adresse": v.adresse().map(String::from).unwrap_or_default(),
+                        "art": v.art.schema(), "symbol": symbol(v.art), "zustand": zustand_text(z),
+                        "pfad": pfad.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+                        "fehler": fehler, "system": false })
+            })
+            .collect();
+        let system = netz::system_laufwerke();
+        // Mit gemerkten Dateinamen bleibt ein ausgehängtes in der Liste: Suchen geht dort trotzdem
+        let da: Vec<PathBuf> = system.iter().map(|e| e.ziel.clone()).collect();
+        for (id, name) in crate::namen::fehlende(&da) {
+            liste.push(json!({ "id": id, "name": name, "adresse": "Nicht eingehängt. Suchen geht trotzdem.", "art": "",
+                               "symbol": "network", "zustand": "getrennt", "pfad": "", "fehler": "", "system": true }));
+        }
+        for e in system {
+            let name = e.ziel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| e.quelle.clone());
+            let pfad = e.ziel.to_string_lossy().into_owned();
+            liste.push(json!({ "id": format!("system:{pfad}"), "name": name, "adresse": e.quelle, "art": e.typ,
+                               "symbol": "network", "zustand": "verbunden", "pfad": pfad, "fehler": "",
+                               "system": true }));
+        }
+        qs(&Value::from(liste).to_string())
+    }
+
+    pub fn wurzeln(&self) -> QString {
+        let kio = netz::kio_fuse_wurzel();
+        let mut liste: Vec<(String, String)> = self
+            .verbindungen
+            .iter()
+            .filter_map(|v| self.lokaler_pfad(v, kio.as_ref()).map(|p| (p.to_string_lossy().into_owned(), v.name.clone())))
+            .collect();
+        for e in netz::system_laufwerke() {
+            let name = e.ziel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            liste.push((e.ziel.to_string_lossy().into_owned(), name));
+        }
+        // Getrennt, aber mit gemerkten Namen durchsuchbar: Auch dann steht dort der Name statt des langen Pfads
+        for (pfad, name) in crate::namen::orte() {
+            if !liste.iter().any(|(p, _)| *p == pfad) {
+                liste.push((pfad, name));
+            }
+        }
+        liste.sort_by_key(|(p, _)| std::cmp::Reverse(p.len()));
+        let werte: Vec<Value> = liste.into_iter().map(|(pfad, name)| json!({ "pfad": pfad, "name": name })).collect();
+        qs(&Value::from(werte).to_string())
+    }
+
+    pub fn geraeteordner(&self) -> QString {
+        nex_core::apfel::ablage().map(|a| qs(&format!("{}/", a.display()))).unwrap_or_default()
+    }
+
+    pub fn angaben(&self, id: &QString) -> QString {
+        self.finden(&id.to_string()).map(|v| qs(&zu_json(v).to_string())).unwrap_or_default()
+    }
+
+    pub fn vorschau(&self, angaben: &QString) -> QString {
+        let ergebnis = serde_json::from_str::<Value>(&angaben.to_string())
+            .ok()
+            .and_then(|w| aus_json(&w))
+            .ok_or_else(|| "Unbekannte Art.".to_string())
+            .and_then(Verbindung::bereinigt);
+        let antwort = match ergebnis {
+            Ok(v) => json!({ "adresse": v.adresse().map(String::from).unwrap_or_default(), "name": v.name, "fehler": "" }),
+            Err(f) => json!({ "adresse": "", "name": "", "fehler": f }),
+        };
+        qs(&antwort.to_string())
+    }
+
+    pub fn aus_adresse(&self, text: &QString) -> QString {
+        Verbindung::aus_adresse(&text.to_string()).map(|v| qs(&zu_json(&v).to_string())).unwrap_or_default()
+    }
+
+    pub fn speichern(mut self: Pin<&mut Self>, angaben: &QString) -> QString {
+        let Some(neu) = serde_json::from_str::<Value>(&angaben.to_string()).ok().and_then(|w| aus_json(&w)) else {
+            return qs(&json!({ "fehler": "Unbekannte Art." }).to_string());
+        };
+        let mut neu = match neu.bereinigt() {
+            Ok(v) => v,
+            Err(f) => return qs(&json!({ "fehler": f }).to_string()),
+        };
+        let mut liste = self.verbindungen.clone();
+        let mut woanders = false;
+        if let Some(alt) = liste.iter_mut().find(|v| !neu.id.is_empty() && v.id == neu.id) {
+            // Neue Adresse: das gemerkte Passwort gehört zur alten
+            if alt.adresse() != neu.adresse() {
+                woanders = true;
+                if let Some(a) = alt.adresse() {
+                    let a = a.to_string();
+                    thread::spawn(move || schluessel::vergessen(&a));
+                }
+                self.as_mut().rust_mut().lokal.remove(&neu.id);
+                self.as_mut().rust_mut().zustand.remove(&neu.id);
+            }
+            *alt = neu.clone();
+        } else {
+            let jetzt = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+            neu.id = format!("{:x}", jetzt.as_millis());
+            liste.push(neu.clone());
+        }
+        if let Err(f) = sichern(&liste) {
+            return qs(&json!({ "fehler": f }).to_string());
+        }
+        self.as_mut().rust_mut().verbindungen = liste;
+        crate::namen::geaendert(&neu.id, &neu.name, woanders);
+        self.geaendert();
+        qs(&json!({ "id": neu.id }).to_string())
+    }
+
+    pub fn entfernen(mut self: Pin<&mut Self>, id: &QString) {
+        let id = id.to_string();
+        let Some(v) = self.finden(&id).cloned() else { return };
+        let liste: Vec<Verbindung> = self.verbindungen.iter().filter(|x| x.id != id).cloned().collect();
+        if sichern(&liste).is_err() {
+            return;
+        }
+        crate::namen::ausschalten(&id);
+        if let Some(a) = v.adresse() {
+            let a = a.to_string();
+            thread::spawn(move || schluessel::vergessen(&a));
+        }
+        let mut r = self.as_mut().rust_mut();
+        r.verbindungen = liste;
+        r.zustand.remove(&id);
+        r.lokal.remove(&id);
+        self.geaendert();
+    }
+
+    pub fn verbinden(mut self: Pin<&mut Self>, id: &QString, passwort: &QString, merken: bool) {
+        let id = id.to_string();
+        let Some(v) = self.finden(&id).cloned() else { return };
+        if self.zustand.get(&id).map(|(z, _)| *z) == Some(Zustand::Verbindet) {
+            return;
+        }
+        self.as_mut().zustand_setzen(&id, Zustand::Verbindet, String::new());
+        let eingegeben = passwort.to_string();
+        let faden = self.qt_thread();
+        thread::spawn(move || {
+            let adresse = v.adresse().map(String::from).unwrap_or_default();
+            let gemerkt = if eingegeben.is_empty() { schluessel::holen(&adresse) } else { None };
+            let passwort = if eingegeben.is_empty() { gemerkt.clone() } else { Some(eingegeben.clone()) };
+            let ergebnis = einhaengen(&v, passwort.as_deref());
+            if ergebnis.is_ok() && merken && !eingegeben.is_empty() {
+                schluessel::merken(&adresse, &v.name, &eingegeben);
+            }
+            let _ = faden.queue(move |mut n: Pin<&mut qobject::Netzwerk>| {
+                let id_q = qs(&v.id);
+                match ergebnis {
+                    Ok(pfad) => {
+                        crate::namen::verbunden(&v.id, &pfad);
+                        n.as_mut().rust_mut().lokal.insert(v.id.clone(), pfad.clone());
+                        n.as_mut().zustand_setzen(&v.id, Zustand::Verbunden, String::new());
+                        n.verbunden(id_q, qs(&pfad.to_string_lossy()));
+                    }
+                    Err(Fehlschlag::Abgelehnt(grund)) => {
+                        n.as_mut().zustand_setzen(&v.id, Zustand::Getrennt, String::new());
+                        let hinweis = if passwort.is_none() {
+                            String::new()
+                        } else if gemerkt.is_some() {
+                            "Das gemerkte Passwort passt nicht mehr.".to_string()
+                        } else {
+                            format!("Das hat nicht geklappt ({grund}). Stimmen Benutzer, Passwort und Ordner?")
+                        };
+                        n.anmelden(id_q, qs(&hinweis));
+                    }
+                    Err(Fehlschlag::Unerreichbar(text) | Fehlschlag::Fehlt(text)) => {
+                        n.as_mut().zustand_setzen(&v.id, Zustand::Fehler, text.clone());
+                        n.fehlgeschlagen(id_q, qs(&text));
+                    }
+                }
+            });
+        });
+    }
+
+    pub fn suchen(mut self: Pin<&mut Self>) {
+        if self.sucht {
+            return;
+        }
+        self.as_mut().set_sucht(true);
+        let faden = self.qt_thread();
+        thread::spawn(move || {
+            let funde: Vec<Value> = suche()
+                .into_iter()
+                .map(|f| json!({ "name": f.name, "art": f.art.schema(), "server": f.server, "port": f.port, "ordner": f.ordner }))
+                .collect();
+            let _ = faden.queue(move |mut n: Pin<&mut qobject::Netzwerk>| {
+                n.as_mut().set_sucht(false);
+                n.gefunden(qs(&Value::from(funde).to_string()));
+            });
+        });
+    }
+
+    pub fn ist_netz(&self, pfad: &QString) -> bool {
+        netz::ist_netz(std::path::Path::new(&pfad.to_string()))
+    }
+
+    pub fn quellen(&self) -> QString {
+        let liste: Vec<Value> = QUELLEN
+            .iter()
+            .filter(|q| kio_vorhanden(q.5))
+            .map(|(id, name, text, symbol, adresse, _)| {
+                json!({ "id": id, "name": name, "text": text, "symbol": symbol, "adresse": adresse })
+            })
+            .collect();
+        qs(&Value::from(liste).to_string())
+    }
+
+    pub fn geraete_suchen(self: Pin<&mut Self>) {
+        let faden = self.qt_thread();
+        thread::spawn(move || {
+            let liste = Value::from(kdeconnect_geraete()).to_string();
+            let _ = faden.queue(move |n: Pin<&mut qobject::Netzwerk>| n.geraete(qs(&liste)));
+        });
+    }
+
+    pub fn adresse_oeffnen(self: Pin<&mut Self>, adresse: &QString) {
+        let adresse = adresse.to_string();
+        let faden = self.qt_thread();
+        thread::spawn(move || {
+            let ergebnis = kio_fuse(&adresse, None, FRIST);
+            let _ = faden.queue(move |n: Pin<&mut qobject::Netzwerk>| match ergebnis {
+                Ok(pfad) => n.verbunden(qs(&adresse), qs(&pfad.to_string_lossy())),
+                Err(Fehlschlag::Fehlt(t) | Fehlschlag::Abgelehnt(t) | Fehlschlag::Unerreichbar(t)) => {
+                    let t = if t.is_empty() { format!("„{adresse}“ ließ sich nicht öffnen.") } else { t };
+                    n.fehlgeschlagen(qs(&adresse), qs(&t))
+                }
+            });
+        });
+    }
+
+    pub fn geraet_oeffnen(self: Pin<&mut Self>, id: &QString) {
+        let id = id.to_string();
+        let faden = self.qt_thread();
+        thread::spawn(move || {
+            let ergebnis = kdeconnect_einhaengen(&id);
+            let schluessel = format!("kdeconnect:{id}");
+            let _ = faden.queue(move |n: Pin<&mut qobject::Netzwerk>| match ergebnis {
+                Ok(pfad) => n.verbunden(qs(&schluessel), qs(&pfad.to_string_lossy())),
+                Err(t) => n.fehlgeschlagen(qs(&schluessel), qs(&t)),
+            });
+        });
+    }
+}

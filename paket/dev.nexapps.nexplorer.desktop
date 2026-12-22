@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=nexplorer
+GenericName=Dateiverwaltung
+Comment=Dateien und Ordner verwalten
+Exec=nexplorer %u
+Icon=dev.nexapps.nexplorer
+Terminal=false
+Categories=Qt;KDE;System;FileTools;FileManager;
+MimeType=inode/directory;x-scheme-handler/nextrans;x-scheme-handler/nexpaper;
+StartupNotify=true
+StartupWMClass=nexplorer
+X-GNOME-UsesNotifications=true
+Keywords=Dateien;Ordner;Explorer;Dateimanager;

@@ -1,0 +1,23 @@
+[package]
+name = "nex-core"
+description = "Kern von nexplorer: Ordner lesen, sortieren, beobachten. Ohne Oberfläche."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+dirs = "7"
+exif = { package = "kamadak-exif", version = "0.6" }
+libc = "0.2.191"
+notify = "8"
+percent-encoding = "2.3.2"
+regex = { version = "1.13", default-features = false, features = ["std", "unicode", "perf"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"

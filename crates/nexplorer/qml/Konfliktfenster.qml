@@ -1,0 +1,289 @@
+// Rückfrage, wenn es am Ziel schon einen Eintrag mit dem Namen gibt: ersetzen, zusammenführen, beide behalten,
+// überspringen oder abbrechen. Eine für alle Fenster; sie erscheint über dem Fenster, das den Auftrag gab, und
+// bleibt auch ohne Fenster, damit ein Auftrag nach dem Schließen nicht für immer wartet.
+
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import dev.nexapps.nexplorer
+
+Window {
+    id: dialog
+
+    required property QtObject app
+
+    readonly property int nummer: Auftragsliste.frageNummer
+    readonly property bool ordner: Auftragsliste.frageBeideOrdner
+    // Das Fenster (oder der Öffnen- und Speichern-Dialog), das den Auftrag gab, wenn es noch offen ist
+    readonly property var besitzer: app.fenster.concat(app.dialoge).find(f => f.gehoert(Auftragsliste.frageFenster)) || null
+
+    // 0 ersetzen, 1 zusammenführen, 2 beide behalten, 3 überspringen, 4 abbrechen; Regeln für alle weiteren Dateien:
+    // 5 neuere behalten, 6 größere behalten, 7 gleiche überspringen
+    function antworten(entscheidung) {
+        Auftragsliste.antworten(nummer, entscheidung, fuerAlle.visible && fuerAlle.checked)
+    }
+
+    title: ordner ? "Ordner gibt es schon" : "Datei gibt es schon"
+    flags: Qt.Dialog
+    modality: Qt.WindowModal
+    transientParent: besitzer
+    visible: nummer > 0
+    color: Kirigami.Theme.backgroundColor
+    // Feste Größe nach dem Inhalt; die Grenzen lesen nicht width/height selbst, sonst gibt es eine Bindungsschleife
+    readonly property real breite: Kirigami.Units.gridUnit * 32
+    readonly property real hoehe: inhalt.implicitHeight + 2 * Kirigami.Units.gridUnit
+    width: breite
+    height: hoehe
+    minimumWidth: breite
+    maximumWidth: breite
+    minimumHeight: hoehe
+    maximumHeight: hoehe
+
+    onNummerChanged: {
+        fuerAlle.checked = false
+        if (nummer > 0) {
+            requestActivate()
+            bereitmachen()
+        }
+    }
+    // Das Fenster geht von selbst auf, oft mitten im Tippen. Darum gilt am Anfang der Knopf, der nichts kostet: „Beide
+    // behalten“ (nicht „Überspringen“, sonst fehlte die Datei am Ziel, ohne dass es jemand merkt), bei Ordnern
+    // „Zusammenführen“, das wegen jeder Datei wieder fragt. Und Tasten zählen erst einen Augenblick später.
+    readonly property bool gesperrt: sperre.running
+    function bereitmachen() {
+        sperre.restart()
+        ;(ordner ? hauptknopf : beideKnopf).forceActiveFocus()
+    }
+    onActiveChanged: if (active) sperre.restart()
+    Timer {
+        id: sperre
+        interval: 600
+    }
+
+    // Schließen heißt abbrechen; die Frage selbst bestimmt, ob das Fenster da ist
+    onClosing: schliessen => {
+        schliessen.accepted = false
+        antworten(4)
+    }
+
+    function wann(ms) {
+        return ms > 0 ? Qt.locale().toString(new Date(ms), Locale.ShortFormat) : ""
+    }
+
+    function beschreibung(groesse, zeit) {
+        const teile = [groesse < 0 ? "Ordner" : Qt.locale().formattedDataSize(groesse, 1), wann(zeit)]
+        return teile.filter(t => t.length > 0).join(" · ")
+    }
+
+    // Mehr als eine Sekunde Unterschied: Dateisysteme speichern die Zeit unterschiedlich genau
+    readonly property int vergleich: {
+        const d = Auftragsliste.frageQuelleZeit - Auftragsliste.frageZielZeit
+        return Math.abs(d) < 1000 ? 0 : (d > 0 ? 1 : -1)
+    }
+
+    // Eingabe betätigt den Knopf, der den Fokus hat, und nur ihn (von Haus aus täte es nur die Leertaste)
+    component Knopf: QQC2.Button {
+        id: knopf
+        Keys.onPressed: e => {
+            const eingabe = e.key === Qt.Key_Return || e.key === Qt.Key_Enter
+            e.accepted = eingabe || (dialog.gesperrt && e.key === Qt.Key_Space)
+            if (eingabe && !e.isAutoRepeat && !dialog.gesperrt)
+                knopf.clicked()
+        }
+    }
+
+    ColumnLayout {
+        id: inhalt
+        x: Kirigami.Units.gridUnit
+        y: Kirigami.Units.gridUnit
+        width: dialog.breite - 2 * Kirigami.Units.gridUnit
+        spacing: Kirigami.Units.largeSpacing
+
+        Keys.onEscapePressed: if (!dialog.gesperrt) dialog.antworten(4)
+
+        Kirigami.Heading {
+            Layout.fillWidth: true
+            level: 3
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: (dialog.ordner ? "Den Ordner „%1“ gibt es in „%2“ schon." : "„%1“ gibt es in „%2“ schon.")
+                .arg(Auftragsliste.frageName).arg(Auftragsliste.frageOrdner)
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            textFormat: Text.PlainText
+            text: Auftragsliste.frageTitel
+        }
+        // RAW und JPEG zusammen: die Antwort gilt für alle Dateien des Fotos
+        QQC2.Label {
+            Layout.fillWidth: true
+            visible: Auftragsliste.frageDateien > 1
+            wrapMode: Text.Wrap
+            font.weight: Font.DemiBold
+            text: "Das Foto besteht aus " + Auftragsliste.frageDateien + " Dateien. Die Antwort gilt für alle zusammen."
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: Auftragsliste.frageVerschieden
+            type: Kirigami.MessageType.Information
+            text: "Der Inhalt ist anders als am Ziel. Dateien mit gleichem Inhalt werden still übersprungen."
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            columns: 2
+            columnSpacing: Kirigami.Units.largeSpacing
+            rowSpacing: Kirigami.Units.largeSpacing
+
+            Repeater {
+                model: [
+                    { titel: "Neu", pfad: Auftragsliste.frageQuelle, symbol: Auftragsliste.frageQuelleSymbol,
+                      groesse: Auftragsliste.frageQuelleGroesse, zeit: Auftragsliste.frageQuelleZeit,
+                      neuer: dialog.vergleich > 0 && !dialog.ordner },
+                    { titel: "Vorhanden", pfad: Auftragsliste.frageZiel, symbol: Auftragsliste.frageZielSymbol,
+                      groesse: Auftragsliste.frageZielGroesse, zeit: Auftragsliste.frageZielZeit,
+                      neuer: dialog.vergleich < 0 && !dialog.ordner }
+                ]
+
+                delegate: RowLayout {
+                    id: seite
+                    required property var modelData
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Item {
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.huge
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.huge
+
+                        Image {
+                            id: bild
+                            anchors.fill: parent
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            source: seite.modelData.groesse < 0 || dialog.nummer === 0 ? ""
+                                : "image://vorschau/" + Math.floor(seite.modelData.zeit) + "/"
+                                    + encodeURIComponent(seite.modelData.pfad)
+                            sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
+                            sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
+                            readonly property bool da: status === Image.Ready && implicitWidth > 1
+                            visible: da
+                        }
+                        Symbol {
+                            anchors.fill: parent
+                            visible: !bild.da
+                            source: seite.modelData.symbol.split("\n")[0]
+                            fallback: seite.modelData.symbol.split("\n")[1] || "unknown"
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        RowLayout {
+                            spacing: Kirigami.Units.smallSpacing
+                            QQC2.Label {
+                                textFormat: Text.PlainText
+                                text: seite.modelData.titel
+                                font.bold: true
+                            }
+                            QQC2.Label {
+                                visible: seite.modelData.neuer
+                                text: "neuer"
+                                color: Kirigami.Theme.positiveTextColor
+                                font: Kirigami.Theme.smallFont
+                            }
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: dialog.beschreibung(seite.modelData.groesse, seite.modelData.zeit)
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideMiddle
+                            opacity: 0.7
+                            font: Kirigami.Theme.smallFont
+                            textFormat: Text.PlainText
+                            text: seite.modelData.pfad
+                        }
+                    }
+                }
+            }
+        }
+
+        QQC2.CheckBox {
+            id: fuerAlle
+            visible: Auftragsliste.frageMehr
+            text: dialog.ordner ? "Für alle weiteren Ordner in diesem Auftrag" : "Für alle weiteren Dateien in diesem Auftrag"
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            font: Kirigami.Theme.smallFont
+            text: dialog.ordner
+                ? "Zusammenführen legt den Inhalt in den vorhandenen Ordner; was es darin schon gibt, wird wieder gefragt."
+                : "Ersetztes kommt in den Papierkorb und lässt sich mit Strg+Z zurückholen."
+                  + (regelKnopf.visible ? " Eine Regel gilt für diese und alle weiteren Dateien im Auftrag." : "")
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.smallSpacing
+
+            Knopf {
+                text: "Abbrechen"
+                icon.source: "image://symbol/x"
+                onClicked: dialog.antworten(4)
+            }
+            Knopf {
+                id: regelKnopf
+                visible: !dialog.ordner && Auftragsliste.frageMehr
+                text: "Regel …"
+                onClicked: regelMenue.popup(regelKnopf, 0, regelKnopf.height)
+            }
+            Menue {
+                id: regelMenue
+                Menuepunkt {
+                    text: "Neuere behalten, ältere überspringen"
+                    onTriggered: dialog.antworten(5)
+                }
+                Menuepunkt {
+                    text: "Größere behalten, kleinere überspringen"
+                    onTriggered: dialog.antworten(6)
+                }
+                Menuepunkt {
+                    visible: !Auftragsliste.frageVerschieden
+                    text: "Gleiche überspringen, bei anderen fragen"
+                    onTriggered: dialog.antworten(7)
+                }
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            Knopf {
+                text: "Überspringen"
+                onClicked: dialog.antworten(3)
+            }
+            Knopf {
+                id: beideKnopf
+                highlighted: !dialog.ordner
+                text: "Beide behalten"
+                onClicked: dialog.antworten(2)
+            }
+            Knopf {
+                id: hauptknopf
+                highlighted: dialog.ordner
+                text: dialog.ordner ? "Zusammenführen" : "Ersetzen"
+                onClicked: dialog.antworten(dialog.ordner ? 1 : 0)
+            }
+        }
+    }
+}

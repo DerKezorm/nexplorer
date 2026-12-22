@@ -1,0 +1,5 @@
+target/
+.qmlls.ini
+paket/*.pkg.tar.zst
+paket/src/
+paket/pkg/

@@ -1,0 +1,542 @@
+// Rechte Spalte der Spaltenansicht für eine ausgewählte Datei, wie im Finder: großes Vorschaubild, Name und Art,
+// Informationen (mit „Mehr anzeigen“), Schlagworte und Knöpfe zum Öffnen, Ansehen und für die Eigenschaften.
+// Die genauen Angaben (Erstellt, Abmessungen, Dauer, Kamera …) liest `Eigenschaften` im Hintergrund, auf
+// Netzlaufwerken nicht: dort könnte jeder Zugriff hängen.
+
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import QtQuick.Window
+import org.kde.kirigami as Kirigami
+import dev.nexapps.nexplorer
+
+QQC2.ScrollView {
+    id: spalte
+
+    // {pfad, name, symbol, ersatz, typname, groesse, geaendert, erstellt, zugriff, schlagworte}
+    required property var eintrag
+    property bool vorschauen: true
+    property bool netz: false
+    property var schlagwortFarben: ({})
+    // Alle Angaben statt der wichtigsten (bleibt über die Auswahl hinweg)
+    property bool mehr: false
+
+    signal oeffnen()
+    signal ansehen()
+    signal eigenschaftenZeigen()
+    signal schlagwortSetzen(string name, bool an)
+    signal schlagwortNeu()
+    // Woher die Schlagworte kommen (frisch nach jeder Änderung, nicht nur beim Auswählen)
+    property var modell: null
+
+    readonly property string pfad: eintrag.pfad || ""
+    // Bei einem Foto aus mehreren Dateien (RAW und JPEG) alle: [{pfad, name, groesse}]
+    readonly property var fotodateien: eintrag.dateien || []
+
+    QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+    contentWidth: availableWidth
+
+    Eigenschaften {
+        id: angaben
+    }
+    // Erst wenn die Auswahl einen Augenblick steht: beim Durchlaufen mit den Pfeiltasten nicht jede Datei lesen
+    Timer {
+        id: verzoegert
+        interval: 150
+        onTriggered: if (!spalte.netz && spalte.pfad) angaben.zeigen([spalte.pfad])
+    }
+    onPfadChanged: verzoegert.restart()
+    Component.onCompleted: verzoegert.restart()
+    Component.onDestruction: angaben.abbrechen()
+
+    readonly property bool angabenDa: angaben.pfade.length === 1 && angaben.pfade[0] === pfad
+    readonly property var details: angabenDa && angaben.details ? JSON.parse(angaben.details) : []
+
+    function lang(ms) {
+        if (!ms)
+            return ""
+        const d = new Date(ms)
+        return d.toLocaleDateString(Qt.locale(), Locale.LongFormat) + ", "
+            + d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
+    }
+
+    // Was unter „Informationen“ steht: die Zeiten, dann was die Datei selbst erzählt; mit „Mehr“ alles
+    readonly property var zeilen: {
+        const e = eintrag
+        const z = []
+        const zeit = (name, wert) => { if (wert) z.push([name, lang(wert)]) }
+        // Bis die genauen Angaben gelesen sind, die aus der Liste (sonst verschwänden die Zeilen kurz, und alles darunter
+        // spränge hoch und wieder herunter)
+        zeit("Erstellt", angabenDa && angaben.erstellt ? angaben.erstellt : e.erstellt)
+        zeit("Geändert", angabenDa && angaben.geaendert ? angaben.geaendert : e.geaendert)
+        zeit("Zuletzt geöffnet", angabenDa && angaben.zugriff ? angaben.zugriff : e.zugriff)
+        const d = mehr ? details : details.slice(0, 4)
+        for (const zeile of d)
+            z.push(zeile)
+        if (mehr && angabenDa) {
+            if (angaben.programm)
+                z.push(["Öffnet mit", angaben.programm])
+            if (angaben.ort)
+                z.push(["Ort", angaben.ort])
+            if (angaben.ziel)
+                z.push(["Verweist auf", angaben.ziel])
+            if (angaben.rechte)
+                z.push(["Rechte", angaben.rechte])
+            if (angaben.besitzer)
+                z.push(["Besitzer", angaben.besitzer + (angaben.gruppe ? " · " + angaben.gruppe : "")])
+        }
+        return z
+    }
+    readonly property bool gibtMehr: angabenDa && (details.length > 4 || angaben.programm || angaben.ort || angaben.rechte)
+    property int modellStand: 0
+    Connections {
+        target: spalte.modell
+        function onDataChanged() { spalte.modellStand++ }
+        function onModelReset() { spalte.modellStand++ }
+    }
+    readonly property var schlagworte: {
+        modellStand
+        if (!modell || !pfad || netz)
+            return []
+        return Object.keys(JSON.parse(modell.schlagworteVon([pfad])))
+    }
+
+    Menue {
+        id: schlagwortWahl
+        Instantiator {
+            model: { Schlagworte.stand; return JSON.parse(Schlagworte.liste()) }
+            delegate: Menuepunkt {
+                required property var modelData
+                text: modelData.name
+                icon.source: "image://symbol/" + (modelData.symbol || "tag") + "/" + modelData.farbe.slice(1)
+                checkable: true
+                checked: spalte.schlagworte.indexOf(modelData.name) >= 0
+                onTriggered: spalte.schlagwortSetzen(modelData.name, checked)
+            }
+            onObjectAdded: (i, o) => schlagwortWahl.insertItem(i, o)
+            onObjectRemoved: (i, o) => schlagwortWahl.removeItem(o)
+        }
+        Menuetrenner {}
+        Menuepunkt {
+            text: "Neues Schlagwort …"
+            icon.source: "image://symbol/plus"
+            onTriggered: spalte.schlagwortNeu()
+        }
+    }
+
+    ColumnLayout {
+        width: spalte.availableWidth
+        spacing: 0
+
+        // Das Bild, so groß, wie die Spalte es zulässt
+        Item {
+            id: bildflaeche
+            // Zählt mit, wenn das Bild gedreht wurde
+            readonly property int fassung: Bildwandler.fassung(spalte.pfad, Bildwandler.stand)
+            onFassungChanged: verzoegert.restart()
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            Layout.topMargin: Kirigami.Units.gridUnit
+            // Ohne Vorschaubild liefert der Anbieter ein einzelnes Pixel: dann das Symbol der Dateiart. Während ein
+            // größeres nachlädt, bleibt das bisherige stehen (retainWhileLoading), statt kurz dem Symbol zu weichen.
+            readonly property bool mitBild: bild.status !== Image.Error && bild.status !== Image.Null && bild.implicitWidth > 1
+            // Angefragte Breite in Gerätepixeln: in Stufen von 256, nur größer werdend und erst, wenn das Ziehen an der
+            // Breite kurz ruht; sonst lud jedes Pixel beim Ziehen ein neues Bild und es flackerte
+            readonly property real stufe: Math.ceil(width * Screen.devicePixelRatio / 256) * 256
+            property real anfrage: 0
+            onStufeChanged: if (anfrage === 0) anfrage = stufe; else stufenTakt.restart()
+            Timer {
+                id: stufenTakt
+                interval: 300
+                onTriggered: bildflaeche.anfrage = Math.max(bildflaeche.anfrage, bildflaeche.stufe)
+            }
+            // Für eine andere Datei wieder passend zur jetzigen Breite
+            Connections {
+                target: spalte
+                function onPfadChanged() {
+                    bildflaeche.anfrage = bildflaeche.stufe
+                }
+            }
+            readonly property real hoechstens: Kirigami.Units.gridUnit * 20
+            // Kleine Bilddateien in ihrer eigenen Größe (aufgeblasen sähen sie verwaschen aus); Vektorgrafiken und
+            // Vorschaubilder von Videos, PDFs usw. dürfen die ganze Breite nutzen
+            // (Qt vergrößert Rasterbilder bis zur sourceSize, die echte Breite kommt deshalb aus den Angaben)
+            readonly property real echteBreite: {
+                if (!/\.(png|jpe?g|gif|webp|bmp|avif|tiff?)$/i.test(spalte.pfad))
+                    return 0
+                const a = spalte.details.find(z => z[0] === "Abmessungen")
+                const m = a ? /(\d+)\s*×\s*(\d+)/.exec(a[1]) : null
+                return m ? Number(m[1]) : 0
+            }
+            readonly property real bildBreite: echteBreite > 0 ? Math.min(width, echteBreite) : width
+            Layout.preferredHeight: mitBild
+                ? Math.min(hoechstens, bildBreite * bild.implicitHeight / Math.max(1, bild.implicitWidth))
+                : Math.min(width, Kirigami.Units.gridUnit * 9)
+
+            Image {
+                id: bild
+                anchors.centerIn: parent
+                width: bildflaeche.bildBreite
+                height: parent.height
+                visible: bildflaeche.mitBild
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                retainWhileLoading: true
+                // Fotos vom Telefon liegen oft quer in der Datei und sagen nur, wie herum sie gehören
+                autoTransform: true
+                // Die Breite bestimmt die Größe; die Höhe folgt dem Seitenverhältnis (sonst schaukelt es sich auf)
+                sourceSize.width: Math.max(256, bildflaeche.anfrage)
+                sourceSize.height: bildflaeche.hoechstens * Screen.devicePixelRatio
+                // Bilder selbst (scharf, auch SVG), alles andere als Vorschaubild
+                source: !spalte.vorschauen || !spalte.pfad ? ""
+                    : /\.(png|jpe?g|gif|webp|svg|bmp|avif|tiff?)$/i.test(spalte.pfad)
+                    ? "file://" + spalte.pfad.split("/").map(encodeURIComponent).join("/") + (bildflaeche.fassung ? "#" + bildflaeche.fassung : "")
+                    : "image://vorschau/" + Math.floor(spalte.eintrag.geaendert || 0) + "-" + bildflaeche.fassung + "/" + encodeURIComponent(spalte.pfad)
+            }
+            Symbol {
+                anchors.centerIn: parent
+                visible: !bildflaeche.mitBild
+                width: Math.min(parent.width * 0.7, Kirigami.Units.gridUnit * 8)
+                height: width
+                source: spalte.eintrag.symbol || ""
+                fallback: spalte.eintrag.ersatz || "unknown"
+            }
+        }
+
+        // Name und Art
+        Kirigami.Heading {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.gridUnit
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            level: 3
+            text: spalte.eintrag.name || ""
+            // Was aus Dateien kommt, ist hier und unten immer reiner Text: HTML darin lüde sonst Bilder nach
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            maximumLineCount: 4
+            elide: Text.ElideMiddle
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            textFormat: Text.PlainText
+            text: (spalte.eintrag.typname || "")
+                + (spalte.eintrag.groesse !== undefined && !spalte.eintrag.istOrdner
+                   ? " · " + Qt.locale().formattedDataSize(spalte.eintrag.groesse, 1) : "")
+            opacity: 0.7
+            wrapMode: Text.Wrap
+        }
+        // Ein Foto aus mehreren Dateien: welche es sind
+        RowLayout {
+            visible: spalte.fotodateien.length > 0
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            spacing: Kirigami.Units.largeSpacing
+            Fotozeichen {
+                zeichen: spalte.eintrag.fotozeichen || ""
+            }
+            QQC2.Label {
+                text: "1 Foto, " + spalte.fotodateien.length + " Dateien"
+                font.weight: Font.DemiBold
+            }
+        }
+        Repeater {
+            model: spalte.fotodateien
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                Layout.leftMargin: Kirigami.Units.gridUnit
+                Layout.rightMargin: Kirigami.Units.gridUnit
+                spacing: Kirigami.Units.largeSpacing
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: modelData.name
+                    textFormat: Text.PlainText
+                    elide: Text.ElideMiddle
+                }
+                QQC2.Label {
+                    text: Qt.locale().formattedDataSize(modelData.groesse, 1)
+                    opacity: 0.7
+                }
+            }
+        }
+        // Bei einer Suche im Inhalt: wo das Gesuchte steht
+        Rectangle {
+            visible: (spalte.eintrag.fundstelle || "") !== ""
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            implicitHeight: fund.implicitHeight + 2 * Kirigami.Units.smallSpacing
+            radius: Kirigami.Units.cornerRadius
+            color: Qt.alpha(Kirigami.Theme.highlightColor, 0.12)
+            border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.35)
+            RowLayout {
+                id: fund
+                anchors { fill: parent; margins: Kirigami.Units.smallSpacing }
+                spacing: Kirigami.Units.smallSpacing
+                Symbol {
+                    Layout.alignment: Qt.AlignTop
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                    Layout.preferredHeight: Layout.preferredWidth
+                    source: "image://symbol/file-search"
+                    opacity: 0.7
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: spalte.eintrag.fundstelle || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 5
+                    elide: Text.ElideRight
+                    font: Kirigami.Theme.smallFont
+                }
+            }
+        }
+
+        Kirigami.Separator {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.largeSpacing * 2
+            Layout.bottomMargin: Kirigami.Units.largeSpacing
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            opacity: 0.5
+        }
+
+        // Informationen
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: "Informationen"
+                font.weight: Font.DemiBold
+            }
+            QQC2.Label {
+                // Der Platz bleibt, auch solange noch nicht feststeht, ob es mehr gibt: sonst rückt die Zeile nach
+                opacity: spalte.gibtMehr || spalte.mehr ? 1 : 0
+                enabled: spalte.gibtMehr || spalte.mehr
+                text: spalte.mehr ? "Weniger anzeigen" : "Mehr anzeigen"
+                color: Kirigami.Theme.linkColor
+                font.underline: mehrMaus.containsMouse
+                MouseArea {
+                    id: mehrMaus
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: spalte.mehr = !spalte.mehr
+                }
+            }
+        }
+        Repeater {
+            model: spalte.zeilen
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                Layout.leftMargin: Kirigami.Units.gridUnit
+                Layout.rightMargin: Kirigami.Units.gridUnit
+                spacing: Kirigami.Units.largeSpacing
+                QQC2.Label {
+                    Layout.alignment: Qt.AlignTop
+                    Layout.maximumWidth: spalte.availableWidth * 0.4
+                    text: modelData[0]
+                    textFormat: Text.PlainText
+                    opacity: 0.7
+                    elide: Text.ElideRight
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    horizontalAlignment: Text.AlignRight
+                    text: modelData[1]
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                }
+            }
+        }
+
+        // Schlagworte (auf Netzlaufwerken liest nexplorer sie nicht)
+        Kirigami.Separator {
+            visible: !spalte.netz
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.largeSpacing * 2
+            Layout.bottomMargin: Kirigami.Units.largeSpacing
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            opacity: 0.5
+        }
+        QQC2.Label {
+            visible: !spalte.netz
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            text: "Schlagworte"
+            font.weight: Font.DemiBold
+        }
+        Flow {
+            visible: !spalte.netz
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            spacing: Kirigami.Units.smallSpacing
+            Repeater {
+                model: spalte.schlagworte
+                delegate: Rectangle {
+                    required property string modelData
+                    readonly property color farbe: spalte.schlagwortFarben[modelData] || "#7f8c8d"
+                    width: reihe.implicitWidth + Kirigami.Units.largeSpacing * 2
+                    height: Math.round(Kirigami.Units.gridUnit * 1.3)
+                    radius: height / 2
+                    color: Qt.alpha(farbe, 0.18)
+                    Row {
+                        id: reihe
+                        anchors.centerIn: parent
+                        spacing: Kirigami.Units.smallSpacing
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.round(Kirigami.Units.gridUnit * 0.5)
+                            height: width
+                            radius: width / 2
+                            color: parent.parent.farbe
+                        }
+                        QQC2.Label {
+                            text: parent.parent.modelData
+                            textFormat: Text.PlainText
+                        }
+                    }
+                }
+            }
+            QQC2.Label {
+                id: schlagwortLink
+                height: Math.round(Kirigami.Units.gridUnit * 1.3)
+                verticalAlignment: Text.AlignVCenter
+                text: spalte.schlagworte.length ? "Ändern …" : "Schlagworte hinzufügen …"
+                color: Kirigami.Theme.linkColor
+                font.underline: schlagwortMaus.containsMouse
+                MouseArea {
+                    id: schlagwortMaus
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: schlagwortWahl.popup(schlagwortLink, 0, schlagwortLink.height)
+                }
+            }
+        }
+
+        // Bewertung (wie Dolphins Informationsleiste), ein Klick setzt sie gleich
+        RowLayout {
+            visible: !spalte.netz
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            spacing: Kirigami.Units.largeSpacing
+            QQC2.Label {
+                text: "Bewertung"
+                font.weight: Font.DemiBold
+            }
+            Sterne {
+                id: sternchen
+                property int stand: 0
+                wert: { stand; spalte.modellStand; return spalte.pfad && !spalte.netz ? Metadaten.bewertung(spalte.pfad) : 0 }
+                onGewaehlt: w => {
+                    // Ein Foto wird mit allen seinen Dateien bewertet
+                    for (const p of spalte.fotodateien.length > 0 ? spalte.fotodateien.map(d => d.pfad) : [spalte.pfad]) {
+                        const f = Metadaten.bewertungSetzen(p, w)
+                        if (f)
+                            bewertungsFehler.text = f
+                    }
+                    stand++
+                }
+            }
+            Item { Layout.fillWidth: true }
+        }
+        // Kommentar (aus den Eigenschaften oder Dolphin), nur wenn es einen gibt
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            text: { sternchen.stand; spalte.modellStand; return spalte.pfad && !spalte.netz ? Metadaten.kommentar(spalte.pfad) : "" }
+            textFormat: Text.PlainText
+            visible: text !== ""
+            wrapMode: Text.Wrap
+            maximumLineCount: 6
+            elide: Text.ElideRight
+            font.italic: true
+            opacity: 0.8
+        }
+        QQC2.Label {
+            id: bewertungsFehler
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            visible: text !== ""
+            color: Kirigami.Theme.negativeTextColor
+            wrapMode: Text.Wrap
+            Connections {
+                target: spalte
+                function onPfadChanged() { bewertungsFehler.text = "" }
+            }
+        }
+
+        // Schnell etwas damit tun
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: Kirigami.Units.gridUnit * 1.5
+            Layout.bottomMargin: Kirigami.Units.gridUnit
+            spacing: Kirigami.Units.largeSpacing
+            Repeater {
+                model: [
+                    { name: "Öffnen", symbol: "square-arrow-out-up-right", tip: angaben.programm && spalte.angabenDa ? "Mit " + angaben.programm + " öffnen" : "" },
+                    { name: "Ansehen", symbol: "eye", tip: "Schnellansicht (Leertaste)" },
+                    { name: "Mehr …", symbol: "info", tip: "Eigenschaften (Alt+Eingabe)" },
+                ]
+                delegate: QQC2.AbstractButton {
+                    id: aktion
+                    required property var modelData
+                    required property int index
+                    implicitWidth: Kirigami.Units.gridUnit * 4
+                    implicitHeight: inhalt.implicitHeight
+                    hoverEnabled: true
+                    Accessible.name: modelData.name
+                    QQC2.ToolTip.text: modelData.tip
+                    QQC2.ToolTip.visible: hovered && modelData.tip !== ""
+                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    onClicked: index === 0 ? spalte.oeffnen() : index === 1 ? spalte.ansehen() : spalte.eigenschaftenZeigen()
+                    contentItem: Column {
+                        id: inhalt
+                        spacing: Kirigami.Units.smallSpacing
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.round(Kirigami.Units.gridUnit * 2.2)
+                            height: width
+                            radius: width / 2
+                            color: Qt.alpha(Kirigami.Theme.textColor, aktion.down ? 0.18 : aktion.hovered ? 0.12 : 0.07)
+                            Symbol {
+                                anchors.centerIn: parent
+                                width: Kirigami.Units.iconSizes.small
+                                height: width
+                                source: "image://symbol/" + aktion.modelData.symbol
+                            }
+                        }
+                        QQC2.Label {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            textFormat: Text.PlainText
+                            text: aktion.modelData.name
+                            font: Kirigami.Theme.smallFont
+                            opacity: 0.8
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

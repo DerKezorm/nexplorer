@@ -1,0 +1,92 @@
+# nexplorer als pacman-Paket, gebaut aus diesem Checkout (kein Herunterladen): werkzeuge/paket.sh ruft makepkg hier auf.
+# Alles, was nexplorer zum Laufen braucht, steht unter depends; Teilen, Musik- und Videodetails,
+# Hintergrundbilder und Texterkennung kommen mit den optdepends dazu (ohne sie fehlt nur das jeweilige
+# Stück).
+pkgname=nexplorer
+pkgver=r0
+pkgrel=1
+pkgdesc='Dateiverwaltung für KDE Plasma: schnell, mit Schnellansicht, Rückgängig für alles und Netzlaufwerken'
+arch=(x86_64)
+url='https://github.com/DerKezorm/nexplorer'
+license=(GPL-3.0-or-later)
+depends=(
+    qt6-base qt6-declarative qt6-svg
+    qt6-multimedia qt6-multimedia-ffmpeg   # Schnellansicht von Videos und Musik
+    qt6-webengine                          # Schnellansicht von PDFs (QtQuick.Pdf)
+    kirigami qqc2-desktop-style ki18n      # Oberfläche im Stil von KDE
+    kcolorscheme                           # Farbschema nur für nexplorer (wie Dolphin)
+    kwindowsystem                          # Öffnen- und Speichern-Dialog vor dem Fenster des Programms, das fragt
+    syntax-highlighting                    # Schnellansicht: farbiger Quelltext (KSyntaxHighlighting, wie Kate)
+    libarchive                             # Komprimieren und Entpacken (bsdtar)
+    7zip                                   # Archive mit Passwort (7z und RAR)
+    coreutils util-linux systemd           # Prüfsummen, Laufwerke (lsblk), Programme starten (systemd-run)
+    polkit                                 # geschützte Ordner ansehen (pkexec)
+    udisks2                                # Wechselmedien einhängen und auswerfen
+    kio-fuse kio-extras                    # Netzlaufwerke (SMB, SFTP, WebDAV), iPhone und iPad öffnen
+    usbmuxd                                # iPhone und iPad am USB-Kabel erkennen
+    kimageformats libheif                  # Bilder in AVIF, JPEG XL und HEIC (iPhone): Vorschau und Umwandeln
+    ffmpegthumbnailer                      # Vorschaubilder von Videos und Musik
+    poppler                                # PDFs: Vorschaubilder, Suche im Inhalt, Texterkennung
+    bubblewrap                             # Hilfsprogramme für Vorschaubilder abgeschottet laufen lassen
+    qpdf                                   # PDF-Seiten umstellen, drehen, löschen, zusammenfügen
+    libimobiledevice                       # iPhone und iPad koppeln (idevicepair)
+)
+optdepends=(
+    'kdeconnect: Handys aus KDE Connect unter Netzwerk'
+    'avahi: Server im Netz finden'
+    'sqlite: Ordner von Synology Drive unter Cloud in der Seitenleiste'
+    'qt6-imageformats: Bilder umwandeln nach und aus WebP und TIFF'
+    'exiv2: beim Umwandeln von Bildern Aufnahmedatum, Ort und Kamera übernehmen'
+    'libsecret: Passwörter von Netzlaufwerken und verschlüsselten Laufwerken und den Schlüssel von nextrans im Schlüsselbund merken'
+    'ffmpeg: Details von Musik und Videos in den Eigenschaften'
+    'purpose: Teilen (KDE Connect, Nextcloud, E-Mail, Imgur …)'
+    'plasma-workspace: Als Hintergrundbild festlegen'
+    'kconfig: Hintergrundbild des Sperrbildschirms (kwriteconfig6)'
+    'konsole: Terminal hier öffnen'
+    'tesseract: Texterkennung in Bildern und Scans für die Suche im Inhalt'
+    'tesseract-data-deu: Texterkennung auf Deutsch'
+    'tesseract-data-eng: Texterkennung auf Englisch'
+)
+makedepends=(git rust cmake extra-cmake-modules)
+options=(!debug !lto)
+
+# Die Version aus Cargo.toml, dazu die Zahl der Commits: So ist jeder neue Commit ein Update für pacman -Syu.
+pkgver() {
+    cd "$startdir/.."
+    printf '%s.r%s.g%s' "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+    cd "$startdir/.."
+    # Für jeden x86-64-Rechner, nicht nur für den, auf dem gebaut wird (makepkg.conf setzt oft -march=native)
+    export CFLAGS="${CFLAGS//-march=native/-march=x86-64}" CXXFLAGS="${CXXFLAGS//-march=native/-march=x86-64}"
+    export RUSTFLAGS="-C opt-level=3"
+    # Steht unter Hilfe › Über nexplorer
+    export NEXPLORER_FASSUNG="$pkgver"
+    # Eigener Zielordner, damit der Bau fürs Paket den der Entwicklung nicht jedes Mal neu anstößt
+    CARGO_TARGET_DIR="$startdir/../target/paket" cargo build --release --locked -p nexplorer
+}
+
+check() {
+    cd "$startdir/.."
+    export RUSTFLAGS="-C opt-level=3"
+    CARGO_TARGET_DIR="$startdir/../target/paket" cargo test --release --locked -p nex-core
+}
+
+package() {
+    install -Dm755 "$startdir/../target/paket/release/nexplorer" "$pkgdir/usr/bin/nexplorer"
+    install -Dm644 "$startdir/dev.nexapps.nexplorer.desktop" "$pkgdir/usr/share/applications/dev.nexapps.nexplorer.desktop"
+    # Immer die weiße Kachel, auch bei dunklem Farbschema
+    install -Dm644 "$startdir/../crates/nexplorer/symbol/nexplorer-hell.svg" \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/dev.nexapps.nexplorer.svg"
+    install -Dm644 "$startdir/../crates/nexplorer/symbole/LIZENZ-lucide.txt" "$pkgdir/usr/share/licenses/$pkgname/lucide.txt"
+    # Öffnen und Speichern für andere Programme übers Portal. Erst der Schalter in den Einstellungen (oder
+    # „nexplorer --portal-an“) macht nexplorer dazu; fehlt die .portal-Datei (Paket entfernt), nimmt das Portal wieder
+    # den Dialog von vorher.
+    install -Dm644 "$startdir/nexplorer.portal" "$pkgdir/usr/share/xdg-desktop-portal/portals/nexplorer.portal"
+    install -Dm644 "$startdir/org.freedesktop.impl.portal.desktop.nexplorer.service" \
+        "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.nexplorer.service"
+    # Bewusst ohne systemweiten D-Bus-Dienst für org.freedesktop.FileManager1: der nähme Dolphin bei allen Benutzern
+    # den Aufruf „Im Ordner anzeigen“ weg. Den legt der Schalter „nexplorer als Dateiverwaltung“ (oder „nexplorer
+    # --standard-an“) beim Benutzer an; ohne ihn übernimmt nexplorer den Namen, solange er läuft und ihn niemand hat.
+}

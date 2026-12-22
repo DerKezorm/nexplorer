@@ -1,0 +1,27 @@
+chevron-left chevron-right arrow-up layout-grid list columns-2 eye menu trash-2
+undo-2 redo-2 app-window settings
+copy scissors folder-input arrow-left-right x arrow-right arrow-left
+folder-open external-link clipboard-paste pencil circle-x info folder-plus arrow-up-down move-right
+house monitor file-text download image music clapperboard hard-drive folder
+play pause circle-stop panel-right-close circle-alert layout-template share-2
+chevron-up chevron-down
+rows-3
+search
+check
+rotate-cw
+text-cursor-input
+list-checks
+zoom-in
+zoom-out
+arrow-down-wide-narrow
+command
+corner-down-left
+server
+network
+plus
+cloud
+key-round
+plug
+tag tags palette
+lock-keyhole
+lock-keyhole-open
