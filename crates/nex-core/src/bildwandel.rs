@@ -220,7 +220,7 @@ pub fn umwandeln(
         let (nb, nh) = zielmass(b, h, wunsch.groesse, wunsch.vergroessern);
         let qualitaet = wunsch.qualitaet.filter(|_| mit_verlust(&format)).map_or(-1, i32::from);
         let ordner = quelle.parent().unwrap_or(Path::new("/"));
-        let zwischen = ordner.join(format!(".{name}.nexplorer-{}.{}", std::process::id(), endung(&format)));
+        let zwischen = ordner.join(crate::teile::versteckt(name.as_ref(), &format!(".nexplorer-{}.{}", std::process::id(), endung(&format))));
         let mass = if (nb, nh) == (b, h) { (0, 0) } else { (nb, nh) };
         // Bis die Rechte des Originals darauf sind, liest es sonst niemand
         let _ = fs::File::options().write(true).create_new(true).mode(0o600).open(&zwischen);

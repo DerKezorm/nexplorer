@@ -66,6 +66,8 @@ pub struct Verbindung {
     /// Freigabe und Ordner darin (SMB: `Freigabe/Unterordner`), ohne führenden Schrägstrich
     pub ordner: String,
     pub benutzer: String,
+    /// Hardware-Adresse zum Aufwecken (`wecken`), beim Verbinden gemerkt; leer: unbekannt
+    pub mac: String,
 }
 
 impl Verbindung {
@@ -169,6 +171,7 @@ impl Verbindung {
             port: url.port().filter(|&p| p != art.standardport()),
             ordner,
             benutzer,
+            mac: String::new(),
         };
         Some(Verbindung { name: v.vorschlag_name(), ..v })
     }
@@ -188,6 +191,7 @@ fn netztyp(typ: &str) -> bool {
         typ,
         "cifs" | "smb3" | "smbfs" | "nfs" | "nfs4" | "davfs" | "9p" | "afs" | "ceph" | "glusterfs"
             | "fuse.sshfs" | "fuse.rclone" | "fuse.s3fs" | "fuse.curlftpfs" | "fuse.davfs2"
+            | "fuse.pCloud" | "fuse.pcloud" | "fuse.google-drive-ocamlfuse" | "fuse.onedriver"
     )
 }
 
@@ -362,6 +366,7 @@ mod tests {
             port: None,
             ordner: "Fotos/Urlaub 2026".into(),
             benutzer: "anna".into(),
+            mac: String::new(),
         }
     }
 

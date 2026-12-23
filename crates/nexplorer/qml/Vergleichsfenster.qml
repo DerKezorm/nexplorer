@@ -51,7 +51,10 @@ QQC2.ApplicationWindow {
 
     width: Kirigami.Units.gridUnit * 60
     height: Kirigami.Units.gridUnit * 40
-    minimumWidth: Kirigami.Units.gridUnit * 30
+    minimumWidth: Kirigami.Units.gridUnit * 34
+    // Größe und Zeit je Seite; im schmalen Fenster weniger, damit vom Namen etwas übrig bleibt
+    readonly property real spalte: Math.max(Kirigami.Units.gridUnit * 5,
+                                            Math.min(Kirigami.Units.gridUnit * 13, (width - Kirigami.Units.gridUnit * 22) / 2))
     minimumHeight: Kirigami.Units.gridUnit * 16
     color: Kirigami.Theme.backgroundColor
     // Wie die beiden Seiten heißen, wenn ihre Namen nichts sagen (zwei Fassungen derselben Datei); sonst leer
@@ -537,8 +540,8 @@ QQC2.ApplicationWindow {
                 }
                 QQC2.Label { Layout.fillWidth: true; text: qsTr("Name"); opacity: 0.7 }
                 QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 6; text: qsTr("Stand"); opacity: 0.7 }
-                QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 13; text: qsTr("Links"); opacity: 0.7 }
-                QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 13; text: qsTr("Rechts"); opacity: 0.7 }
+                QQC2.Label { Layout.preferredWidth: fenster.spalte; text: qsTr("Links"); opacity: 0.7 }
+                QQC2.Label { Layout.preferredWidth: fenster.spalte; text: qsTr("Rechts"); opacity: 0.7 }
             }
             }
         }
@@ -603,7 +606,7 @@ QQC2.ApplicationWindow {
                             [eintrag.modelData.gr, eintrag.modelData.zr, eintrag.modelData.stand !== 2, eintrag.modelData.vr]]
                     delegate: QQC2.Label {
                         required property var modelData
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 13
+                        Layout.preferredWidth: fenster.spalte
                         elide: Text.ElideRight
                         opacity: 0.7
                         text: !modelData[2] ? "—" : [modelData[3] ? qsTr("Verknüpfung") : fenster.groesse(modelData[0]), fenster.zeit(modelData[1])].filter(t => t).join(" · ")

@@ -17,12 +17,12 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
-use std::os::unix::ffi::OsStringExt;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::process::CommandExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -329,7 +329,41 @@ pub(crate) fn ohne_nachfrage() -> impl FnMut(&str) -> String {
 }
 
 fn versteckt(ordner: &Path, name: &str, art: &str) -> PathBuf {
-    ordner.join(format!(".{name}.nexplorer-{art}-{}", std::process::id()))
+    ordner.join(crate::teile::versteckt(name.as_ref(), &format!(".nexplorer-{art}-{}", std::process::id())))
+}
+
+/// Ab so vielen Quellen stehen ihre Namen in einer Datei statt in der Befehlszeile, die nur begrenzt viele fasst
+const VIELE: usize = 1000;
+
+/// Eine Datei mit Namen für bsdtar oder 7z, einer je Zeile; verschwindet mit dem Wert
+pub(crate) struct Namensliste(pub PathBuf);
+
+impl Namensliste {
+    pub(crate) fn neu(zeilen: impl Iterator<Item = Vec<u8>>) -> io::Result<Namensliste> {
+        static NAECHSTE: AtomicU64 = AtomicU64::new(0);
+        let name = format!("nexplorer-namen-{}-{}", std::process::id(), NAECHSTE.fetch_add(1, Ordering::Relaxed));
+        let pfad = std::env::temp_dir().join(name);
+        let datei = fs::File::options().write(true).create_new(true).mode(0o600).open(&pfad)?;
+        let liste = Namensliste(pfad);
+        let mut f = io::BufWriter::new(datei);
+        for z in zeilen {
+            f.write_all(&z)?;
+            f.write_all(b"\n")?;
+        }
+        f.flush()?;
+        Ok(liste)
+    }
+
+    /// Lohnt sich die Datei?
+    pub(crate) fn noetig(anzahl: usize) -> bool {
+        anzahl > VIELE
+    }
+}
+
+impl Drop for Namensliste {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
 }
 
 /// Von welchem Ordner aus und unter welchem Namen die Quellen ins Archiv kommen: jede oben, auch wenn sie aus
@@ -439,13 +473,34 @@ fn mit_bsdtar_packen(
     if schutz.is_some() {
         befehl.args(["--options", "zip:encryption=aes256"]);
     }
-    let mut wurzel = ordner.to_path_buf();
-    for (eltern, n) in geordnet {
-        // Kein „--“: danach nähme bsdtar das nächste „-C“ als Dateinamen. Namen mit „-“ (Schalter) oder „@“ (ein
-        // Archiv, dessen Inhalt gemeint ist) vorn schützt „./“.
-        let heikel = matches!(n.as_os_str().as_encoded_bytes().first(), Some(b'-' | b'@'));
-        befehl.arg("-C").arg(eltern).arg(if heikel { Path::new(".").join(n) } else { n.clone() });
-        wurzel.clone_from(eltern);
+    // Kein „--“: danach nähme bsdtar das nächste „-C“ als Dateinamen. Namen mit „-“ (Schalter) oder „@“ (ein
+    // Archiv, dessen Inhalt gemeint ist) vorn schützt „./“.
+    let geschuetzt = |n: &PathBuf| {
+        let heikel = matches!(n.as_os_str().as_bytes().first(), Some(b'-' | b'@'));
+        if heikel { Path::new(".").join(n) } else { n.clone() }
+    };
+    let wurzel = geordnet.last().map_or(ordner, |(eltern, _)| eltern).to_path_buf();
+    // In der Liste trennt der Zeilenumbruch: Was selbst einen im Namen hat, kommt in die Befehlszeile
+    let zeilentreu = |p: &Path| !p.as_os_str().as_bytes().contains(&b'\n');
+    let (in_liste, einzeln): (Vec<_>, Vec<_>) =
+        geordnet.iter().partition(|(o, n)| Namensliste::noetig(geordnet.len()) && zeilentreu(o) && zeilentreu(n));
+    let mut _liste = None;
+    if !in_liste.is_empty() {
+        let mut zuletzt = None;
+        let mut zeilen = Vec::with_capacity(in_liste.len());
+        for (eltern, n) in in_liste {
+            if zuletzt != Some(eltern) {
+                zeilen.extend([b"-C".to_vec(), eltern.as_os_str().as_bytes().to_vec()]);
+                zuletzt = Some(eltern);
+            }
+            zeilen.push(geschuetzt(n).into_os_string().into_vec());
+        }
+        let l = Namensliste::neu(zeilen.into_iter()).map_err(|e| vec![dateiop::fehlertext(&e)])?;
+        befehl.arg("-T").arg(&l.0);
+        _liste = Some(l);
+    }
+    for (eltern, n) in einzeln {
+        befehl.arg("-C").arg(eltern).arg(geschuetzt(n));
     }
     let passwort = schutz.map(|s| &s.passwort);
     laufen_mit(&mut befehl, passwort, &mut ohne_nachfrage(), &wurzel, stand, steuerung, melden)
@@ -785,6 +840,43 @@ mod tests {
             assert_eq!(fs::read_to_string(ziel.join("Archiv/-v")).unwrap(), "minus");
             assert_eq!(fs::read_to_string(ziel.join("Archiv/@home.txt")).unwrap(), "at");
         }
+    }
+
+    #[test]
+    fn sehr_viele_dateien_auf_einmal() {
+        let t = tempfile::tempdir().unwrap();
+        let q = t.path().join(format!("{:0>200}", "q"));
+        fs::create_dir_all(&q).unwrap();
+        // Zusammen mehr, als in eine Befehlszeile passt
+        let mut quellen: Vec<PathBuf> = (0..12_000).map(|n| q.join(format!("{n:0>120}"))).collect();
+        quellen.extend(["-v", "@x", " rand ", "zwei\nZeilen", "a*b"].map(|n| q.join(n)));
+        quellen.iter().for_each(|p| fs::write(p, "x").unwrap());
+        for (format, geheim) in [(Format::TarGz, false), (Format::SiebenZip, true)] {
+            let schutz = geheim.then(|| Schutz { passwort: Geheim::neu("x".into()).unwrap(), namen: false });
+            let b = packen(&quellen, t.path(), &format!("viele.{}", format.kennung()), format, schutz.as_ref(), &Steuerung::default(), &mut ohne);
+            assert!(b.fehler.is_empty(), "{format:?}: {:?}", b.fehler);
+            let i = archivordner::inhalt(&b.ziele[0]).unwrap();
+            assert_eq!(i.eintraege.len(), quellen.len(), "{format:?}");
+            for n in ["-v", "@x", " rand ", "zwei\nZeilen", "a*b"] {
+                assert!(i.finden(n).is_some(), "{format:?}: {n:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn sehr_lange_namen_gehen_auch() {
+        let t = tempfile::tempdir().unwrap();
+        // 251 Bytes mit der Endung
+        let name = format!("{}a.txt", "ä".repeat(123));
+        fs::write(t.path().join(&name), "lang").unwrap();
+        let stamm = "ö".repeat(125);
+        let b = packen(&[t.path().join(&name)], t.path(), &format!("{stamm}.zip"), Format::Zip, None, &Steuerung::default(), &mut ohne);
+        assert!(b.fehler.is_empty(), "{:?}", b.fehler);
+        fs::remove_file(t.path().join(&name)).unwrap();
+        let b = entpacken(&b.ziele[0], t.path(), &Steuerung::default(), &mut ohne);
+        assert!(b.fehler.is_empty(), "{:?}", b.fehler);
+        assert_eq!(fs::read_to_string(t.path().join(&name)).unwrap(), "lang");
+        assert_ne!(versteckt(t.path(), &format!("{stamm}1"), "x"), versteckt(t.path(), &format!("{stamm}2"), "x"));
     }
 
     #[test]

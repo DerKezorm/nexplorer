@@ -102,6 +102,9 @@ pub mod qobject {
         #[qproperty(i32, frage_dateien)]
         /// Größer als 0: So viele Einträge verlören beim Verschieben Schlagworte, Sterne oder Kommentare
         #[qproperty(i32, frage_schlagworte)]
+        /// Größer als 0: Am Ziel ist zu wenig Platz; so viele Bytes werden gebraucht, so viele sind frei
+        #[qproperty(f64, frage_gebraucht)]
+        #[qproperty(f64, frage_frei)]
         /// Größe in Bytes (-1 bei Ordnern) und Änderungszeit in ms seit 1970
         #[qproperty(f64, frage_quelle_groesse)]
         #[qproperty(f64, frage_quelle_zeit)]
@@ -849,6 +852,7 @@ struct Frage {
     mehr: bool,
     dateien: usize,
     schlagworte: usize,
+    platz: Option<(u64, u64)>,
     antwort: Option<(Entscheidung, bool)>,
 }
 
@@ -1222,6 +1226,7 @@ fn fragen_und_warten(kennung: i32, fenster: i32, titel: &str, steuerung: &Steuer
         mehr: k.noch_mehr,
         dateien: k.dateien,
         schlagworte: k.schlagworte,
+        platz: k.platz,
         antwort: None,
     });
     anzeigen(&z);
@@ -1422,6 +1427,7 @@ struct Fragebild {
     mehr: bool,
     dateien: usize,
     schlagworte: usize,
+    platz: Option<(u64, u64)>,
 }
 
 #[derive(Clone, Default)]
@@ -1472,6 +1478,12 @@ fn bescheid_geben(kennung: i32, titel: &str, bericht: &Bericht) {
 /// Schickt der Anzeige den aktuellen Stand (unter der Sperre aufrufen)
 fn anzeigen(z: &Zustand) {
     wach::halten(wach::Wer::Auftraege, z.auftraege.iter().any(|a| arbeitet(z, a)));
+    let (bytes, gesamt) = z
+        .auftraege
+        .iter()
+        .filter(|a| a.laeuft && !a.fertig && a.stand.gesamt > 0)
+        .fold((0u64, 0u64), |(b, g), a| (b + a.stand.bytes.min(a.stand.gesamt), g + a.stand.gesamt));
+    crate::fensterleiste::zeigen((gesamt > 0).then(|| bytes as f64 / gesamt as f64));
     let Some(anzeige) = &z.anzeige else { return };
     let zeilen = z
         .auftraege
@@ -1521,6 +1533,7 @@ fn anzeigen(z: &Zustand) {
             mehr: f.mehr,
             dateien: f.dateien,
             schlagworte: f.schlagworte,
+            platz: f.platz,
         }),
     };
     let _ = anzeige.queue(move |liste| liste.uebernehmen(bild));
@@ -1579,6 +1592,8 @@ pub struct AuftragslisteRust {
     frage_mehr: bool,
     frage_dateien: i32,
     frage_schlagworte: i32,
+    frage_gebraucht: f64,
+    frage_frei: f64,
     frage_quelle_groesse: f64,
     frage_quelle_zeit: f64,
     frage_ziel_groesse: f64,
@@ -1792,6 +1807,9 @@ impl qobject::Auftragsliste {
         self.as_mut().set_frage_mehr(f.mehr);
         self.as_mut().set_frage_dateien(f.dateien as i32);
         self.as_mut().set_frage_schlagworte(f.schlagworte as i32);
+        let (gebraucht, frei) = f.platz.unwrap_or_default();
+        self.as_mut().set_frage_gebraucht(gebraucht as f64);
+        self.as_mut().set_frage_frei(frei as f64);
         self.as_mut().set_frage_quelle_groesse(qg);
         self.as_mut().set_frage_quelle_zeit(qz);
         self.as_mut().set_frage_ziel_groesse(zg);

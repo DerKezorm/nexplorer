@@ -505,9 +505,12 @@ impl Kriterien {
     /// Die Regeln, die der Name allein entscheidet, je mit ihrem Ergebnis
     fn namensregeln(&self, klein: &str, ordner: bool) -> impl Iterator<Item = bool> + '_ {
         let klein = klein.to_string();
-        let endung = (!ordner).then(|| klein.rsplit_once('.').map(|(_, e)| e.to_string())).flatten();
         let arten = (!self.arten.is_empty()).then(|| self.arten.iter().any(|a| a.passt(&klein, ordner)));
-        let endungen = (!self.endungen.is_empty()).then(|| endung.as_ref().is_some_and(|e| self.endungen.contains(e)));
+        let endungen = (!self.endungen.is_empty()).then(|| {
+            // „tar.gz“ ist auch eine
+            let hat = |e: &String| klein.strip_suffix(e.as_str()).is_some_and(|vorn| vorn.ends_with('.'));
+            !ordner && self.endungen.iter().any(hat)
+        });
         let namen = self.namen.iter().map({
             let klein = klein.clone();
             move |n| klein.contains(n.as_str())
@@ -588,13 +591,20 @@ struct Grenzen {
     geoeffnet: Option<(Zeitraum, SystemTime)>,
 }
 
+pub(crate) fn ist_zitat(c: char) -> bool {
+    matches!(c, '"' | '„' | '“' | '”')
+}
+
 /// Zerlegt an Leerzeichen, außer in Anführungszeichen; die Zeichen selbst fallen weg
 pub(crate) fn zerlegen(text: &str) -> Vec<String> {
     let mut teile = Vec::new();
     let mut teil = String::new();
     let mut zitat = false;
-    for c in text.chars() {
+    let mut zeichen = text.chars().peekable();
+    while let Some(c) = zeichen.next() {
         match c {
+            // Ein Anführungszeichen, das zum Namen gehört (`suchregeln::wort` schreibt es so)
+            '\\' if zeichen.peek().is_some_and(|z| ist_zitat(*z)) => teil.extend(zeichen.next()),
             '"' | '„' | '“' | '”' => zitat = !zitat,
             c if c.is_whitespace() && !zitat => {
                 if !teil.is_empty() {
@@ -1616,7 +1626,7 @@ mod tests {
         for d in ["A", "B", "C"] {
             fs::create_dir_all(w.join(d)).unwrap();
         }
-        for f in ["A/Rechnung-1.pdf", "A/Brief.docx", "A/IMG_1.jpg", "B/Rechnung-2.pdf", "B/notiz.txt", "C/IMG_2.png"] {
+        for f in ["A/Rechnung-1.pdf", "A/Brief.docx", "A/IMG_1.jpg", "B/Rechnung-2.pdf", "B/notiz.txt", "C/IMG_2.png", "C/alt.tar.gz"] {
             fs::write(w.join(f), b"x").unwrap();
         }
         crate::metadaten::bewertung_setzen(&w.join("A/Brief.docx"), 8).unwrap();
@@ -1636,6 +1646,9 @@ mod tests {
         };
         assert_eq!(suchen("endung:pdf,docx"), ["A/Brief.docx", "A/Rechnung-1.pdf", "B/Rechnung-2.pdf"]);
         assert_eq!(suchen("endung:.PDF"), ["A/Rechnung-1.pdf", "B/Rechnung-2.pdf"]);
+        assert_eq!(suchen("endung:tar.gz"), ["C/alt.tar.gz"]);
+        assert_eq!(suchen("endung:gz"), ["C/alt.tar.gz"]);
+        assert_eq!(suchen("endung:1.pdf"), Vec::<String>::new(), "nur ab einem Punkt");
         assert_eq!(suchen("bewertung:>=2"), ["A/Brief.docx", "B/notiz.txt"]);
         assert_eq!(suchen("bewertung:>=3"), ["A/Brief.docx"]);
         assert_eq!(suchen("bewertung:<=2 endung:txt"), ["B/notiz.txt"]);

@@ -49,6 +49,8 @@ Settings {
     // Filterleiste wie in Dolphin: 0 einfacher Text, 1 Globbing, 2 regulärer Ausdruck; Groß/Klein beachten
     property int filterArt: 0
     property bool filterGross: false
+    // Beim Ziehen kurz über einem Ordner halten: Er geht auf
+    property bool aufspringen: true
     // Zeilen der Details abwechselnd einfärben
     property bool streifen: true
     // Kopien vom Datenträger zurücklesen und vergleichen

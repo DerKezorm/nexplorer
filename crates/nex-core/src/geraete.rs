@@ -207,8 +207,13 @@ fn udisksctl() -> Command {
     // In Tests nie das echte: dort steht ein nachgemachtes bereit
     #[cfg(test)]
     return Command::new(tests::ersatz());
+    // Die Meldungen auf Englisch, daran erkennt `fehlersatz` sie; UTF-8 für Umlaute im Ort
     #[cfg(not(test))]
-    Command::new("udisksctl")
+    {
+        let mut c = Command::new("udisksctl");
+        c.env("LC_ALL", "C.UTF-8");
+        c
+    }
 }
 
 /// Was `udisksctl` meldet, als Satz; bei Erfolg der Ort, an dem es eingehängt wurde (beim Einhängen)

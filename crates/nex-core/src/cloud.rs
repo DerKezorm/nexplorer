@@ -17,6 +17,7 @@ pub struct Wolke {
 pub fn ordner(heim: &Path) -> Vec<Wolke> {
     let konfig = dirs::config_dir().unwrap_or_else(|| heim.join(".config"));
     let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+    let laufwerke = eingehaengt(&mounts);
     let mut roh: Vec<(&'static str, PathBuf)> = Vec::new();
     roh.extend(qt_clients(&konfig));
     roh.extend(synology(heim).into_iter().map(|p| ("Synology Drive", p)));
@@ -29,17 +30,19 @@ pub fn ordner(heim: &Path) -> Vec<Wolke> {
     if heim.join(".ccnet").is_dir() {
         roh.push(("Seafile", heim.join("Seafile")));
     }
-    roh.extend(eingehaengt(&mounts));
-    zusammenstellen(roh)
+    // Was eingehängt ist, ist ein Ordner. Nachsehen hielte die Seitenleiste an, wenn der Dienst gerade nicht antwortet.
+    let da = |p: &Path| laufwerke.iter().any(|(_, l)| p.starts_with(l)) || p.is_dir();
+    roh.extend(laufwerke.iter().cloned());
+    zusammenstellen(roh, da)
 }
 
 /// Nur vorhandene Ordner, jeder einmal; gibt es einen Dienst mehrmals, kommt der Ordnername dazu
-fn zusammenstellen(roh: Vec<(&'static str, PathBuf)>) -> Vec<Wolke> {
+fn zusammenstellen(roh: Vec<(&'static str, PathBuf)>, da: impl Fn(&Path) -> bool) -> Vec<Wolke> {
     let mut gesehen: Vec<PathBuf> = Vec::new();
     let mut liste: Vec<(&'static str, PathBuf)> = Vec::new();
     for (dienst, pfad) in roh {
         let pfad = PathBuf::from(pfad.to_string_lossy().trim_end_matches('/'));
-        if pfad.as_os_str().is_empty() || !pfad.is_absolute() || !pfad.is_dir() || gesehen.contains(&pfad) {
+        if pfad.as_os_str().is_empty() || !pfad.is_absolute() || !da(&pfad) || gesehen.contains(&pfad) {
             continue;
         }
         gesehen.push(pfad.clone());
@@ -217,7 +220,7 @@ mod tests {
         let mut roh = roh;
         roh.extend(dropbox(h).into_iter().map(|p| ("Dropbox", p)));
         roh.extend(insync(h).into_iter().map(|p| ("Insync", p)));
-        let namen: Vec<String> = zusammenstellen(roh).into_iter().map(|w| w.name).collect();
+        let namen: Vec<String> = zusammenstellen(roh, Path::is_dir).into_iter().map(|w| w.name).collect();
         assert_eq!(namen, ["Nextcloud", "Nextcloud (Arbeit)", "gdrive", "Dropbox", "ich@example.org"]);
     }
 

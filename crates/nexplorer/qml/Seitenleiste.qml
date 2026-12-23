@@ -1429,6 +1429,12 @@ Rectangle {
                     onTriggered: fenster.netzOeffnen(netzMenue.eintrag)
                 }
                 Menuepunkt {
+                    text: qsTr("Aufwecken und verbinden")
+                    icon.source: "image://symbol/power"
+                    visible: netzMenue.eintrag.weckbar === true && !netzMenue.da && netzMenue.eintrag.zustand !== "verbindet"
+                    onTriggered: fenster.netzWecken(netzMenue.eintrag)
+                }
+                Menuepunkt {
                     text: qsTr("Bearbeiten …")
                     icon.source: "image://symbol/pencil"
                     visible: !netzMenue.eintrag.system

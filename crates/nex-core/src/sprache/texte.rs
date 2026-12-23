@@ -350,6 +350,25 @@ fn kein_text_ohne_auszeichnung() {
     );
 }
 
+/// Qt kennt nur JavaScript bis etwa 2016: Diese Aufrufe fielen erst auf, wenn jemand auf den Knopf drückt
+#[test]
+fn qml_ruft_nur_was_qt_kennt() {
+    let fremd = regex::Regex::new(
+        r"\.(flat|flatMap|at|replaceAll|matchAll|findLast|findLastIndex|toSorted|toReversed)\(|Object\.(fromEntries|groupBy)|structuredClone",
+    )
+    .unwrap();
+    let ordner = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nexplorer/qml");
+    let (mut dateien, mut fehler) = (0, Vec::new());
+    for p in std::fs::read_dir(ordner).unwrap().map(|e| e.unwrap().path()).filter(|p| art(p) == "qml") {
+        dateien += 1;
+        for (nr, z) in std::fs::read_to_string(&p).unwrap().lines().enumerate().filter(|(_, z)| fremd.is_match(z)) {
+            fehler.push(format!("{}:{}: {}", name(&p), nr + 1, z.trim()));
+        }
+    }
+    assert!(dateien > 30, "nur {dateien} Dateien gefunden");
+    assert!(fehler.is_empty(), "{}", fehler.join("\n"));
+}
+
 #[test]
 fn der_quelltext_wird_richtig_gelesen() {
     let q = durchsuchen(

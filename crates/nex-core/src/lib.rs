@@ -79,3 +79,4 @@ pub mod suchregeln;
 pub mod svg;
 pub mod tabelle;
 pub mod wechsel;
+pub mod wecken;

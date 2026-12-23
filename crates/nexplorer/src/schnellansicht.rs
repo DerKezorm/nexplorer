@@ -52,6 +52,15 @@ pub mod qobject {
         /// `fenster`: die Nummer des Ordnermodells, über dessen Fenster eine Frage nach dem Passwort erscheint
         #[qinvokable]
         fn zeigen(self: Pin<&mut Schnellinhalt>, pfad: &QString, mime: &QString, ordner: bool, fenster: i32);
+        /// Liest den Text aus dem gezeigten Bild oder PDF; Antwort über text_gelesen
+        #[qinvokable]
+        fn text_lesen(self: Pin<&mut Schnellinhalt>, pfad: &QString);
+        /// Lässt sich aus einer Datei dieses Namens Text herauslesen?
+        #[qinvokable]
+        fn text_moeglich(self: &Schnellinhalt, name: &QString) -> bool;
+        /// `fehler`: warum es nicht ging; sonst leer
+        #[qsignal]
+        fn text_gelesen(self: Pin<&mut Schnellinhalt>, text: QString, fehler: QString);
         /// Die Ansicht ist zu
         #[qinvokable]
         fn beenden(self: Pin<&mut Schnellinhalt>);
@@ -93,6 +102,30 @@ impl qobject::Schnellinhalt {
         unsafe { qobject::nex_text_faerben(dokument, name, mime, dunkel) }
     }
 
+    pub fn text_moeglich(&self, name: &QString) -> bool {
+        nex_core::inhalt::hat_vielleicht_text(&name.to_string())
+    }
+
+    pub fn text_lesen(self: Pin<&mut Self>, pfad: &QString) {
+        // Bei Einträgen aus Archiven die herausgeholte Datei
+        let pfad = nex_core::adresse::aus_uri(&self.adresse.to_string())
+            .unwrap_or_else(|| nex_core::eintrag::aus_kennung(&pfad.to_string()));
+        let generation = self.generation;
+        let faden = self.qt_thread();
+        thread::spawn(move || {
+            let (text, fehler) = match nex_core::inhalt::herauslesen(&pfad) {
+                Ok(t) => (t, String::new()),
+                Err(f) => (String::new(), f),
+            };
+            let _ = faden.queue(move |s: Pin<&mut qobject::Schnellinhalt>| {
+                // Inzwischen weitergeblättert
+                if s.generation == generation {
+                    s.text_gelesen(QString::from(text.as_str()), QString::from(fehler.as_str()));
+                }
+            });
+        });
+    }
+
     pub fn beenden(mut self: Pin<&mut Self>) {
         self.steuerung.abbruch.store(true, Ordering::Relaxed);
         let mut r = self.as_mut().rust_mut();
@@ -113,7 +146,7 @@ impl qobject::Schnellinhalt {
         self.as_mut().set_abgeschnitten(false);
         self.as_mut().set_anzahl(-1);
         self.as_mut().set_adresse(QString::default());
-        let (pfad, mime) = (PathBuf::from(pfad.to_string()), mime.to_string());
+        let (pfad, mime) = (nex_core::eintrag::aus_kennung(&pfad.to_string()), mime.to_string());
         let faden = self.qt_thread();
         thread::spawn(move || {
             // Aus einem Archiv: ein Ordner wird aus der Liste gezählt, eine Datei erst herausgeholt

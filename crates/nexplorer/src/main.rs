@@ -35,6 +35,7 @@ mod pruefsummen;
 mod sprache;
 mod statistik;
 mod fassungen;
+mod fensterleiste;
 mod pdf;
 mod vergleich;
 mod ueber;

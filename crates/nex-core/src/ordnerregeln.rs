@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::dateiop::{self, Art, Bericht, Stand, Steuerung};
+use crate::fotogruppe;
 use crate::halbfertig;
 use crate::konfigdatei::{self, Gelesen};
 use crate::rueckgaengig::Schritt;
@@ -443,6 +444,7 @@ pub fn vorschlagen(
             aus.liste.push(v);
         }
     }
+    beidateien_dazu(&mut aus, &offen, abgelehnt, &mut vergeben);
     aus.liste.sort_by_cached_key(|v| (v.pfad.to_lowercase(), v.pfad.clone()));
     Ok(aus)
 }
@@ -452,6 +454,61 @@ fn name_von(p: &Path) -> String {
 }
 
 /// Der neue Pfad und der Name, den die Datei dort haben sollte; `None`: Sie ist schon, wo sie hingehört
+/// Eine Beidatei („IMG_1.xmp“, „IMG_1.CR3.xmp“), die selbst keine Regel trifft, geht mit ihrem Foto: Darin stehen dessen
+/// Bearbeitungen. Schlagworte bekommt sie keine.
+fn beidateien_dazu(
+    aus: &mut Vorschlaege,
+    offen: &[(PathBuf, Metadata)],
+    abgelehnt: &HashSet<String>,
+    vergeben: &mut HashSet<PathBuf>,
+) {
+    let fotos: HashMap<String, usize> = aus
+        .liste
+        .iter()
+        .enumerate()
+        .filter(|(_, v)| v.papierkorb || !v.ziel.is_empty())
+        .flat_map(|(i, v)| {
+            let name = name_von(Path::new(&v.pfad));
+            let stamm = fotogruppe::ist_foto(&name).then(|| serienname::stamm_und_endung(&name, false).0.to_string());
+            stamm.into_iter().flat_map(move |s| [(name.clone(), i), (s, i)])
+        })
+        .collect();
+    for (pfad, m) in offen {
+        let name = name_von(pfad);
+        let (stamm, endung) = serienname::stamm_und_endung(&name, false);
+        if !fotogruppe::ist_beidatei(&name) {
+            continue;
+        }
+        let Some(foto) = fotos.get(stamm).map(|&i| aus.liste[i].clone()) else { continue };
+        let mut v = Vorschlag {
+            pfad: pfad.to_string_lossy().into_owned(),
+            groesse: m.len(),
+            datei: wiedererkennen(&name, m),
+            stempel: stempel(m),
+            schlagworte: Vec::new(),
+            hinweis: String::new(),
+            ..foto.clone()
+        };
+        if abgelehnt.contains(&v.merkwort()) {
+            continue;
+        }
+        if !v.papierkorb {
+            let ziel = Path::new(&foto.ziel);
+            let neu = name_von(ziel);
+            // „IMG_1.CR3.xmp“ hängt am ganzen Namen, „IMG_1.xmp“ nur am Stamm
+            let ganz = stamm == name_von(Path::new(&foto.pfad));
+            let vorn = if ganz { neu.as_str() } else { serienname::stamm_und_endung(&neu, false).0 };
+            let ziel = ziel.with_file_name(format!("{vorn}{endung}"));
+            if vergeben.contains(&ziel) || fs::symlink_metadata(&ziel).is_ok() {
+                continue;
+            }
+            v.ziel = ziel.to_string_lossy().into_owned();
+            vergeben.insert(ziel);
+        }
+        aus.liste.push(v);
+    }
+}
+
 fn neuer_ort(
     regel: &Regel,
     ordner: &Path,
@@ -677,6 +734,17 @@ mod tests {
         }
         assert!(Regel { muster: "a/b".into(), ..regel("endung:pdf") }.pruefen().is_err());
         assert!(Regel { schlagworte: vec!["a,b".into()], ..regel("endung:pdf") }.pruefen().is_err());
+    }
+
+    #[test]
+    fn beidateien_gehen_mit_ihrem_foto() {
+        let t = ordner(&["IMG_1.CR3", "IMG_1.CR3.xmp", "IMG_2.JPG", "IMG_2.xmp", "allein.xmp", "Text.txt", "Text.xmp"]);
+        let l = sehen(t.path(), &[nach("art:bilder", "Fotos")]);
+        assert_eq!(ziele(&l, t.path()), ["Fotos/IMG_1.CR3", "Fotos/IMG_1.CR3.xmp", "Fotos/IMG_2.JPG", "Fotos/IMG_2.xmp"]);
+        let um = Regel { muster: "Urlaub {n}".into(), ..nach("art:bilder", "Fotos") };
+        let l = sehen(t.path(), &[um]);
+        assert_eq!(ziele(&l, t.path()), ["Fotos/Urlaub 1.CR3", "Fotos/Urlaub 1.CR3.xmp", "Fotos/Urlaub 2.JPG", "Fotos/Urlaub 2.xmp"]);
+        assert!(los(&l, t.path()).bericht.fehler.is_empty());
     }
 
     #[test]

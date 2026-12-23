@@ -37,7 +37,7 @@ impl Drop for Gezaehlt {
 }
 
 fn vorbereiten(e: &Ergebnis) -> Option<Nachtrag> {
-    let pfade: Vec<PathBuf> = e.pfade.iter().map(PathBuf::from).collect();
+    let pfade: Vec<PathBuf> = e.pfade.iter().map(|p| nex_core::eintrag::aus_kennung(p)).collect();
     Nachtrag::vorbereiten(&pfade, e.schlagworte.as_ref()?)
 }
 

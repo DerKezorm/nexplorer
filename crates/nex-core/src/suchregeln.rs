@@ -29,10 +29,15 @@ fn regel(m: &str, b: &str, w: impl Into<String>, e: &str) -> Regel {
     Regel { m: m.into(), b: b.into(), w: w.into(), e: e.into() }
 }
 
-/// In Anführungszeichen, wenn ein Leerzeichen darin steht
+/// In Anführungszeichen, wenn ein Leerzeichen oder selbst eines darin steht (dann mit `\` davor)
 fn wort(schluessel: &str, wert: &str) -> String {
-    if wert.chars().any(char::is_whitespace) {
-        format!("{schluessel}\"{wert}\"")
+    if wert.chars().any(|c| c.is_whitespace() || suche::ist_zitat(c)) {
+        let mut innen = String::with_capacity(wert.len() + 2);
+        for c in wert.chars() {
+            innen.extend(suche::ist_zitat(c).then_some('\\'));
+            innen.push(c);
+        }
+        format!("{schluessel}\"{innen}\"")
     } else {
         format!("{schluessel}{wert}")
     }
@@ -229,7 +234,7 @@ pub fn anzeige(text: &str) -> String {
     let mut aus = String::with_capacity(text.len());
     let (mut wort, mut zitat) = (String::new(), false);
     for c in text.chars() {
-        zitat ^= c == '"';
+        zitat ^= c == '"' && !wort.ends_with('\\');
         if c == ' ' && !zitat {
             aus.push_str(&auf_englisch(&wort));
             aus.push(' ');
@@ -358,6 +363,16 @@ mod tests {
         assert_eq!(a.kriterien.inhalt, ["kündigung mai"]);
         // Über JSON (die Oberfläche) ebenso
         assert_eq!(aus_json(&als_json(&z)), z);
+    }
+
+    #[test]
+    fn ordner_mit_anfuehrungszeichen_im_namen() {
+        for ort in ["/k/Kunde \"Nord\"", "/k/\"x\"", "/k/„Süd“", "/k/5\" Rohr"] {
+            let z = Zerlegt { orte: vec![ort.into()], woerter: vec!["a".into()], ..Default::default() };
+            let text = zusammensetzen(&z);
+            assert_eq!(zerlegen(&text), z, "{text}");
+            assert_eq!(suche::Anfrage::neu(&text).unwrap().orte, [std::path::PathBuf::from(ort)]);
+        }
     }
 
     #[test]

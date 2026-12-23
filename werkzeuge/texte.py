@@ -61,6 +61,12 @@ def quelltext():
     return alle
 
 
+# gettext kennt einen Eintrag am Text ohne die Mehrzahl. Gibt es die Einzahl schon (als eigenen Text oder mit anderer
+# Mehrzahl), trägt der Eintrag diesen Zusatz am Kontext („Mehrzahl“, „Mehrzahl 2“, …); beim Lesen fällt er wieder weg
+# (auch in crates/nex-core/src/sprache.rs).
+MEHRZAHL = "Mehrzahl"
+
+
 def lesen(datei):
     fertig, k, q, u, feld = {}, "", "", [], None
     for z in datei.read_text().splitlines() + ['msgid ""']:
@@ -69,6 +75,8 @@ def lesen(datei):
             continue
         wort, rest = ("", z) if z.startswith('"') else z.split(" ", 1)
         if wort in ("msgctxt", "msgid") and isinstance(feld, int):
+            if "|" in q:
+                k = re.sub(rf"\s*{MEHRZAHL}( \d+)?$", "", k)
             fertig[(k, q)] = "|".join(u)
             k, q, u, feld = "", "", [], None
         if wort == "msgctxt":
@@ -99,10 +107,18 @@ def schreiben(datei, texte, fertig):
            '# {name}, {} und %1 stehen für Werte und müssen bleiben; ihre Reihenfolge darf sich ändern ({0}, {1}).\n'
            'msgid ""\nmsgstr ""\n' + f'"Language: {datei.stem}\\n"\n"Content-Type: text/plain; charset=UTF-8\\n"\n'
            '"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n']
+    gesehen = {}
     for (k, q), wo in texte.items():
         z = ["#: " + " ".join(wo)]
-        if k:
-            z.append(zeile("msgctxt", k))
+        k_datei = k
+        if "|" in q:
+            eins = (k, q.split("|", 1)[0])
+            nr = gesehen.get(eins, int(eins in texte))
+            gesehen[eins] = nr + 1
+            if nr:
+                k_datei = f"{k} {MEHRZAHL}{f' {nr}' if nr > 1 else ''}".strip()
+        if k_datei:
+            z.append(zeile("msgctxt", k_datei))
         u = fertig.get((k, q), "")
         if "|" in q:
             eins, viele = q.split("|", 1)

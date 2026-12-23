@@ -220,10 +220,34 @@ QQC2.ApplicationWindow {
         if (pfade.length === 0)
             return
         // Nie alle Kopien einer Datei: von jeder Gruppe muss eine bleiben
+        let ausgelassen = ""
         if (gruppen) {
             const raus = {}
             for (const p of pfade)
                 raus[p] = true
+            // Hat sich seit der Suche etwas geändert, ist nicht mehr sicher, dass eine bleibt: solche Gruppen auslassen
+            const betroffen = gruppen.filter(g => g.dateien.some(d => raus[d[0]]))
+            const offen = g => g.dateien.filter(d => !weg[d[0]])
+            const pruefen = []
+            for (const g of betroffen)
+                for (const d of offen(g))
+                    pruefen.push([d[0], g.bytes, d[1]])
+            const anders = new Set(JSON.parse(aufraeumen.veraendert(JSON.stringify(pruefen))))
+            const lassen = betroffen.filter(g => offen(g).some(d => anders.has(d[0])))
+            if (lassen.length > 0) {
+                const bleibt = new Set()
+                lassen.forEach(g => g.dateien.forEach(d => bleibt.add(d[0])))
+                pfade = pfade.filter(p => !bleibt.has(p))
+                bleibt.forEach(p => delete raus[p])
+                ausgelassen = qsTr("1 Gruppe Duplikate blieb, weil sich seit der Suche etwas geändert hat. Durchsuche sie neu.|"
+                                   + "%Ln Gruppen Duplikate blieben, weil sich seit der Suche etwas geändert hat. "
+                                   + "Durchsuche sie neu.", "", lassen.length)
+                if (pfade.length === 0) {
+                    meldung = ausgelassen
+                    meldungMitRueckgaengig = false
+                    return
+                }
+            }
             for (const g of gruppen) {
                 const da = g.dateien.filter(d => !weg[d[0]])
                 if (da.length > 1 && da.every(d => raus[d[0]])) {
@@ -253,6 +277,7 @@ QQC2.ApplicationWindow {
                                + "%Ln Elemente (%1) in den Papierkorb gelegt.", "", n).arg(groesse(bytes))
                         : qsTr("1 Element in den Papierkorb gelegt.|%Ln Elemente in den Papierkorb gelegt.", "", n)
         meldung = was + " " + qsTr("Frei wird der Platz, wenn der Papierkorb geleert ist.")
+            + (ausgelassen ? " " + ausgelassen : "")
         meldungMitRueckgaengig = true
         korbNachher.restart()
     }
@@ -1268,6 +1293,8 @@ QQC2.ApplicationWindow {
                             : qsTr("Im Papierkorb liegen %1 (1 Element). Frei wird der Platz erst, wenn er geleert "
                                 + "ist.|Im Papierkorb liegen %1 (%Ln Elemente). Frei wird der Platz erst, wenn er "
                                 + "geleert ist.", "", fenster.korb.eintraege).arg(fenster.groesse(fenster.korb.bytes))
+                              + (fenster.korb.alt > 0 ? " " + qsTr("1 Element liegt dort länger als 30 Tage.|"
+                                    + "%Ln Elemente liegen dort länger als 30 Tage.", "", fenster.korb.alt) : "")
                     }
                     Symbolknopf {
                         mitText: true

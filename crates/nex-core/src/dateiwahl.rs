@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::eintrag::{aus_kennung, kennung};
 use crate::namensfilter::{Art as FilterArt, Namensfilter};
 use crate::{t, tf};
 
@@ -96,7 +97,7 @@ pub struct Ergebnis {
 impl Ergebnis {
     /// Die gewählten Pfade als `file://`-Adressen
     pub fn uris(&self) -> Vec<String> {
-        self.pfade.iter().map(|p| crate::adresse::zu_uri(Path::new(p))).collect()
+        self.pfade.iter().map(|p| crate::adresse::zu_uri(&aus_kennung(p))).collect()
     }
 }
 
@@ -385,11 +386,11 @@ pub fn eingabe_lesen(text: &str, ordner: &Path, heim: &Path) -> Eingabe {
         return Eingabe::Fehler(t!("Bitte einen Namen eingeben.").into());
     }
     let ziel = if let Some(rest) = text.strip_prefix("~/") {
-        heim.join(rest)
+        heim.join(aus_kennung(rest))
     } else if text == "~" {
         heim.to_path_buf()
     } else {
-        ordner.join(text)
+        ordner.join(aus_kennung(text))
     };
     let ziel = normalisieren(&ziel);
     if ziel.is_dir() {
@@ -418,13 +419,17 @@ pub fn eingabe_mit_endung(text: &str, ordner: &Path, heim: &Path, mit_endung: im
     let name = text.trim();
     if matches!(antwort, Eingabe::Ordner(_)) && !name.contains('/') && !matches!(name, "~" | "." | "..") {
         let voll = mit_endung(name);
-        if voll != name && !ordner.join(&voll).is_dir() {
-            antwort = Eingabe::Datei(ordner.join(name));
+        if voll != name && !ordner.join(aus_kennung(&voll)).is_dir() {
+            antwort = Eingabe::Datei(ordner.join(aus_kennung(name)));
         }
     }
     let Eingabe::Datei(p) = antwort else { return antwort };
-    let name = mit_endung(&p.file_name().unwrap_or_default().to_string_lossy());
-    let p = p.with_file_name(&name);
+    let name = mit_endung(&kennung(Path::new(p.file_name().unwrap_or_default())));
+    // Mit der Endung kann er zu lang geworden sein
+    let p = p.with_file_name(aus_kennung(&name));
+    if let Err(e) = crate::dateiop::name_pruefen(&p.file_name().unwrap_or_default().to_string_lossy()) {
+        return Eingabe::Fehler(e);
+    }
     if p.is_dir() { Eingabe::Fehler(tf!("„{name}“ ist schon ein Ordner.", name)) } else { Eingabe::Datei(p) }
 }
 
@@ -462,18 +467,15 @@ fn normalisieren(p: &Path) -> PathBuf {
 pub fn ziele_fuer(ordner: &Path, namen: &[String], ersetzen: bool) -> Vec<PathBuf> {
     let mut vergeben: Vec<PathBuf> = Vec::new();
     for name in namen {
-        let einfach = ordner.join(name);
+        let name = aus_kennung(name);
+        let einfach = ordner.join(&name);
         let ziel = if (ersetzen && !vergeben.contains(&einfach)) || (!einfach.exists() && !vergeben.contains(&einfach)) {
             einfach
         } else {
             // Freier Name, auch gegenüber den schon vergebenen
-            let p = Path::new(name);
-            let stamm = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| name.clone());
-            let endung = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
-            (2..)
-                .map(|n| ordner.join(format!("{stamm} ({n}){endung}")))
-                .find(|k| !k.exists() && !vergeben.contains(k))
-                .expect("unendlich viele Nummern")
+            crate::dateiop::freier_name_ohne(ordner, name.as_os_str(), |k| {
+                k.symlink_metadata().is_ok() || vergeben.iter().any(|v| v == k)
+            })
         };
         vergeben.push(ziel);
     }
@@ -493,12 +495,38 @@ pub fn schreibbar(ordner: &Path) -> bool {
 
 /// Welche der Namen es im Ordner schon gibt (für die Rückfrage beim Speichern mehrerer)
 pub fn schon_da(ordner: &Path, namen: &[String]) -> Vec<String> {
-    namen.iter().filter(|n| ordner.join(n).exists()).cloned().collect()
+    namen.iter().filter(|n| ordner.join(aus_kennung(n)).exists()).cloned().collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ordner_ohne_gueltiges_utf8() {
+        use std::os::unix::ffi::OsStrExt;
+        let t = tempfile::tempdir().unwrap();
+        let alt = t.path().join(std::ffi::OsStr::from_bytes(b"Alt\xe4r"));
+        std::fs::create_dir(&alt).unwrap();
+        let ordner = aus_kennung(&kennung(&alt));
+        let e = eingabe_mit_endung("Brief", &ordner, t.path(), |n| format!("{n}.odt"));
+        assert_eq!(e, Eingabe::Datei(alt.join("Brief.odt")));
+        // Auch als getippter ganzer Pfad
+        assert_eq!(eingabe_lesen(&kennung(&alt), t.path(), t.path()), Eingabe::Ordner(alt.clone()));
+        let uris = Ergebnis { pfade: vec![kennung(&alt.join("Brief.odt"))], ..Default::default() }.uris();
+        assert!(uris[0].ends_with("/Alt%E4r/Brief.odt"), "{uris:?}");
+    }
+
+    #[test]
+    fn mit_der_endung_zu_lang() {
+        let t = tempfile::tempdir().unwrap();
+        let e = |n: usize| eingabe_mit_endung(&"ä".repeat(n), t.path(), t.path(), |n| format!("{n}.odt"));
+        assert!(matches!(e(125), Eingabe::Datei(_)));
+        assert!(matches!(e(126), Eingabe::Fehler(_)));
+        std::fs::write(t.path().join(format!("{}.odt", "ä".repeat(125))), "").unwrap();
+        let z = ziele_fuer(t.path(), &[format!("{}.odt", "ä".repeat(125))], false);
+        assert_eq!(z, [t.path().join(format!("{} (2).odt", "ä".repeat(123)))]);
+    }
 
     fn nie(_: &str, _: &str) -> bool {
         false
@@ -772,6 +800,9 @@ mod tests {
         let namen = s(&["a.txt", "b.txt", "b.txt"]);
         assert_eq!(schon_da(o, &namen), s(&["a.txt"]));
         assert_eq!(ziele_fuer(o, &namen, false), vec![o.join("a (2).txt"), o.join("b.txt"), o.join("b (2).txt")]);
+        let archiv = [String::from("b.tar.gz")];
+        std::fs::write(o.join("b.tar.gz"), "").unwrap();
+        assert_eq!(ziele_fuer(o, &archiv, false), [o.join("b (2).tar.gz")]);
         assert_eq!(ziele_fuer(o, &namen, true), vec![o.join("a.txt"), o.join("b.txt"), o.join("b (2).txt")]);
         // Dreimal derselbe Name: jeder bekommt seinen eigenen
         assert_eq!(

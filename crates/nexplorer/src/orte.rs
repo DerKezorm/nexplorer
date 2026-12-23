@@ -48,6 +48,9 @@ pub mod qobject {
         /// ob es geklappt hat (nur Ordner und der Papierkorb).
         #[qinvokable]
         fn einreihen(self: Pin<&mut Favoriten>, pfad: &QString, vor: &QString) -> bool;
+        /// Gibt es diesen Ordner („~/Bilder“, „/mnt/x“) nicht? Was im Netz liegt, gilt als da.
+        #[qinvokable]
+        fn ordner_fehlt(self: &Favoriten, pfad: &QString) -> bool;
         /// Eigene verschwinden, Standardorte werden ausgeblendet
         #[qinvokable]
         fn entfernen(self: Pin<&mut Favoriten>, pfad: &QString);
@@ -218,6 +221,19 @@ impl qobject::Favoriten {
 
     pub fn liste(&self) -> QString {
         self.json(true)
+    }
+
+    pub fn ordner_fehlt(&self, pfad: &QString) -> bool {
+        let text = pfad.to_string();
+        let heim = dirs::home_dir().unwrap_or_default();
+        let ort = match text.strip_prefix("~/") {
+            Some(rest) => heim.join(rest),
+            None if text == "~" => heim,
+            // Adressen („smb://…“) prüft niemand
+            None if text.contains("://") => return false,
+            None => PathBuf::from(&text),
+        };
+        !nex_core::netz::ist_netz(&ort) && !ort.is_dir()
     }
 
     pub fn ziele(&self) -> QString {

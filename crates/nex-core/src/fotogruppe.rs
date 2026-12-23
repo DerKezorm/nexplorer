@@ -115,6 +115,20 @@ pub fn finden<'a>(dateien: impl Iterator<Item = (usize, &'a Path)>) -> Vec<Foto>
     aus
 }
 
+fn rolle_von(name: &str) -> Option<Rolle> {
+    rolle(zerlegen(name.as_bytes())?.1)
+}
+
+/// Eine Datei mit Angaben zu einem Foto („IMG_1.xmp“), dem Namen nach
+pub(crate) fn ist_beidatei(name: &str) -> bool {
+    matches!(rolle_von(name), Some(Rolle::Beidatei(_)))
+}
+
+/// Ein Foto, dem Namen nach (RAW oder Bild, keine Beidatei)
+pub(crate) fn ist_foto(name: &str) -> bool {
+    matches!(rolle_von(name), Some(Rolle::Bild(_) | Rolle::Raw))
+}
+
 /// Teilt eine Auswahl in Fotos und einzelne Einträge, in der Reihenfolge, in der sie zuerst vorkommen. Schaut auf dem
 /// Datenträger nach, ob nicht ein Ordner so heißt.
 pub fn aufteilen(pfade: &[PathBuf]) -> Vec<Vec<PathBuf>> {

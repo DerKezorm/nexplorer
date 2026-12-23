@@ -22,6 +22,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use crate::begrenzt;
 use crate::suche::falten;
+use crate::t;
 
 /// Größer wird eine Textdatei nicht gelesen
 const TEXT_GRENZE: u64 = 8 * 1024 * 1024;
@@ -262,7 +263,7 @@ pub fn aufraeumen() -> usize {
 
 /// Liest eine Textdatei; `None`, wenn sie binär aussieht
 fn textdatei(pfad: &Path) -> Option<String> {
-    let mut f = std::fs::File::open(pfad).ok()?;
+    let mut f = begrenzt::oeffnen(pfad).ok()?;
     let mut daten = Vec::new();
     f.by_ref().take(TEXT_HOECHSTENS as u64).read_to_end(&mut daten).ok()?;
     if daten[..daten.len().min(8192)].contains(&0) {
@@ -584,6 +585,35 @@ pub fn erkennen(pfad: &Path, sprachen: &str) -> bool {
         }
         None => false,
     }
+}
+
+/// Der Text eines Bildes oder PDFs zum Kopieren: der gemerkte oder der des PDFs selbst, sonst aus der Texterkennung
+/// (das kann dauern). Leer, wenn keiner darin steht; der Fehler ist ein Satz.
+pub fn herauslesen(pfad: &Path) -> Result<String, String> {
+    let m = std::fs::metadata(pfad).map_err(|e| crate::dateiop::fehlertext(&e))?;
+    let klein = falten(&pfad.file_name().unwrap_or_default().to_string_lossy());
+    let grenze = match quelle(&klein) {
+        Some(Quelle::Bild) => BILD_GRENZE,
+        Some(Quelle::Pdf) => DOKUMENT_GRENZE,
+        _ => return Err(t!("Aus dieser Art Datei lässt sich kein Text lesen.").into()),
+    };
+    if m.len() > grenze {
+        return Err(t!("Die Datei ist dafür zu groß.").into());
+    }
+    if let Some(t) = text(pfad, &klein, &m) {
+        return Ok(t.replace('\u{c}', "\n").trim().to_string());
+    }
+    let sprachen = ocr_sprachen().ok_or(t!("Texterkennung fehlt: tesseract ist nicht installiert (Pakete tesseract und tesseract-data-deu)."))?;
+    if !erkennen(pfad, &sprachen) {
+        return Err(t!("Die Texterkennung konnte die Datei nicht lesen.").into());
+    }
+    let t = gespeichert(pfad, Stand::von(&m)).map(|(_, t)| t).unwrap_or_default();
+    Ok(t.replace('\u{c}', "\n").trim().to_string())
+}
+
+/// Lässt sich aus einer Datei dieses Namens Text herauslesen ([`herauslesen`])?
+pub fn hat_vielleicht_text(name: &str) -> bool {
+    matches!(quelle(&falten(name)), Some(Quelle::Bild | Quelle::Pdf))
 }
 
 /// Braucht diese Datei die Texterkennung, und hat sie sie schon? `None`: braucht sie nicht (kein Bild, PDF mit

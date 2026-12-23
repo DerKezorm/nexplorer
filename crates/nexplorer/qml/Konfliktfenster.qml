@@ -1,6 +1,6 @@
 // Rückfrage, wenn es am Ziel schon einen Eintrag mit dem Namen gibt: ersetzen, zusammenführen, beide behalten,
-// überspringen oder abbrechen. Dasselbe Fenster fragt, wenn beim Verschieben Schlagworte verloren gingen. Eine für alle Fenster; sie erscheint über dem Fenster, das den Auftrag gab, und
-// bleibt auch ohne Fenster, damit ein Auftrag nach dem Schließen nicht für immer wartet.
+// überspringen oder abbrechen. Dasselbe Fenster fragt, wenn beim Verschieben Schlagworte verloren gingen oder am Ziel
+// der Platz nicht reicht. Eine für alle Fenster; sie erscheint über dem Fenster, das den Auftrag gab, und bleibt auch ohne Fenster, damit ein Auftrag nach dem Schließen nicht für immer wartet.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -17,6 +17,10 @@ Window {
     readonly property bool ordner: Auftragsliste.frageBeideOrdner
     // Die andere Frage: Am Ziel gibt es keine Schlagworte, Sterne und Kommentare
     readonly property bool schlagworte: Auftragsliste.frageSchlagworte > 0
+    // Und noch eine: Am Ziel ist zu wenig Platz
+    readonly property bool platz: Auftragsliste.frageGebraucht > 0
+    // Es geht um den ganzen Auftrag, nicht um eine Datei
+    readonly property bool vorab: schlagworte || platz
     // Das Fenster (oder der Öffnen- und Speichern-Dialog), das den Auftrag gab, wenn es noch offen ist
     readonly property var besitzer: app.fenster.concat(app.dialoge).find(f => f.gehoert(Auftragsliste.frageFenster)) || null
 
@@ -26,7 +30,8 @@ Window {
         Auftragsliste.antworten(nummer, entscheidung, fuerAlle.visible && fuerAlle.checked)
     }
 
-    title: schlagworte ? qsTr("Schlagworte gehen verloren")
+    title: platz ? qsTr("Zu wenig Platz")
+         : schlagworte ? qsTr("Schlagworte gehen verloren")
          : ordner ? qsTr("Ordner gibt es schon") : qsTr("Datei gibt es schon")
     flags: Qt.Dialog
     modality: Qt.WindowModal
@@ -52,11 +57,12 @@ Window {
     }
     // Das Fenster geht von selbst auf, oft mitten im Tippen. Darum gilt am Anfang der Knopf, der nichts kostet: „Beide
     // behalten“ (nicht „Überspringen“, sonst fehlte die Datei am Ziel, ohne dass es jemand merkt), bei Ordnern
-    // „Zusammenführen“, das wegen jeder Datei wieder fragt, bei Schlagworten „Nur kopieren“. Und Tasten zählen erst einen Augenblick später.
+    // „Zusammenführen“, das wegen jeder Datei wieder fragt, bei Schlagworten „Nur kopieren“, bei zu wenig Platz
+    // „Abbrechen“. Und Tasten zählen erst einen Augenblick später.
     readonly property bool gesperrt: sperre.running
     function bereitmachen() {
         sperre.restart()
-        ;(ordner ? hauptknopf : beideKnopf).forceActiveFocus()
+        ;(platz ? abbruchKnopf : ordner ? hauptknopf : beideKnopf).forceActiveFocus(Qt.TabFocusReason)
     }
     onActiveChanged: if (active) sperre.restart()
     Timer {
@@ -88,6 +94,8 @@ Window {
     // Eingabe betätigt den Knopf, der den Fokus hat, und nur ihn (von Haus aus täte es nur die Leertaste)
     component Knopf: QQC2.Button {
         id: knopf
+        // Genau der ist hervorgehoben, den die Eingabetaste betätigt
+        highlighted: activeFocus
         Keys.onPressed: e => {
             const eingabe = e.key === Qt.Key_Return || e.key === Qt.Key_Enter
             e.accepted = eingabe || (dialog.gesperrt && e.key === Qt.Key_Space)
@@ -110,7 +118,11 @@ Window {
             level: 3
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            text: dialog.schlagworte
+            text: dialog.platz
+                ? Sprache.fuellen(qsTr("In „%1“ fehlen %2 Platz."),
+                                  [Auftragsliste.frageName || "/",
+                                   Qt.locale().formattedDataSize(Auftragsliste.frageGebraucht - Auftragsliste.frageFrei, 1)])
+                : dialog.schlagworte
                 ? qsTr("„%1“ kann keine Schlagworte, Sterne und Kommentare speichern.").arg(Auftragsliste.frageName)
                 : Sprache.fuellen(dialog.ordner ? qsTr("Den Ordner „%1“ gibt es in „%2“ schon.")
                                                 : qsTr("„%1“ gibt es in „%2“ schon."),
@@ -131,6 +143,15 @@ Window {
                        + "%Ln Elemente tragen welche. Beim Verschieben gehen sie verloren.", "", Auftragsliste.frageSchlagworte)
                   + " " + qsTr("Beim Kopieren bleiben die Originale damit, wo sie sind.")
         }
+        QQC2.Label {
+            Layout.fillWidth: true
+            visible: dialog.platz
+            wrapMode: Text.Wrap
+            text: Sprache.fuellen(qsTr("Gebraucht werden etwa %1, frei sind %2."),
+                                  [Qt.locale().formattedDataSize(Auftragsliste.frageGebraucht, 1),
+                                   Qt.locale().formattedDataSize(Auftragsliste.frageFrei, 1)])
+                  + " " + qsTr("Was nicht mehr hineinpasst, bleibt, wo es ist.")
+        }
         // RAW und JPEG zusammen: die Antwort gilt für alle Dateien des Fotos
         QQC2.Label {
             Layout.fillWidth: true
@@ -148,7 +169,7 @@ Window {
         }
 
         GridLayout {
-            visible: !dialog.schlagworte
+            visible: !dialog.vorab
             Layout.fillWidth: true
             Layout.topMargin: Kirigami.Units.smallSpacing
             columns: 2
@@ -241,7 +262,7 @@ Window {
 
         QQC2.Label {
             Layout.fillWidth: true
-            visible: !dialog.schlagworte
+            visible: !dialog.vorab
             wrapMode: Text.Wrap
             opacity: 0.7
             font: Kirigami.Theme.smallFont
@@ -259,6 +280,7 @@ Window {
             spacing: Kirigami.Units.smallSpacing
 
             Knopf {
+                id: abbruchKnopf
                 text: qsTr("Abbrechen")
                 icon.source: "image://symbol/x"
                 onClicked: dialog.antworten(4)
@@ -289,20 +311,20 @@ Window {
                 Layout.fillWidth: true
             }
             Knopf {
-                visible: !dialog.schlagworte
+                visible: !dialog.vorab
                 text: qsTr("Überspringen")
                 onClicked: dialog.antworten(3)
             }
             Knopf {
                 id: beideKnopf
-                highlighted: !dialog.ordner
+                visible: !dialog.platz
                 text: dialog.schlagworte ? qsTr("Nur kopieren") : qsTr("Beide behalten")
                 onClicked: dialog.antworten(2)
             }
             Knopf {
                 id: hauptknopf
-                highlighted: dialog.ordner
-                text: dialog.schlagworte ? qsTr("Trotzdem verschieben")
+                text: dialog.platz ? qsTr("Trotzdem übertragen")
+                    : dialog.schlagworte ? qsTr("Trotzdem verschieben")
                     : dialog.ordner ? qsTr("Zusammenführen") : qsTr("Ersetzen")
                 onClicked: dialog.antworten(dialog.ordner ? 1 : 0)
             }

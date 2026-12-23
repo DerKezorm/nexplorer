@@ -18,6 +18,7 @@ use nex_core::adresse;
 use nex_core::dateiwahl::{self, Art, Auftrag, Eingabe, Ergebnis, Typfilter};
 use nex_core::dateiop::fehlertext;
 use nex_core::dialogordner;
+use nex_core::eintrag::{aus_kennung, kennung};
 use nex_core::programme::{self, Umgebung};
 use nex_core::{t, tf};
 use serde_json::{json, Value};
@@ -170,13 +171,13 @@ fn mit_endung(name: &str, filter: Option<&Typfilter>, offen: &str) -> String {
 fn angaben(pfad: &Path) -> Value {
     let m = pfad.metadata().or_else(|_| pfad.symlink_metadata()).ok();
     let zeit = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-    let name = pfad.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = pfad.file_name().map(|n| kennung(Path::new(n))).unwrap_or_default();
     let frei = pfad.parent().and_then(|o| dateiwahl::ziele_fuer(o, &[name], false).pop());
     json!({
         "groesse": m.map_or(0, |m| m.len()),
         "zeit": zeit.map_or(0, |z| z.as_millis() as u64),
         "symbol": crate::ordnermodell::qobject::nex_mime(&QString::from(&*pfad.to_string_lossy()), false).to_string(),
-        "frei": frei,
+        "frei": frei.map(|p| kennung(&p)),
     })
 }
 
@@ -357,29 +358,32 @@ impl qobject::Dateiwahl {
         let (text, ordner, filter, offen) = (text.to_string(), ordner.to_string(), filter_aus(filter), offen.to_string());
         self.im_faden(move || {
             let endung = |n: &str| mit_endung(n, filter.as_ref(), &offen);
-            match dateiwahl::eingabe_mit_endung(&text, Path::new(&ordner), &heim(), endung) {
-                Eingabe::Ordner(p) => json!({ "ordner": p }),
+            match dateiwahl::eingabe_mit_endung(&text, &aus_kennung(&ordner), &heim(), endung) {
+                Eingabe::Ordner(p) => json!({ "ordner": kennung(&p) }),
                 Eingabe::Datei(p) => {
                     let gibts = p.symlink_metadata().is_ok();
-                    json!({ "datei": p, "schreibbar": p.parent().is_some_and(schreibbar), "angaben": gibts.then(|| angaben(&p)) })
+                    json!({ "datei": kennung(&p), "schreibbar": p.parent().is_some_and(schreibbar), "angaben": gibts.then(|| angaben(&p)) })
                 }
-                Eingabe::Fehlt(p) => json!({ "fehlt": p }),
+                Eingabe::Fehlt(p) => json!({ "fehlt": kennung(&p) }),
                 Eingabe::Fehler(f) => json!({ "fehler": f }),
             }
         })
     }
 
     pub fn mehrere_pruefen(self: Pin<&mut Self>, ordner: &QString, namen: &QString) -> i32 {
-        let (ordner, namen) = (PathBuf::from(ordner.to_string()), namen_aus(namen));
+        let (ordner, namen) = (aus_kennung(&ordner.to_string()), namen_aus(namen));
         self.im_faden(move || {
+            let ziele = |ersetzen| -> Vec<String> {
+                dateiwahl::ziele_fuer(&ordner, &namen, ersetzen).iter().map(|p| kennung(p)).collect()
+            };
             json!({ "schreibbar": schreibbar(&ordner), "da": dateiwahl::schon_da(&ordner, &namen),
-                    "ersetzen": dateiwahl::ziele_fuer(&ordner, &namen, true),
-                    "daneben": dateiwahl::ziele_fuer(&ordner, &namen, false) })
+                    "ersetzen": ziele(true),
+                    "daneben": ziele(false) })
         })
     }
 
     pub fn anlegen(self: Pin<&mut Self>, ordner: &QString) -> i32 {
-        let ordner = ordner.to_string();
+        let ordner = aus_kennung(&ordner.to_string());
         self.im_faden(move || {
             let fehler = std::fs::create_dir_all(ordner).err();
             let text = fehler.map(|e| tf!("Der Ordner ließ sich nicht anlegen: {e}", fehlertext(&e)));
@@ -415,7 +419,7 @@ impl qobject::Dateiwahl {
     }
 
     pub fn schlagworte_moeglich(&self, ordner: &QString) -> bool {
-        let ordner = PathBuf::from(ordner.to_string());
+        let ordner = aus_kennung(&ordner.to_string());
         ordner.is_absolute() && !nex_core::netz::ist_netz(&ordner) && nex_core::schlagworte::moeglich(&ordner)
     }
 

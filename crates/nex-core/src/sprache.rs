@@ -75,6 +75,15 @@ fn eintraege(po: &str) -> Vec<Eintrag> {
         Quelle,
         Text(usize),
     }
+    // Gibt es die Einzahl schon, unterscheidet nur dieser Zusatz („Mehrzahl“, „Mehrzahl 2“) die beiden (werkzeuge/texte.py)
+    let fertig = |mut e: Eintrag| {
+        if e.quelle.contains('|') {
+            if let Some(k) = e.kontext.trim_end_matches(|c: char| c.is_ascii_digit() || c == ' ').strip_suffix("Mehrzahl") {
+                e.kontext = k.trim_end().to_string();
+            }
+        }
+        e
+    };
     let mut alle = Vec::new();
     let mut e = Eintrag::default();
     let mut feld = Feld::Keins;
@@ -85,7 +94,7 @@ fn eintraege(po: &str) -> Vec<Eintrag> {
         let (wort, rest) = if zeile.starts_with('"') { ("", zeile) } else { zeile.split_once(' ').unwrap_or((zeile, "")) };
         // Mit msgctxt oder msgid nach einer Übersetzung beginnt der nächste Eintrag
         if matches!(wort, "msgctxt" | "msgid") && matches!(feld, Feld::Text(_)) {
-            alle.push(std::mem::take(&mut e));
+            alle.push(fertig(std::mem::take(&mut e)));
         }
         match wort {
             "" => {}
@@ -110,7 +119,7 @@ fn eintraege(po: &str) -> Vec<Eintrag> {
         }
     }
     if matches!(feld, Feld::Text(_)) {
-        alle.push(e);
+        alle.push(fertig(e));
     }
     alle
 }

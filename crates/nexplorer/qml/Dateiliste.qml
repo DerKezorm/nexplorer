@@ -51,6 +51,8 @@ FocusScope {
     // „Kopieren/Verschieben nach …“: das Fenster fragt nach dem Ziel
     signal nachOrt(bool verschieben)
     signal versteckteUmschalten()
+    // Beim Ziehen geht ein Ordner auf, wenn man kurz darauf wartet
+    property bool aufspringen: true
     // Im Dialog: aus einem anderen Fenster hineingezogen; der Dialog springt dorthin
     signal hineingezogen(var uris)
 
@@ -1189,6 +1191,13 @@ FocusScope {
         const pfad = umbenennPfad, e = umbenennEntwurf
         if (pfad === "")
             return
+        // Mit der Eingabetaste: Geht der Name nicht, bleibt das Feld offen, statt das Getippte zu verlieren
+        const fehler = uebernehmen && fokus && e && e.text.trim() !== e.name && e.text.trim().length > 0
+            ? modell.umbenennenPruefen(pfad, e.text) : ""
+        if (fehler !== "") {
+            meldung(fehler)
+            return
+        }
         umbenennPfad = ""
         umbenennEntwurf = null
         if (uebernehmen && e && e.text.trim() !== e.name && e.text.trim().length > 0) {
@@ -2529,6 +2538,27 @@ FocusScope {
             const i = ansicht.indexAt(p.x + ansicht.contentX, p.y + ansicht.contentY)
             const element = i >= 0 ? ansicht.itemAtIndex(i) : null
             return element && element.istOrdner && !wurzel.modell.laedt ? i : -1
+        }
+
+        // Kurz über einem Ordner warten: Er geht auf, im Baum klappt er auf (wie im Finder)
+        readonly property string wartetAuf: {
+            const element = zeile >= 0 && containsDrag ? ansicht.itemAtIndex(zeile) : null
+            return element ? element.pfad : ""
+        }
+        onWartetAufChanged: wartetAuf !== "" && wurzel.aufspringen ? aufspringUhr.restart() : aufspringUhr.stop()
+        Timer {
+            id: aufspringUhr
+            interval: 1000
+            onTriggered: {
+                const pfad = ablage.wartetAuf
+                if (pfad === "" || wurzel.modell.laedt)
+                    return
+                ablage.zeile = -1
+                if (wurzel.baumAn)
+                    wurzel.modell.aufklappen(pfad, true)
+                else
+                    wurzel.modell.oeffnen(pfad)
+            }
         }
 
         onEntered: springt = wurzel.dialog && !Dateiwahl.ziehtSelbst()

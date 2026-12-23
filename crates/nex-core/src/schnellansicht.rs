@@ -3,7 +3,6 @@
 //! Die Art folgt dem MIME-Typ; Unbekanntes wird angelesen und als Text gezeigt, wenn es danach aussieht. Gelesen wird
 //! höchstens [`GRENZE`] Bytes, damit auch eine riesige Logdatei sofort da ist.
 
-use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
@@ -93,7 +92,7 @@ pub fn art(pfad: &Path, mime: &str, ordner: bool) -> Art {
 /// sagt, ob abgeschnitten wurde.
 pub fn text_lesen(pfad: &Path) -> Option<(String, bool)> {
     let mut puffer = Vec::with_capacity(16 * 1024);
-    File::open(pfad).ok()?.take(GRENZE as u64 + 1).read_to_end(&mut puffer).ok()?;
+    crate::begrenzt::oeffnen(pfad).ok()?.take(GRENZE as u64 + 1).read_to_end(&mut puffer).ok()?;
     let abgeschnitten = puffer.len() > GRENZE;
     puffer.truncate(GRENZE);
     if puffer.contains(&0) {

@@ -62,7 +62,9 @@ ColumnLayout {
                 readonly property bool an: wahl.symbol === zelle.modelData
                 color: an ? Qt.alpha(Kirigami.Theme.highlightColor, 0.35)
                      : zelle.hovered ? Qt.alpha(Kirigami.Theme.textColor, 0.1) : "transparent"
-                border.width: an ? 1 : 0
+                // Wo die Pfeiltasten gerade stehen
+                readonly property bool hier: raster.activeFocus && zelle.GridView.isCurrentItem
+                border.width: hier ? 2 : an ? 1 : 0
                 border.color: Kirigami.Theme.highlightColor
             }
             contentItem: Item {
@@ -76,6 +78,8 @@ ColumnLayout {
             }
             // `symbol` ist von außen gebunden; die Wahl geht nur als Signal hinaus
             onClicked: wahl.gewaehlt(modelData)
+            Keys.onReturnPressed: clicked()
+            Keys.onEnterPressed: clicked()
         }
 
         Kirigami.PlaceholderMessage {

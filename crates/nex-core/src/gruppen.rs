@@ -223,21 +223,22 @@ fn nach_art(ordner: bool, mime: &str) -> Gruppe {
 }
 
 fn nach_groesse(ordner: bool, groesse: u64) -> Gruppe {
-    const KB: u64 = 1000;
+    // Wie die Spalte „Größe“ und die Suche
+    const KB: u64 = 1024;
     let (rang, name) = if ordner {
         (0, tk!("mehrere", "Ordner"))
     } else if groesse == 0 {
         (1, t!("Leer"))
     } else if groesse < 10 * KB {
-        (2, t!("Winzig (unter 10 KB)"))
+        (2, t!("Winzig (unter 10 KiB)"))
     } else if groesse < KB * KB {
-        (3, t!("Klein (unter 1 MB)"))
+        (3, t!("Klein (unter 1 MiB)"))
     } else if groesse < 100 * KB * KB {
-        (4, t!("Mittel (unter 100 MB)"))
+        (4, t!("Mittel (unter 100 MiB)"))
     } else if groesse < KB * KB * KB {
-        (5, t!("Groß (unter 1 GB)"))
+        (5, t!("Groß (unter 1 GiB)"))
     } else {
-        (6, t!("Riesig (ab 1 GB)"))
+        (6, t!("Riesig (ab 1 GiB)"))
     };
     Gruppe::neu(rang, name)
 }
@@ -299,7 +300,7 @@ mod tests {
         assert_eq!(eine(Nach::Art, &angaben("a", "application/x-compressed-tar")), "Archive");
         let mut g = angaben("a", "");
         g.groesse = 5_000_000;
-        assert_eq!(eine(Nach::Groesse, &g), "Mittel (unter 100 MB)");
+        assert_eq!(eine(Nach::Groesse, &g), "Mittel (unter 100 MiB)");
         g.bewertung = 7;
         assert_eq!(eine(Nach::Bewertung, &g), "4 Sterne");
         let s = ["rot".to_string(), "blau".to_string()];

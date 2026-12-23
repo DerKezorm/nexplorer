@@ -314,12 +314,14 @@ QQC2.ApplicationWindow {
             return
         if (markenOffen && !markenwahl.uebernehmen())
             return
+        // Ein ganzer Pfad gilt überall, auch wenn die Liste gerade den Papierkorb oder ein Archiv zeigt
+        const ganz = !neben && /^(\/|~(\/|$))/.test(namensFeld.text.trim())
         const ort = neben || speicherOrt
-        if (!ort.startsWith("/") || !seite.liste.schreibbar) {
+        if (!ganz && (!ort.startsWith("/") || !seite.liste.schreibbar)) {
             melden(qsTr("Hier lässt sich nichts speichern."))
             return
         }
-        abwarten(Dateiwahl.pruefen(namensFeld.text, ort, typText, offenerName), nameGeprueft)
+        abwarten(Dateiwahl.pruefen(namensFeld.text, ort.startsWith("/") ? ort : "/", typText, offenerName), nameGeprueft)
     }
     function nameGeprueft(e) {
         if (e.fehlt) {
@@ -570,6 +572,12 @@ QQC2.ApplicationWindow {
     Shortcut { sequences: ["Alt+Left", "Backspace"]; onActivated: dateidialog.seite.modell.zurueck() }
     Shortcut { sequence: "Alt+Right"; onActivated: dateidialog.seite.modell.vor() }
     Shortcut { sequence: "Alt+Up"; onActivated: dateidialog.seite.modell.hoch() }
+    // Auch aus dem Namensfeld, in dem der Speichern-Dialog beginnt
+    Shortcut {
+        sequence: "F10"
+        enabled: dateidialog.seite.liste.schreibbar && !dateidialog.seite.modell.suche
+        onActivated: dateidialog.seite.liste.neuerOrdner()
+    }
     Shortcut { sequence: "Ctrl+L"; onActivated: pfadleiste.bearbeiten() }
     Shortcut { sequence: "F9"; onActivated: dateidialog.einstellungen.seitenleiste = !dateidialog.einstellungen.seitenleiste }
     // Von innen nach außen: Umbenennen, Suchfeld und Pfad tippen fangen Esc selbst, ein offenes Menü auch; dann endet
@@ -869,11 +877,11 @@ QQC2.ApplicationWindow {
                 // Was hier kopiert oder verschoben wird, mit Fortschritt; es läuft weiter, wenn der Dialog zugeht
                 Auftragsanzeige {}
                 // Nur Text wie im Konfliktfenster; auf dem hervorgehobenen Knopf ginge ein Symbol unter
-                QQC2.Button {
+                Eingabeknopf {
                     text: qsTr("Abbrechen")
                     onClicked: dateidialog.abbrechen()
                 }
-                QQC2.Button {
+                Eingabeknopf {
                     text: dateidialog.knopfText
                     highlighted: true
                     enabled: dateidialog.pruefung !== 0 ? false

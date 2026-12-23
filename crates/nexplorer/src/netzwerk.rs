@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::process::{Command, Stdio};
@@ -15,7 +15,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use nex_core::konfigdatei;
 use nex_core::netz::{self, Art, Verbindung};
-use nex_core::{merk, sprache, t, tf};
+use nex_core::{merk, sprache, t, tf, wecken};
 use serde_json::{json, Value};
 
 use crate::einstellungen;
@@ -82,6 +82,11 @@ pub mod qobject {
         /// anmelden oder fehlgeschlagen.
         #[qinvokable]
         fn verbinden(self: Pin<&mut Netzwerk>, id: &QString, passwort: &QString, merken: bool);
+
+        /// Weckt den Server einer Verbindung auf (Wake on LAN), wartet, bis er antwortet, und verbindet dann.
+        /// Antwort wie bei verbinden.
+        #[qinvokable]
+        fn aufwecken(self: Pin<&mut Netzwerk>, id: &QString);
 
         /// Sucht Geräte im Netz, die SMB, SFTP oder WebDAV anbieten; Antwort über gefunden
         #[qinvokable]
@@ -151,7 +156,7 @@ impl Default for NetzwerkRust {
 
 fn zu_json(v: &Verbindung) -> Value {
     json!({ "id": v.id, "name": v.name, "art": v.art.schema(), "server": v.server, "port": v.port,
-            "ordner": v.ordner, "benutzer": v.benutzer })
+            "ordner": v.ordner, "benutzer": v.benutzer, "mac": v.mac })
 }
 
 fn aus_json(w: &Value) -> Option<Verbindung> {
@@ -170,6 +175,7 @@ fn aus_json(w: &Value) -> Option<Verbindung> {
         port,
         ordner: text("ordner"),
         benutzer: text("benutzer"),
+        mac: text("mac"),
     })
 }
 
@@ -243,6 +249,42 @@ fn erreichbar(v: &Verbindung) -> Result<(), String> {
         }
     }
     Err(tf!("„{}“ antwortet nicht (Port {port}). Ist der Server an und im selben Netz?", v.server, port))
+}
+
+/// So lange darf ein Server zum Aufwachen brauchen, und so oft geht der Weckruf hinaus
+const AUFWACHEN: Duration = Duration::from_secs(120);
+const RUF: Duration = Duration::from_secs(15);
+
+/// Weckt den Server und wartet, bis er antwortet
+fn aufwachen(v: &Verbindung) -> Result<(), String> {
+    let anfang = Instant::now();
+    let mut gerufen: Option<Instant> = None;
+    loop {
+        if gerufen.is_none_or(|g| g.elapsed() >= RUF) {
+            wecken::rufen(&v.mac).map_err(|e| tf!("Der Weckruf ging nicht hinaus: {}", nex_core::dateiop::fehlertext(&e)))?;
+            gerufen = Some(Instant::now());
+        }
+        if erreichbar(v).is_ok() {
+            // Der Anschluss ist oft schon da, bevor die Freigaben bereit sind
+            if anfang.elapsed() > Duration::from_secs(5) {
+                thread::sleep(Duration::from_secs(4));
+            }
+            return Ok(());
+        }
+        if anfang.elapsed() >= AUFWACHEN {
+            return Err(tf!("„{}“ ist nicht aufgewacht. Am Gerät muss „Wake on LAN“ eingeschaltet sein.", v.server));
+        }
+        thread::sleep(Duration::from_secs(1));
+    }
+}
+
+/// Die Hardware-Adresse des Servers, wenn er im eigenen Netz steht
+fn mac_von(v: &Verbindung) -> Option<String> {
+    let tabelle = std::fs::read_to_string("/proc/net/arp").ok()?;
+    (v.server.as_str(), v.port.unwrap_or(v.art.standardport())).to_socket_addrs().ok()?.find_map(|a| match a {
+        SocketAddr::V4(a) => wecken::mac_aus_arp(&tabelle, *a.ip()),
+        SocketAddr::V6(_) => None,
+    })
 }
 
 fn einhaengen(v: &Verbindung, passwort: Option<&str>) -> Result<PathBuf, Fehlschlag> {
@@ -480,7 +522,7 @@ impl qobject::Netzwerk {
                 json!({ "id": v.id, "name": v.name, "adresse": v.adresse().map(String::from).unwrap_or_default(),
                         "art": v.art.schema(), "symbol": symbol(v.art), "zustand": zustand_text(z),
                         "pfad": pfad.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
-                        "fehler": fehler, "system": false })
+                        "fehler": fehler, "system": false, "weckbar": !v.mac.is_empty() })
             })
             .collect();
         let system = netz::system_laufwerke();
@@ -560,6 +602,8 @@ impl qobject::Netzwerk {
         let mut liste = self.verbindungen.clone();
         let mut woanders = false;
         if let Some(alt) = liste.iter_mut().find(|v| !neu.id.is_empty() && v.id == neu.id) {
+            // Der Dialog kennt die Hardware-Adresse nicht
+            neu.mac = if alt.server == neu.server { alt.mac.clone() } else { String::new() };
             // Neue Adresse: das gemerkte Passwort gehört zur alten
             if alt.adresse() != neu.adresse() {
                 woanders = true;
@@ -605,7 +649,29 @@ impl qobject::Netzwerk {
         self.geaendert();
     }
 
-    pub fn verbinden(mut self: Pin<&mut Self>, id: &QString, passwort: &QString, merken: bool) {
+    pub fn verbinden(self: Pin<&mut Self>, id: &QString, passwort: &QString, merken: bool) {
+        self.verbinden_mit(id, passwort, merken, false);
+    }
+
+    pub fn aufwecken(self: Pin<&mut Self>, id: &QString) {
+        self.verbinden_mit(id, &QString::default(), false, true);
+    }
+
+    /// Merkt sich die Hardware-Adresse des Servers, falls sie neu ist
+    fn mac_merken(mut self: Pin<&mut Self>, id: &str, mac: String) {
+        if self.finden(id).is_none_or(|v| v.mac == mac) {
+            return;
+        }
+        self.as_mut().neu_lesen();
+        let mut liste = self.verbindungen.clone();
+        let Some(v) = liste.iter_mut().find(|v| v.id == id) else { return };
+        v.mac = mac;
+        if sichern(&liste).is_ok() {
+            self.as_mut().rust_mut().verbindungen = liste;
+        }
+    }
+
+    fn verbinden_mit(mut self: Pin<&mut Self>, id: &QString, passwort: &QString, merken: bool, wecken: bool) {
         let id = id.to_string();
         let Some(v) = self.finden(&id).cloned() else { return };
         if self.zustand.get(&id).map(|(z, _)| *z) == Some(Zustand::Verbindet) {
@@ -618,7 +684,9 @@ impl qobject::Netzwerk {
             let adresse = v.adresse().map(String::from).unwrap_or_default();
             let gemerkt = if eingegeben.is_empty() { schluessel::holen(&adresse) } else { None };
             let passwort = if eingegeben.is_empty() { gemerkt.clone() } else { Some(eingegeben.clone()) };
-            let ergebnis = einhaengen(&v, passwort.as_deref());
+            let wach = if wecken { aufwachen(&v) } else { Ok(()) };
+            let ergebnis = wach.map_err(Fehlschlag::Unerreichbar).and_then(|()| einhaengen(&v, passwort.as_deref()));
+            let mac = if ergebnis.is_ok() { mac_von(&v) } else { None };
             if ergebnis.is_ok() && merken && !eingegeben.is_empty() {
                 schluessel::merken(&adresse, &v.name, &eingegeben);
             }
@@ -628,6 +696,9 @@ impl qobject::Netzwerk {
                     Ok(pfad) => {
                         crate::namen::verbunden(&v.id, &pfad);
                         n.as_mut().rust_mut().lokal.insert(v.id.clone(), pfad.clone());
+                        if let Some(mac) = mac {
+                            n.as_mut().mac_merken(&v.id, mac);
+                        }
                         n.as_mut().zustand_setzen(&v.id, Zustand::Verbunden, String::new());
                         n.verbunden(id_q, qs(&pfad.to_string_lossy()));
                     }

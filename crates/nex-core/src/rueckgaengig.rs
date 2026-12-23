@@ -6,10 +6,10 @@
 //! eine Meldung. Kopien und neue Ordner gehen beim Rückgängigmachen in den Papierkorb, nicht ins Nichts.
 
 use std::collections::HashSet;
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-use crate::dateiop::{self, Bericht, Stand, Steuerung};
+use crate::dateiop::{self, Aufgeloest, Bericht, Stand, Steuerung};
 use crate::papierkorb::{self, ImPapierkorb, Weggelegt};
 use crate::{merk, sprache, tf};
 
@@ -26,6 +26,9 @@ pub enum Schritt {
     Angelegt(PathBuf),
     /// Ordner, die beim Verschieben nebenbei entstanden, die äußeren zuerst: verschwinden wieder, wenn sie leer sind
     Leerordner(Vec<PathBuf>),
+    /// Ordner, die beim Verschieben in gleichnamigen aufgingen, die inneren zuerst. `weg`: umkehren legt sie mit ihren
+    /// Rechten wieder an, sonst verschwinden sie wieder, wenn sie leer sind.
+    Aufgeloest { ordner: Vec<Aufgeloest>, weg: bool },
     /// Verknüpfungen, die entstanden
     Verknuepft(Vec<PathBuf>),
     Weggeworfen(Vec<Weggelegt>),
@@ -93,6 +96,17 @@ pub struct Umkehrung {
     pub rest: Option<Schritt>,
 }
 
+/// Legt einen aufgelösten Ordner mit seinen Rechten wieder an, wenn das Laufwerk noch da ist
+fn wieder_anlegen(o: &Aufgeloest) -> bool {
+    let oben = o.pfad.parent().and_then(|p| std::fs::symlink_metadata(p).ok());
+    oben.is_some_and(|m| m.dev() == o.geraet)
+        && std::fs::DirBuilder::new().mode(o.modus & 0o777).create(&o.pfad).is_ok()
+        && {
+            let _ = std::fs::set_permissions(&o.pfad, std::fs::Permissions::from_mode(o.modus));
+            true
+        }
+}
+
 fn da(pfad: &Path) -> bool {
     std::fs::symlink_metadata(pfad).is_ok()
 }
@@ -137,6 +151,9 @@ impl Schritt {
             }
         }
         abschnitt(&b.ersetzt[weg_ab..], ziel_ab, b.ziele.len());
+        if !b.aufgeloest.is_empty() {
+            teile.push(Schritt::Aufgeloest { ordner: b.aufgeloest.clone(), weg: true });
+        }
         Schritt::folge(teile)
     }
 
@@ -182,6 +199,12 @@ impl Schritt {
                 merk!("Anlegen von {n} Elementen"),
                 o.len(),
                 o.first().map(PathBuf::as_path),
+            ),
+            Schritt::Aufgeloest { ordner, .. } => was(
+                merk!("Zusammenführen von „{name}“"),
+                merk!("Zusammenführen von {n} Ordnern"),
+                ordner.len(),
+                ordner.first().map(|o| o.pfad.as_path()),
             ),
             Schritt::Verknuepft(z) => was(
                 merk!("Verknüpfen von „{name}“"),
@@ -244,6 +267,10 @@ impl Schritt {
                 g.kopien.first().map(|k| k.0.as_path()),
             ),
             Schritt::Folge(teile) => match teile.as_slice() {
+                // Was dabei an leeren Ordnern wegfiel, gehört dazu
+                [vorn @ .., Schritt::Aufgeloest { .. }] if !vorn.is_empty() => {
+                    Schritt::folge(vorn.to_vec()).map(|s| s.beschreibung()).unwrap_or_default()
+                }
                 // Eine geänderte Datei anstelle der alten (Bilder umwandeln, PDF-Seiten)
                 [Schritt::Weggeworfen(w), Schritt::Kopiert(z)] if w.len() == z.len() => was(
                     merk!("Ersetzen von „{name}“"),
@@ -277,6 +304,7 @@ impl Schritt {
         match self {
             Schritt::Kopiert(p) | Schritt::Zurueckgelegt(p) | Schritt::Entpackt(p) | Schritt::Verknuepft(p) => p.clone(),
             Schritt::Leerordner(o) => o.clone(),
+            Schritt::Aufgeloest { ordner, .. } => ordner.iter().map(|o| o.pfad.clone()).collect(),
             Schritt::Verschoben(paare) | Schritt::Serie(paare) => {
                 paare.iter().flat_map(|(v, n)| [v.clone(), n.clone()]).collect()
             }
@@ -301,6 +329,7 @@ impl Schritt {
             Schritt::Umbenannt { vorher, nachher } => vec![if rueckgaengig { nachher } else { vorher }.clone()],
             Schritt::Weggeworfen(w) => w.iter().map(|w| if rueckgaengig { &w.im_papierkorb } else { &w.herkunft }.clone()).collect(),
             Schritt::Folge(teile) => teile.iter().flat_map(|t| t.nimmt_weg(rueckgaengig)).collect(),
+            Schritt::Aufgeloest { weg, .. } => if rueckgaengig != *weg { self.pfade() } else { Vec::new() },
             // Ändert nur etwas an den Einträgen
             Schritt::Beschlagwortet(_) | Schritt::Symbol(_) | Schritt::Rechte(_) | Schritt::Gedreht(_) => Vec::new(),
             Schritt::Kopiert(_)
@@ -398,6 +427,18 @@ impl Schritt {
                 }
                 let weg = ordner.iter().filter(|o| !da(o)).cloned().collect();
                 Umkehrung { gegen: nicht_leer(weg, Schritt::Leerordner), ..Default::default() }
+            }
+            Schritt::Aufgeloest { ordner, weg } => {
+                let mut geklappt: Vec<Aufgeloest> = if *weg {
+                    ordner.iter().rev().filter(|o| wieder_anlegen(o)).cloned().collect()
+                } else {
+                    ordner.iter().filter(|o| std::fs::remove_dir(&o.pfad).is_ok()).cloned().collect()
+                };
+                if *weg {
+                    geklappt.reverse();
+                }
+                let gegen = nicht_leer(geklappt, |ordner| Schritt::Aufgeloest { ordner, weg: !weg });
+                Umkehrung { gegen, ..Default::default() }
             }
             Schritt::Symbol(aenderungen) => {
                 // Gespeichert ist die Hinrichtung; umkehren heißt: vorher und nachher tauschen

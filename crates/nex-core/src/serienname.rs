@@ -155,7 +155,13 @@ fn umwandeln(regel: &Regel, teil: &str, pfad: &Path, nummer: u64) -> Result<Stri
                 .build()
                 .map_err(|_| t!("Der reguläre Ausdruck ist nicht gültig.").to_string())?;
             if *regex {
-                re.replace_all(teil, durch.as_str()).into_owned()
+                // „$1_neu“ hieße für die Bibliothek: die Gruppe „1_neu“, die es nicht gibt. Gemeint ist Gruppe 1.
+                let nummern = regex::Regex::new(r"\$\$|\$(\d+)").expect("festes Muster");
+                let durch = nummern.replace_all(durch, |c: &regex::Captures| match c.get(1) {
+                    Some(n) => format!("${{{}}}", n.as_str()),
+                    None => "$$".to_string(),
+                });
+                re.replace_all(teil, durch.as_ref()).into_owned()
             } else {
                 re.replace_all(teil, regex::NoExpand(durch)).into_owned()
             }
@@ -197,7 +203,13 @@ fn umwandeln(regel: &Regel, teil: &str, pfad: &Path, nummer: u64) -> Result<Stri
                 } else {
                     aus.extend(z.to_lowercase());
                 }
-                anfang = !z.is_alphanumeric() && z != '\'';
+                anfang = match z {
+                    // Im Wort („don’t“) beginnt danach keins, davor („’n Abend“) noch keins
+                    '\'' | '’' => anfang,
+                    // Zeichen, die auf dem vorigen sitzen: das „¨“ in einem „ü“ vom Mac
+                    '\u{300}'..='\u{36f}' => false,
+                    z => !z.is_alphanumeric(),
+                };
             }
             aus
         }
@@ -325,7 +337,7 @@ pub fn ausfuehren(paare: &[(PathBuf, PathBuf)]) -> Bericht {
     let mut posten: Vec<Posten> = Vec::with_capacity(paare.len());
     for (i, (vorher, nachher)) in paare.into_iter().enumerate() {
         let zwischen = ueber_zwischen
-            .then(|| vorher.with_file_name(format!(".{}.nexplorer-{}-{i}", name(vorher), std::process::id())));
+            .then(|| vorher.with_file_name(crate::teile::versteckt(name(vorher).as_ref(), &format!(".nexplorer-{}-{i}", std::process::id()))));
         if let Some(Err(e)) = zwischen.as_ref().map(|z| dateiop::umbenennen_sicher(vorher, z)) {
             bericht.fehler.push(tf!("„{}“: {}", name(vorher), dateiop::fehlertext(&e)));
             continue;
@@ -397,6 +409,19 @@ mod tests {
 
     fn neu(z: &[Zeile]) -> Vec<&str> {
         z.iter().map(|z| z.neu.as_str()).collect()
+    }
+
+    #[test]
+    fn woerter_gross_und_gruppen() {
+        let woerter = Regel::Schreibweise(Schreibweise::Woerter);
+        let u = |r: &Regel, t: &str| umwandeln(r, t, Path::new("/x"), 0).unwrap();
+        // „für“ vom Mac: u und die Punkte getrennt
+        assert_eq!(u(&woerter, "brief fu\u{308}r anna"), "Brief Fu\u{308}r Anna");
+        assert_eq!(u(&woerter, "don’t DON'T stop"), "Don’t Don't Stop");
+        assert_eq!(u(&woerter, "'hallo' a-b"), "'Hallo' A-B");
+        let r = |durch: &str| Regel::Ersetzen { suchen: r"(\d+)".into(), durch: durch.into(), gross_klein: true, regex: true };
+        assert_eq!(u(&r("$1_neu"), "IMG_12"), "IMG_12_neu");
+        assert_eq!(u(&r("${1}x$$1"), "IMG_12"), "IMG_12x$1");
     }
 
     #[test]

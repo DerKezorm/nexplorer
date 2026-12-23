@@ -101,6 +101,22 @@ impl Drop for Teile {
     }
 }
 
+/// Ein versteckter Zwischenname „.<Name><Ende>“, der auch bei sehr langen Namen erlaubt bleibt. Was gekürzt ist, bekommt
+/// eine Kennzahl, damit zwei lange Namen mit gleichem Anfang nicht denselben ergeben.
+pub(crate) fn versteckt(name: &OsStr, ende: &str) -> OsString {
+    use std::hash::{Hash, Hasher};
+    let mut aus = OsString::from(".");
+    let kurz = kuerzen(name, 60);
+    aus.push(kurz);
+    if kurz != name {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        name.hash(&mut h);
+        aus.push(format!("~{:016x}", h.finish()));
+    }
+    aus.push(ende);
+    aus
+}
+
 /// Kürzt auf höchstens `laenge` Bytes, ohne ein UTF-8-Zeichen zu zerteilen
 pub(crate) fn kuerzen(name: &OsStr, laenge: usize) -> &OsStr {
     let b = name.as_bytes();

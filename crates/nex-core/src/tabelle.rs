@@ -313,6 +313,8 @@ fn blatt(xml: &str, texte: &[String], formate: &[Format], ab_1904: bool) -> (Vec
             ("row", false) => {
                 // Leere Zeilen stehen nicht in der Datei, nur ihre Nummer fehlt
                 nummer = m.angabe("r").and_then(|r| r.parse::<usize>().ok()).map_or(nummer + 1, |r| r.max(nummer + 1));
+                // Mehr zeigt sie nicht; eine riesige Nummer liefe sonst über
+                nummer = nummer.min(ZEILEN + 1);
                 stelle = 0;
                 zeile = Vec::new();
             }
@@ -520,6 +522,19 @@ mod tests {
 
     fn z(t: &[&[&str]]) -> Vec<Vec<String>> {
         t.iter().map(|z| z.iter().map(|s| s.to_string()).collect()).collect()
+    }
+
+    #[test]
+    fn praeparierte_tabelle_und_pipe() {
+        let xml = format!(r#"<row r="1"><c><v>1</v></c></row><row r="{}"/><row><c><v>3</v></c></row>"#, u64::MAX);
+        let (zeilen, gekuerzt) = blatt(&xml, &[], &[], false);
+        assert_eq!((zeilen.len(), gekuerzt), (1, true));
+        let t = tempfile::tempdir().unwrap();
+        let rohr = t.path().join("rohr.csv");
+        assert!(Command::new("mkfifo").arg(&rohr).status().unwrap().success());
+        let (melden, hoeren) = std::sync::mpsc::channel();
+        std::thread::spawn(move || melden.send(lesen(&rohr, "rohr.csv").is_none()));
+        assert_eq!(hoeren.recv_timeout(std::time::Duration::from_secs(5)), Ok(true), "hängt an der Pipe");
     }
 
     #[test]

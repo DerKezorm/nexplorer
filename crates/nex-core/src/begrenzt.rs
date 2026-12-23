@@ -16,6 +16,16 @@ const SPEICHER_GRENZE: u64 = 4 * 1024 * 1024 * 1024;
 /// Liest eine gewöhnliche Datei (auch über eine Verknüpfung), höchstens `grenze` Bytes. Pipes, Geräte, Sockets und
 /// Größeres sind ein Fehler.
 pub fn datei(pfad: &Path, grenze: u64) -> io::Result<Vec<u8>> {
+    let mut daten = Vec::new();
+    File::take(oeffnen(pfad)?, grenze + 1).read_to_end(&mut daten)?;
+    if daten.len() as u64 > grenze {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, t!("die Datei ist zu groß").to_string()));
+    }
+    Ok(daten)
+}
+
+/// Öffnet eine gewöhnliche Datei zum Lesen; an einer Pipe oder einem Gerät hinge schon das Öffnen
+pub(crate) fn oeffnen(pfad: &Path) -> io::Result<File> {
     let zu = |text: &str| io::Error::new(io::ErrorKind::InvalidData, text.to_string());
     // Erst schauen, dann öffnen: schon das Öffnen eines Geräts kann etwas auslösen
     if !fs::metadata(pfad)?.is_file() {
@@ -26,12 +36,7 @@ pub fn datei(pfad: &Path, grenze: u64) -> io::Result<Vec<u8>> {
     if !datei.metadata()?.is_file() {
         return Err(zu(t!("keine gewöhnliche Datei")));
     }
-    let mut daten = Vec::new();
-    File::take(datei, grenze + 1).read_to_end(&mut daten)?;
-    if daten.len() as u64 > grenze {
-        return Err(zu(t!("die Datei ist zu groß")));
-    }
-    Ok(daten)
+    Ok(datei)
 }
 
 /// Was ein Hilfsprogramm ausgegeben hat

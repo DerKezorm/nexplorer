@@ -263,10 +263,7 @@ fn speichern_roh(plan: &Plan, ziel: &Path, ersetzen: bool, heim: Option<&Path>, 
     // Über eine Verknüpfung geöffnet: die Datei ändern, nicht die Verknüpfung
     let ziel = if ersetzen { fs::canonicalize(ziel).map_err(io)? } else { ziel.to_path_buf() };
     let (ordner, name) = (ziel.parent().ok_or(t!("Kein Ordner."))?, ziel.file_name().ok_or(t!("Kein Name."))?);
-    let mut zwischen = OsString::from(".");
-    zwischen.push(name);
-    zwischen.push(format!(".nexplorer-{}.pdf", std::process::id()));
-    let zwischen = ordner.join(zwischen);
+    let zwischen = ordner.join(crate::teile::versteckt(name, &format!(".nexplorer-{}.pdf", std::process::id())));
     // Bis die Rechte des Originals darauf sind, liest es sonst niemand
     fs::File::options().write(true).create_new(true).mode(if plan.erbt { 0o600 } else { 0o666 }).open(&zwischen).map_err(io)?;
     let ergebnis = (|| {

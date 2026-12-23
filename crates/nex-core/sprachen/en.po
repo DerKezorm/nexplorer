@@ -259,12 +259,12 @@ msgid "Abbild einer virtuellen Maschine"
 msgstr "Virtual machine image"
 
 #: begrenzt.rs
-msgid "keine gewöhnliche Datei"
-msgstr "not a regular file"
-
-#: begrenzt.rs
 msgid "die Datei ist zu groß"
 msgstr "the file is too large"
+
+#: begrenzt.rs
+msgid "keine gewöhnliche Datei"
+msgstr "not a regular file"
 
 #: bildwandel.rs
 msgid " (Kopie)"
@@ -358,7 +358,7 @@ msgstr "The name is too long."
 msgid "Root (/) lässt sich nicht umbenennen."
 msgstr "Root (/) cannot be renamed."
 
-#: dateiop.rs fotogruppe.rs serienname.rs
+#: dateiop.rs fotogruppe.rs serienname.rs ordnermodell.rs
 msgid "„{}“ gibt es hier schon."
 msgstr "“{}” already exists here."
 
@@ -811,6 +811,7 @@ msgid "Ohne Bewertung"
 msgstr "No rating"
 
 #: gruppen.rs
+msgctxt "Mehrzahl"
 msgid "1 Stern"
 msgid_plural "{n} Sterne"
 msgstr[0] "1 star"
@@ -870,24 +871,24 @@ msgid "Leer"
 msgstr "Empty"
 
 #: gruppen.rs
-msgid "Winzig (unter 10 KB)"
-msgstr "Tiny (under 10 KB)"
+msgid "Winzig (unter 10 KiB)"
+msgstr "Tiny (under 10 KiB)"
 
 #: gruppen.rs
-msgid "Klein (unter 1 MB)"
-msgstr "Small (under 1 MB)"
+msgid "Klein (unter 1 MiB)"
+msgstr "Small (under 1 MiB)"
 
 #: gruppen.rs
-msgid "Mittel (unter 100 MB)"
-msgstr "Medium (under 100 MB)"
+msgid "Mittel (unter 100 MiB)"
+msgstr "Medium (under 100 MiB)"
 
 #: gruppen.rs
-msgid "Groß (unter 1 GB)"
-msgstr "Large (under 1 GB)"
+msgid "Groß (unter 1 GiB)"
+msgstr "Large (under 1 GiB)"
 
 #: gruppen.rs
-msgid "Riesig (ab 1 GB)"
-msgstr "Huge (1 GB and up)"
+msgid "Riesig (ab 1 GiB)"
+msgstr "Huge (1 GiB and up)"
 
 #: gruppen.rs
 msgid "Unbekannt"
@@ -924,6 +925,22 @@ msgstr "{} could not be started: {e}"
 #: hintergrund.rs
 msgid "Das Hintergrundbild ließ sich nicht setzen: {}"
 msgstr "The wallpaper could not be set: {}"
+
+#: inhalt.rs
+msgid "Aus dieser Art Datei lässt sich kein Text lesen."
+msgstr "Text can’t be read from this kind of file."
+
+#: inhalt.rs
+msgid "Die Datei ist dafür zu groß."
+msgstr "The file is too large for this."
+
+#: inhalt.rs Einstellungsfenster.qml
+msgid "Texterkennung fehlt: tesseract ist nicht installiert (Pakete tesseract und tesseract-data-deu)."
+msgstr "Text recognition is missing: tesseract is not installed (packages tesseract and tesseract-data-eng)."
+
+#: inhalt.rs
+msgid "Die Texterkennung konnte die Datei nicht lesen."
+msgstr "Text recognition couldn’t read the file."
 
 #: konfigdatei.rs
 msgid "„{}“ enthält unlesbare Zeichen und bleibt deshalb, wie es ist."
@@ -1353,6 +1370,14 @@ msgstr "Creating “{name}”"
 #: rueckgaengig.rs
 msgid "Anlegen von {n} Elementen"
 msgstr "Creating {n} items"
+
+#: rueckgaengig.rs
+msgid "Zusammenführen von „{name}“"
+msgstr "Merging “{name}”"
+
+#: rueckgaengig.rs
+msgid "Zusammenführen von {n} Ordnern"
+msgstr "Merging {n} folders"
 
 #: rueckgaengig.rs
 msgid "Verknüpfen von „{name}“"
@@ -1853,7 +1878,7 @@ msgstr "unknown"
 msgid "heute"
 msgstr "today"
 
-#: Aufraeumenfenster.qml Bedingungen.qml Seite.qml
+#: Aufraeumenfenster.qml
 msgid "gestern"
 msgstr "yesterday"
 
@@ -1874,6 +1899,12 @@ msgid "vor einem Jahr"
 msgid_plural "vor %Ln Jahren"
 msgstr[0] "a year ago"
 msgstr[1] "%Ln years ago"
+
+#: Aufraeumenfenster.qml
+msgid "1 Gruppe Duplikate blieb, weil sich seit der Suche etwas geändert hat. Durchsuche sie neu."
+msgid_plural "%Ln Gruppen Duplikate blieben, weil sich seit der Suche etwas geändert hat. Durchsuche sie neu."
+msgstr[0] "1 group of duplicates was kept because something changed since the search. Search again."
+msgstr[1] "%Ln groups of duplicates were kept because something changed since the search. Search again."
 
 #: Aufraeumenfenster.qml
 msgid "Von „%1“ bliebe keine Kopie übrig. Wähle bei den Duplikaten eine zum Behalten ab."
@@ -2092,6 +2123,7 @@ msgstr[0] "the largest one"
 msgstr[1] "the %Ln largest"
 
 #: Aufraeumenfenster.qml Eigenschaftsdialog.qml Fenster.qml Infoleiste.qml
+msgctxt "Mehrzahl"
 msgid "1 Ordner"
 msgid_plural "%Ln Ordner"
 msgstr[0] "1 folder"
@@ -2120,6 +2152,12 @@ msgid "Im Papierkorb liegen %1 (1 Element). Frei wird der Platz erst, wenn er ge
 msgid_plural "Im Papierkorb liegen %1 (%Ln Elemente). Frei wird der Platz erst, wenn er geleert ist."
 msgstr[0] "The trash holds %1 (1 item). The space is only freed once it is emptied."
 msgstr[1] "The trash holds %1 (%Ln items). The space is only freed once it is emptied."
+
+#: Aufraeumenfenster.qml
+msgid "1 Element liegt dort länger als 30 Tage."
+msgid_plural "%Ln Elemente liegen dort länger als 30 Tage."
+msgstr[0] "1 item has been there for more than 30 days."
+msgstr[1] "%Ln items have been there for more than 30 days."
 
 #: Aufraeumenfenster.qml
 msgid "Papierkorb öffnen"
@@ -2349,6 +2387,10 @@ msgstr "Cancel all"
 #: Bedingungen.qml
 msgid "Regeln"
 msgstr "Rules"
+
+#: Bedingungen.qml Seite.qml
+msgid "seit gestern"
+msgstr "since yesterday"
 
 #: Bedingungen.qml
 msgid "in den letzten"
@@ -2941,6 +2983,7 @@ msgid "Verknüpfung zu"
 msgstr "Link to"
 
 #: Dateiliste.qml Schnellansicht.qml
+msgctxt "Mehrzahl"
 msgid "1 Element"
 msgid_plural "%Ln Elemente"
 msgstr[0] "1 item"
@@ -3102,7 +3145,7 @@ msgstr "Restore"
 msgid "Kopieren"
 msgstr "Copy"
 
-#: Dateiliste.qml Fenster.qml Schnellansicht.qml
+#: Dateiliste.qml Fenster.qml Schnellansicht.qml Seite.qml
 msgid "Endgültig löschen …"
 msgstr "Delete permanently…"
 
@@ -3845,6 +3888,10 @@ msgid "Mit einfachem Klick (auswählen mit Strg)"
 msgstr "With a single click (select with Ctrl)"
 
 #: Einstellungsfenster.qml
+msgid "Ordner beim Ziehen öffnen, wenn man kurz darauf wartet"
+msgstr "Open folders while dragging when you pause over them"
+
+#: Einstellungsfenster.qml
 msgid "Neue Fenster beginnen in"
 msgstr "New windows start in"
 
@@ -3859,6 +3906,10 @@ msgstr "Last opened folder"
 #: Einstellungsfenster.qml
 msgid "Dieser Ordner:"
 msgstr "This folder:"
+
+#: Einstellungsfenster.qml
+msgid "Diesen Ordner gibt es nicht."
+msgstr "This folder doesn’t exist."
 
 #: Einstellungsfenster.qml
 msgid "Aktueller Ordner"
@@ -4047,10 +4098,6 @@ msgstr "Add folder…"
 msgctxt "Texterkennung"
 msgid "Stand"
 msgstr "Status"
-
-#: Einstellungsfenster.qml
-msgid "Texterkennung fehlt: tesseract ist nicht installiert (Pakete tesseract und tesseract-data-deu)."
-msgstr "Text recognition is missing: tesseract is not installed (packages tesseract and tesseract-data-eng)."
 
 #: Einstellungsfenster.qml
 msgid "Ordner werden durchgesehen …"
@@ -4785,6 +4832,14 @@ msgid "„%1“ ist gerade nicht eingehängt."
 msgstr "“%1” is not mounted right now."
 
 #: Fenster.qml
+msgid "„%1“ wird aufgeweckt. Das kann bis zu zwei Minuten dauern."
+msgstr "Waking up “%1”. This can take up to two minutes."
+
+#: Fenster.qml
+msgid "Aufwecken"
+msgstr "Wake Up"
+
+#: Fenster.qml
 msgid "Diesem Git-Ordner vertrauen?"
 msgstr "Trust this Git folder?"
 
@@ -4835,6 +4890,10 @@ msgstr "“%1” is unmounted."
 #: Fenster.qml
 msgid "„%1“ ist ausgeblendet. Zurückholen: Einstellungen, Seitenleiste."
 msgstr "“%1” is hidden. To bring it back: Settings, Sidebar."
+
+#: Fenster.qml
+msgid "Den Startordner „%1“ gibt es nicht."
+msgstr "The start folder “%1” doesn’t exist."
 
 #: Fenster.qml
 msgid "Diese Ansicht für alle Ordner"
@@ -5457,6 +5516,10 @@ msgstr[0] "1 file has no capture date; the date it was last modified is used ins
 msgstr[1] "%Ln files have no capture date; the date they were last modified is used instead."
 
 #: Konfliktfenster.qml
+msgid "Zu wenig Platz"
+msgstr "Not enough space"
+
+#: Konfliktfenster.qml
 msgid "Schlagworte gehen verloren"
 msgstr "Tags will be lost"
 
@@ -5467,6 +5530,10 @@ msgstr "Folder already exists"
 #: Konfliktfenster.qml
 msgid "Datei gibt es schon"
 msgstr "File already exists"
+
+#: Konfliktfenster.qml
+msgid "In „%1“ fehlen %2 Platz."
+msgstr "“%1” is short of %2 of space."
 
 #: Konfliktfenster.qml
 msgid "„%1“ kann keine Schlagworte, Sterne und Kommentare speichern."
@@ -5489,6 +5556,14 @@ msgstr[1] "%Ln items have some. Moving them there loses them."
 #: Konfliktfenster.qml
 msgid "Beim Kopieren bleiben die Originale damit, wo sie sind."
 msgstr "If you copy instead, the originals stay where they are and keep theirs."
+
+#: Konfliktfenster.qml
+msgid "Gebraucht werden etwa %1, frei sind %2."
+msgstr "About %1 needed, %2 free."
+
+#: Konfliktfenster.qml
+msgid "Was nicht mehr hineinpasst, bleibt, wo es ist."
+msgstr "Whatever doesn’t fit stays where it is."
 
 #: Konfliktfenster.qml
 msgid "Das Foto besteht aus %1 Dateien. Die Antwort gilt für alle zusammen."
@@ -5557,6 +5632,10 @@ msgstr "Copy Only"
 #: Konfliktfenster.qml
 msgid "Beide behalten"
 msgstr "Keep both"
+
+#: Konfliktfenster.qml
+msgid "Trotzdem übertragen"
+msgstr "Transfer Anyway"
 
 #: Konfliktfenster.qml
 msgid "Trotzdem verschieben"
@@ -6467,6 +6546,10 @@ msgid "Etikett (wie üblich)"
 msgstr "Tag (default)"
 
 #: Schnellansicht.qml
+msgid "In dieser Datei steht kein lesbarer Text."
+msgstr "There’s no readable text in this file."
+
+#: Schnellansicht.qml
 msgid "Das Vorgemerkte ist ausgewählt."
 msgid_plural "%Ln Vorgemerkte sind ausgewählt."
 msgstr[0] "The marked item is selected."
@@ -6499,8 +6582,24 @@ msgid "Vormerken"
 msgstr "Mark"
 
 #: Schnellansicht.qml
+msgid "Text herauslesen"
+msgstr "Extract Text"
+
+#: Schnellansicht.qml
 msgid "Aufnahmedaten"
 msgstr "Photo details"
+
+#: Schnellansicht.qml
+msgid "Der Text wird gelesen …"
+msgstr "Reading the text…"
+
+#: Schnellansicht.qml
+msgid "Text aus der Datei. Bitte prüfen, die Erkennung irrt sich manchmal."
+msgstr "Text from the file. Please check it; recognition sometimes makes mistakes."
+
+#: Schnellansicht.qml
+msgid "Alles kopieren"
+msgstr "Copy All"
 
 #: Schnellansicht.qml
 msgid "1 vorgemerkt"
@@ -6727,6 +6826,12 @@ msgstr "From the remembered file names. As of: %1"
 #: Seite.qml
 msgid "Jetzt genau suchen"
 msgstr "Search thoroughly now"
+
+#: Seite.qml
+msgid "1 Element liegt länger als 30 Tage hier."
+msgid_plural "%Ln Elemente liegen länger als 30 Tage hier."
+msgstr[0] "1 item has been here for more than 30 days."
+msgstr[1] "%Ln items have been here for more than 30 days."
 
 #: Seite.qml
 msgid "Als Administrator geöffnet, nur zum Ansehen. Dateien öffnen Programme hier mit deinen eigenen Rechten."
@@ -7124,6 +7229,7 @@ msgid "Läuft ab in"
 msgstr "Expires in"
 
 #: Seitenleiste.qml
+msgctxt "Mehrzahl"
 msgid "1 Tag"
 msgid_plural "%Ln Tagen"
 msgstr[0] "1 day"
@@ -7218,6 +7324,10 @@ msgstr "Show all"
 #: Seitenleiste.qml
 msgid "Entfernen …"
 msgstr "Remove…"
+
+#: Seitenleiste.qml
+msgid "Aufwecken und verbinden"
+msgstr "Wake Up and Connect"
 
 #: Seitenleiste.qml
 msgid "In gemerkten Namen suchen …"
@@ -8217,6 +8327,7 @@ msgid "„{}“ umwandeln"
 msgstr "Convert “{}”"
 
 #: auftraege.rs
+msgctxt "Mehrzahl"
 msgid "1 Bild umwandeln"
 msgid_plural "{n} Bilder umwandeln"
 msgstr[0] "Convert 1 image"
@@ -8423,6 +8534,7 @@ msgid "{} in den neuen Ordner „{name}“ verschoben."
 msgstr "{} moved to the new folder “{name}”."
 
 #: auftraege.rs
+msgctxt "Mehrzahl"
 msgid "1 Element in den Papierkorb gelegt."
 msgid_plural "{n} Elemente in den Papierkorb gelegt."
 msgstr[0] "1 item moved to the trash."
@@ -8621,6 +8733,14 @@ msgid "„{}“ antwortet nicht (Port {port}). Ist der Server an und im selben N
 msgstr "“{}” isn’t responding (port {port}). Is the server on and in the same network?"
 
 #: netzwerk.rs
+msgid "Der Weckruf ging nicht hinaus: {}"
+msgstr "The wake-up call couldn’t be sent: {}"
+
+#: netzwerk.rs
+msgid "„{}“ ist nicht aufgewacht. Am Gerät muss „Wake on LAN“ eingeschaltet sein."
+msgstr "“{}” didn’t wake up. “Wake on LAN” must be turned on in the device."
+
+#: netzwerk.rs
 msgid "Ungültige Adresse."
 msgstr "Invalid address."
 
@@ -8779,6 +8899,10 @@ msgstr "Not connected to nexpaper."
 #: nexpaper.rs
 msgid "Hochladen zu nexpaper"
 msgstr "Upload to nexpaper"
+
+#: nextrans.rs
+msgid "nexplorer auf {}"
+msgstr "nexplorer on {}"
 
 #: nextrans.rs
 msgid "nextrans ist nicht erreichbar."

@@ -87,6 +87,9 @@ fn eintrag(felder: &[(&str, &str)]) -> Option<Fund> {
         pfad,
         ordner,
         verknuepfung,
+        // 7z holt sie von selbst richtig heraus
+        hart: None,
+        absolut: false,
         groesse: if ordner { 0 } else { feld("Size").parse().unwrap_or(0) },
         geaendert: zeit(feld("Modified")),
         modus,
@@ -291,18 +294,33 @@ pub(crate) fn packen(
     // `-p` ohne etwas dahinter: 7z fragt, und die Antwort kommt über die Standardeingabe. `-snl`: Verknüpfungen bleiben
     // welche, statt dass ihr Ziel hineinkommt.
     c.args(["-t7z", "-p", "-snl", "-bb1", "-bso2", "-bse2", if namen_geheim { "-mhe=on" } else { "-mhe=off" }]);
-    c.arg("--").arg(teil);
     let mut wurzel = PathBuf::new();
-    match quellen {
+    // Aus einem Ordner: nur die Namen
+    let namen: Vec<PathBuf> = match quellen {
         [(eltern, _), rest @ ..] if rest.iter().all(|(o, _)| o == eltern) => {
-            c.current_dir(eltern).args(quellen.iter().map(|(_, n)| n));
+            c.current_dir(eltern);
             wurzel.clone_from(eltern);
+            quellen.iter().map(|(_, n)| n.clone()).collect()
         }
         // Aus verschiedenen Ordnern: von ganzen Pfaden nimmt 7z nur den letzten Teil
-        _ => {
-            c.args(quellen.iter().map(|(o, n)| o.join(n)));
-        }
+        _ => quellen.iter().map(|(o, n)| o.join(n)).collect(),
+    };
+    // 7z schneidet in der Liste Leerraum am Rand ab; solche Namen bleiben in der Befehlszeile
+    let zeilentreu = |p: &PathBuf| {
+        p.to_str().is_some_and(|t| t.trim() == t && !t.contains(['\n', '\r', '"']))
+    };
+    let (in_liste, einzeln): (Vec<_>, Vec<_>) =
+        namen.into_iter().partition(|n| archiv::Namensliste::noetig(quellen.len()) && zeilentreu(n));
+    let mut _liste = None;
+    if !in_liste.is_empty() {
+        let l = archiv::Namensliste::neu(in_liste.into_iter().map(|n| n.into_os_string().into_encoded_bytes()))
+            .map_err(|e| vec![dateiop::fehlertext(&e)])?;
+        let mut i = std::ffi::OsString::from("-i@");
+        i.push(&l.0);
+        c.args(["-scsUTF-8".into(), i]);
+        _liste = Some(l);
     }
+    c.arg("--").arg(teil).args(einzeln);
     archiv::laufen_mit(&mut c, Some(passwort), &mut uebersetzen, &wurzel, stand, steuerung, melden)
 }
 
@@ -349,6 +367,8 @@ mod tests {
             roh: p.into(),
             hart: Some(hart.to_string()).filter(|h| !h.is_empty()),
             eintrag: Archiveintrag {
+                hart: None,
+                absolut: false,
                 pfad: p.into(),
                 ordner: false,
                 verknuepfung: link.then(String::new),

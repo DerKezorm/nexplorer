@@ -15,6 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::dateiop::Bericht;
+use crate::eintrag::{aus_kennung, kennung};
 use crate::suche::falten;
 
 pub const TAGE: u64 = 90;
@@ -29,6 +30,7 @@ pub struct Eintrag {
     pub zeit: u64,
     pub text: String,
     /// Alter und neuer Ort; einer davon kann fehlen (angelegt, gelöscht)
+    #[serde(with = "orte")]
     pub dateien: Vec<(Option<PathBuf>, Option<PathBuf>)>,
     pub anzahl: usize,
     /// In den Papierkorb gelegt
@@ -39,6 +41,23 @@ pub struct Eintrag {
     /// Wie viele Fehler es dabei gab
     #[serde(default)]
     pub fehler: usize,
+}
+
+/// Pfade als [`kennung`]: Ein Name, der kein UTF-8 ist, ließe sonst den ganzen Eintrag ausfallen
+mod orte {
+    use super::*;
+
+    type Orte = (Option<PathBuf>, Option<PathBuf>);
+
+    pub fn serialize<S: serde::Serializer>(orte: &[Orte], s: S) -> Result<S::Ok, S::Error> {
+        let text = |p: &Option<PathBuf>| p.as_deref().map(kennung);
+        s.collect_seq(orte.iter().map(|(von, nach)| (text(von), text(nach))))
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Orte>, D::Error> {
+        let orte = Vec::<(Option<String>, Option<String>)>::deserialize(d)?;
+        Ok(orte.into_iter().map(|(v, n)| (v.map(|p| aus_kennung(&p)), n.map(|p| aus_kennung(&p)))).collect())
+    }
 }
 
 static AN: AtomicBool = AtomicBool::new(true);
@@ -166,6 +185,20 @@ mod tests {
 
     fn e(zeit: u64, text: &str, von: &str, nach: &str) -> Eintrag {
         Eintrag { zeit, text: text.into(), dateien: vec![(Some(von.into()), Some(nach.into()))], anzahl: 1, ..Default::default() }
+    }
+
+    #[test]
+    fn auch_namen_ohne_gueltiges_utf8() {
+        use std::os::unix::ffi::OsStrExt;
+        let t = tempfile::tempdir().unwrap();
+        let d = t.path().join("p.jsonl");
+        let alt = Path::new("/h").join(std::ffi::OsStr::from_bytes(b"caf\xe9.txt"));
+        let mut eintrag = e(1, "Verschieben", "/a", "/b");
+        eintrag.dateien.push((Some(alt.clone()), None));
+        anhaengen(&d, &eintrag);
+        let l = lesen_aus(&d, "", 5);
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].dateien, [(Some("/a".into()), Some("/b".into())), (Some(alt), None)]);
     }
 
     #[test]

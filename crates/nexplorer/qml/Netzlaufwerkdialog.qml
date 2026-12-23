@@ -182,6 +182,7 @@ Dialogfenster {
             }
             QQC2.TextField {
                 id: server
+                onAccepted: if (dialog.vorschau.fehler === "") dialog.fertig()
                 Kirigami.FormData.label: qsTr("Server:")
                 placeholderText: qsTr("nas.local oder 192.168.1.10")
                 // Eine ganze Adresse eingefügt: auf die Felder verteilen
@@ -195,6 +196,7 @@ Dialogfenster {
             }
             QQC2.TextField {
                 id: port
+                onAccepted: if (dialog.vorschau.fehler === "") dialog.fertig()
                 Kirigami.FormData.label: qsTr("Port:")
                 placeholderText: qsTr("%1 (Standard)").arg(dialog.arten[artWahl.currentIndex].port)
                 validator: IntValidator { bottom: 1; top: 65535 }
@@ -202,11 +204,13 @@ Dialogfenster {
             }
             QQC2.TextField {
                 id: ordner
+                onAccepted: if (dialog.vorschau.fehler === "") dialog.fertig()
                 Kirigami.FormData.label: dialog.art === "smb" ? qsTr("Freigabe:") : qsTr("Ordner:")
                 placeholderText: dialog.art === "smb" ? qsTr("z. B. Fotos oder Fotos/2026") : qsTr("leer: ganz oben")
             }
             QQC2.TextField {
                 id: benutzer
+                onAccepted: if (dialog.vorschau.fehler === "") dialog.fertig()
                 Kirigami.FormData.label: qsTr("Benutzer:")
                 placeholderText: dialog.art === "sftp" ? qsTr("leer: wie hier angemeldet")
                                                        : qsTr("leer: ohne Anmeldung oder gefragt")
@@ -258,6 +262,8 @@ Dialogfenster {
             Layout.preferredWidth: Kirigami.Units.gridUnit * 20
             type: Kirigami.MessageType.Error
             visible: text !== ""
+            onVisibleChanged: dialog.nachkommen()
+            onTextChanged: dialog.nachkommen()
             text: Darstellung.klartext(dialog.fehler || (server.text.trim() !== "" ? dialog.vorschau.fehler : ""))
         }
     }

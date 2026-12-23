@@ -284,7 +284,7 @@ fn angabe_drehen(pfad: &Path, viertel: u8) -> Result<Drehung, String> {
 fn zwischenname(pfad: &Path, endung: Option<&str>) -> PathBuf {
     let ordner = pfad.parent().unwrap_or(Path::new("/"));
     let endung = endung.map(|e| format!(".{e}")).unwrap_or_default();
-    ordner.join(format!(".{}.nexplorer-{}{endung}", name(pfad), std::process::id()))
+    ordner.join(crate::teile::versteckt(name(pfad).as_ref(), &format!(".nexplorer-{}{endung}", std::process::id())))
 }
 
 /// Datum, Schlagworte und Rechte wie beim Original

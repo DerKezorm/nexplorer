@@ -41,8 +41,8 @@ Rectangle {
                     radius: segmente.radius - 2
                     color: knopf.an ? Kirigami.Theme.backgroundColor
                          : Qt.alpha(Kirigami.Theme.textColor, knopf.hovered ? 0.05 : 0)
-                    border.width: knopf.an ? 1 : 0
-                    border.color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
+                    border.width: knopf.visualFocus ? 2 : knopf.an ? 1 : 0
+                    border.color: knopf.visualFocus ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.1)
                     Behavior on color {
                         ColorAnimation { duration: Kirigami.Units.shortDuration }
                     }

@@ -249,6 +249,14 @@ pub struct ImPapierkorb {
     pub info: PathBuf,
 }
 
+/// Was so lange im Papierkorb liegt, schlägt nexplorer zum endgültigen Löschen vor
+pub const ALT_TAGE: u64 = 30;
+
+/// Liegt etwas, das zu `geloescht` hineinkam, schon länger als [`ALT_TAGE`] im Papierkorb? Ohne Datum: nein.
+pub fn ist_alt(geloescht: Option<SystemTime>, jetzt: SystemTime) -> bool {
+    geloescht.and_then(|g| jetzt.duration_since(g).ok()).is_some_and(|d| d.as_secs() > ALT_TAGE * 86400)
+}
+
 /// Alles aus allen Papierkörben dieses Benutzers: dem im Heimverzeichnis und denen der eingehängten Laufwerke.
 pub fn inhalt() -> Vec<ImPapierkorb> {
     let mut alles = Vec::new();
@@ -493,6 +501,16 @@ fn jetzt_lokal() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn alt_ist_was_laenger_als_dreissig_tage_liegt() {
+        let jetzt = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(100 * 86400);
+        let vor = |sekunden: u64| Some(jetzt - std::time::Duration::from_secs(sekunden));
+        assert!(ist_alt(vor(30 * 86400 + 1), jetzt));
+        assert!(!ist_alt(vor(30 * 86400), jetzt));
+        // Ohne Datum oder aus der Zukunft (falsch gehende Uhr) wird nichts vorgeschlagen
+        assert!(!ist_alt(None, jetzt) && !ist_alt(Some(jetzt + std::time::Duration::from_secs(99 * 86400)), jetzt));
+    }
 
     #[test]
     fn legt_datei_mit_info_in_den_papierkorb() {

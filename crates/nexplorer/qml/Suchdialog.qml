@@ -23,6 +23,7 @@ Dialogfenster {
     property string symbol: ""
     property string farbe: "#3daee9"
     property string fehler: ""
+    onFehlerChanged: nachkommen()
     property bool aussehenOffen: false
 
     signal gesichert(string name, string text, string ordner)

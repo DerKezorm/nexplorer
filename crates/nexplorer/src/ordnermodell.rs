@@ -2,6 +2,7 @@
 
 use std::cell::OnceCell;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -322,6 +323,9 @@ pub mod qobject {
         fn hinueber(self: Pin<&mut Ordnermodell>, pfade: &QStringList, ziel: &QString, verschieben: bool);
         #[qinvokable]
         fn umbenennen(self: Pin<&mut Ordnermodell>, pfad: &QString, name: &QString);
+        /// Warum `pfad` nicht so heißen kann; leer, wenn nichts dagegen spricht
+        #[qinvokable]
+        fn umbenennen_pruefen(self: &Ordnermodell, pfad: &QString, name: &QString) -> QString;
         /// Vorschau für Umbenennen in Serie: `auftrag` als JSON (serienname::Auftrag::aus_json); Antwort JSON
         /// `{zeilen: [{pfad, alt, neu, problem}], fehler}`
         #[qinvokable]
@@ -406,6 +410,9 @@ pub mod qobject {
         fn zuruecklegen(self: Pin<&mut Ordnermodell>, pfade: &QStringList);
         #[qinvokable]
         fn papierkorb_leeren(self: Pin<&mut Ordnermodell>);
+        /// Was im gezeigten Papierkorb länger als 30 Tage liegt
+        #[qinvokable]
+        fn korb_altes(self: &Ordnermodell) -> QStringList;
         /// Zeigt im Papierkorb des NAS, was aus diesem Ordner gelöscht wurde
         #[qinvokable]
         fn netzkorb_oeffnen(self: Pin<&mut Ordnermodell>);
@@ -3487,6 +3494,25 @@ impl qobject::Ordnermodell {
         self.auftrag(Arbeit::Uebertragen { quellen, ziel, art }, ablage_leeren);
     }
 
+    pub fn umbenennen_pruefen(&self, pfad: &QString, name: &QString) -> QString {
+        let pfad = pfad_von(pfad);
+        let name = match nex_core::dateiop::name_pruefen(&name.to_string()) {
+            Ok(n) => n,
+            Err(f) => return QString::from(f.as_str()),
+        };
+        // Ob es ihn schon gibt, zeigt hier nur ein lokaler Ordner sofort; sonst sagt es das Umbenennen selbst
+        let neu = pfad.with_file_name(&name);
+        let da = |p: &Path| std::fs::symlink_metadata(p).ok().map(|m| (m.dev(), m.ino()));
+        if pfad.is_absolute() && !nex_core::netz::ist_netz(&pfad) && self.foto_von(&pfad).is_none() {
+            if let Some(d) = da(&neu) {
+                if da(&pfad) != Some(d) {
+                    return QString::from(tf!("„{}“ gibt es hier schon.", name).as_str());
+                }
+            }
+        }
+        QString::default()
+    }
+
     pub fn umbenennen(mut self: Pin<&mut Self>, pfad: &QString, name: &QString) {
         if let Some((n, weg)) = schublade::zerlegen(&pfad_von(pfad)) {
             let name = name.to_string();
@@ -4012,6 +4038,17 @@ impl qobject::Ordnermodell {
         if !pfade.is_empty() {
             self.auftrag(Arbeit::Netzkorb(pfade), false);
         }
+    }
+
+    pub fn korb_altes(&self) -> QStringList {
+        let jetzt = std::time::SystemTime::now();
+        let mut aus = QStringList::default();
+        for z in &self.alle {
+            if z.weggelegt.as_ref().is_some_and(|w| papierkorb::ist_alt(w.geloescht, jetzt)) {
+                aus.append(qs(&kennung(&z.eintrag.pfad)));
+            }
+        }
+        aus
     }
 
     pub fn papierkorb_leeren(self: Pin<&mut Self>) {

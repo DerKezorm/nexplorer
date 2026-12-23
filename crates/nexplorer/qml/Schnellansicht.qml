@@ -210,6 +210,34 @@ QQC2.Popup {
 
     Schnellinhalt {
         id: inhalt
+        onAdresseChanged: blick.scanSchliessen()
+        onTextGelesen: (text, fehler) => {
+            blick.scanLaeuft = false
+            blick.scanText = text
+            blick.scanFehler = fehler !== "" ? fehler : text === "" ? qsTr("In dieser Datei steht kein lesbarer Text.") : ""
+        }
+    }
+
+    // Der Text aus einem Bild oder Scan, zum Markieren und Kopieren (Taste T)
+    readonly property bool scanMoeglich: (inhalt.art === "bild" || inhalt.art === "pdf") && inhalt.textMoeglich(name)
+    property bool scanOffen: false
+    property bool scanLaeuft: false
+    property string scanText: ""
+    property string scanFehler: ""
+    function scanSchliessen() {
+        scanOffen = false
+        scanLaeuft = false
+        scanText = ""
+        scanFehler = ""
+    }
+    function scanUmschalten() {
+        if (scanOffen) {
+            scanSchliessen()
+            return
+        }
+        scanOffen = true
+        scanLaeuft = true
+        inhalt.textLesen(pfad)
     }
 
     readonly property string art: fehlschlag && (inhalt.art === "bild" || inhalt.art === "pdf") ? "sonst" : inhalt.art
@@ -306,6 +334,11 @@ QQC2.Popup {
                 if (!blick.istBild)
                     return
                 blick.aufnahmedatenUmschalten()
+                break
+            case Qt.Key_T:
+                if (!blick.scanMoeglich || (ereignis.modifiers & ~Qt.ShiftModifier))
+                    return
+                blick.scanUmschalten()
                 break
             case Qt.Key_L:
             case Qt.Key_R:
@@ -421,6 +454,15 @@ QQC2.Popup {
                     onClicked: blick.drehen(1)
                 }
                 Symbolknopf {
+                    visible: blick.scanMoeglich
+                    icon.source: "image://symbol/scan-text"
+                    beschriftung: qsTr("Text herauslesen")
+                    kuerzel: "T"
+                    checked: blick.scanOffen
+                    focusPolicy: Qt.NoFocus
+                    onClicked: blick.scanUmschalten()
+                }
+                Symbolknopf {
                     visible: blick.istBild
                     icon.source: "image://symbol/info"
                     beschriftung: qsTr("Aufnahmedaten")
@@ -472,6 +514,59 @@ QQC2.Popup {
                 case "tabelle": return tabellenAnsicht
                 case "": return laedtAnsicht
                 default: return eckdatenAnsicht
+                }
+            }
+        }
+
+        // Der herausgelesene Text unter dem Bild
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            Layout.preferredHeight: Math.round(blick.height * 0.35)
+            Layout.margins: Kirigami.Units.largeSpacing
+            visible: blick.scanOffen
+            spacing: Kirigami.Units.smallSpacing
+            RowLayout {
+                Layout.fillWidth: true
+                QQC2.BusyIndicator {
+                    visible: blick.scanLaeuft
+                    running: visible
+                    implicitWidth: Kirigami.Units.iconSizes.small
+                    implicitHeight: implicitWidth
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    text: blick.scanLaeuft ? qsTr("Der Text wird gelesen …")
+                        : blick.scanFehler || qsTr("Text aus der Datei. Bitte prüfen, die Erkennung irrt sich manchmal.")
+                }
+                Symbolknopf {
+                    visible: blick.scanText !== ""
+                    mitText: true
+                    icon.source: "image://symbol/copy"
+                    beschriftung: qsTr("Alles kopieren")
+                    focusPolicy: Qt.NoFocus
+                    onClicked: {
+                        scanFeld.selectAll()
+                        scanFeld.copy()
+                        scanFeld.deselect()
+                    }
+                }
+            }
+            QQC2.ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: blick.scanText !== ""
+                QQC2.TextArea {
+                    id: scanFeld
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.Wrap
+                    textFormat: TextEdit.PlainText
+                    text: blick.scanText
+                    // Leertaste, Esc und Pfeile gelten weiter der Ansicht
+                    activeFocusOnPress: false
                 }
             }
         }

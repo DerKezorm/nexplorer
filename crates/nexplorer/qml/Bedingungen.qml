@@ -38,7 +38,7 @@ ColumnLayout {
     readonly property bool vollstaendig: liste.every(r => Suchen.textAus(JSON.stringify({ woerter: "", orte: [], oder: false, regeln: [r] })) !== "")
 
     readonly property var marken: { Schlagworte.stand; return JSON.parse(Schlagworte.liste()).map(m => m.name) }
-    readonly property var zeiten: [["heute", qsTr("heute")], ["gestern", qsTr("gestern")],
+    readonly property var zeiten: [["heute", qsTr("heute")], ["gestern", qsTr("seit gestern")],
                                    ["letzte", qsTr("in den letzten")], ["aelter", qsTr("vor mehr als")],
                                    ["nach", qsTr("nach dem")], ["vor", qsTr("vor dem")]]
     readonly property var merkmale: [
@@ -75,6 +75,7 @@ ColumnLayout {
         .concat(nurDateien ? [] : [["dateien", qsTr("Dateien")], ["ordner", qsTr("Ordner", "mehrere")]])
     readonly property var einheiten: [["t", qsTr("Tagen")], ["w", qsTr("Wochen")], ["m", qsTr("Monaten")],
                                       ["j", qsTr("Jahren")], ["h", qsTr("Stunden")]]
+    // So steht es in der Regel; angezeigt wie überall mit „i“, gerechnet wird mit 1024
     readonly property var groessen: ["B", "KB", "MB", "GB", "TB"]
 
     function merkmal(id) {
@@ -273,7 +274,7 @@ ColumnLayout {
             QQC2.ComboBox {
                 visible: zeile.mm.eingabe === "groesse"
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 5
-                model: bedingungen.groessen
+                model: bedingungen.groessen.map(g => g.replace(/^(.)B$/, "$1iB"))
                 currentIndex: Math.max(0, bedingungen.groessen.indexOf(zeile.e))
                 onActivated: i => bedingungen.aendern(zeile.index, { e: bedingungen.groessen[i] })
             }

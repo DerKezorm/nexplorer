@@ -316,7 +316,7 @@ fn prozent_weg(text: &str) -> String {
 fn geraetename() -> String {
     let rechner = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
     let rechner = rechner.trim();
-    if rechner.is_empty() { "nexplorer".into() } else { format!("nexplorer auf {rechner}") }
+    if rechner.is_empty() { "nexplorer".into() } else { tf!("nexplorer auf {}", rechner) }
 }
 
 /// Kopf `X-Nex-App`: Programm, Fassung, Gerät und System (für die Geräteliste in nextrans)
@@ -650,12 +650,13 @@ static SCHLUESSELBUND: Mutex<()> = Mutex::new(());
 
 fn merken(adresse: &str, konto: &str, recht: &str, schluessel_text: &str) -> Result<(), String> {
     let _bund = SCHLUESSELBUND.lock().unwrap_or_else(|e| e.into_inner());
-    // Erst den alten Schlüssel weg, falls die Adresse wechselt
-    if let Some(alt) = zugang_lesen()["adresse"].as_str() {
-        schluessel::vergessen(&schluessel_name(alt));
-    }
+    let alt = zugang_lesen()["adresse"].as_str().map(schluessel_name);
     if !schluessel::merken(&schluessel_name(adresse), "nextrans", schluessel_text) {
         return Err(t!("Der Schlüsselbund des Systems nimmt den Schlüssel nicht an (secret-tool).").into());
+    }
+    // Der Schlüssel zur alten Adresse geht erst, wenn der neue sicher liegt
+    if let Some(alt) = alt.filter(|a| *a != schluessel_name(adresse)) {
+        schluessel::vergessen(&alt);
     }
     zugang_schreiben(&json!({ "adresse": adresse, "konto": konto, "recht": recht }))
 }

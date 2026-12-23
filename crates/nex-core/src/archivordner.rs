@@ -69,6 +69,8 @@ mod ffi {
         pub fn archive_entry_pathname(e: *mut c_void) -> *const c_char;
         pub fn archive_entry_pathname_utf8(e: *mut c_void) -> *const c_char;
         pub fn archive_entry_symlink(e: *mut c_void) -> *const c_char;
+        pub fn archive_entry_hardlink(e: *mut c_void) -> *const c_char;
+        pub fn archive_entry_hardlink_utf8(e: *mut c_void) -> *const c_char;
         pub fn archive_entry_symlink_utf8(e: *mut c_void) -> *const c_char;
         pub fn archive_entry_filetype(e: *mut c_void) -> u32;
         pub fn archive_entry_perm(e: *mut c_void) -> u32;
@@ -92,6 +94,10 @@ pub struct Archiveintrag {
     pub ordner: bool,
     /// Bei Verknüpfungen, wohin sie zeigen
     pub verknuepfung: Option<String>,
+    /// Bei harten Verknüpfungen (TAR) der Ort im Archiv, an dem der Inhalt steht
+    pub hart: Option<String>,
+    /// Steht mit „/“ vorn im Archiv (`pfad` hat es nicht); wer es herausholt, muss es so nennen
+    pub absolut: bool,
     pub groesse: u64,
     pub geaendert: Option<SystemTime>,
     /// Rechte (die unteren 12 Bits)
@@ -110,7 +116,17 @@ impl Archiveintrag {
     }
 
     fn ordner_ohne_angaben(pfad: String) -> Archiveintrag {
-        Archiveintrag { pfad, ordner: true, verknuepfung: None, groesse: 0, geaendert: None, modus: 0o755, verschluesselt: false }
+        Archiveintrag {
+            pfad,
+            ordner: true,
+            verknuepfung: None,
+            hart: None,
+            absolut: false,
+            groesse: 0,
+            geaendert: None,
+            modus: 0o755,
+            verschluesselt: false,
+        }
     }
 }
 
@@ -145,6 +161,15 @@ impl Inhalt {
                     .or_insert_with(|| Archiveintrag::ordner_ohne_angaben(oben.to_string()));
                 o = oben;
             }
+        }
+        // Eine harte Verknüpfung steht mit 0 Bytes da; so groß wie ihr Inhalt ist sie trotzdem
+        let groessen: Vec<(String, u64)> = nach_ort
+            .values()
+            .filter(|e| e.groesse == 0)
+            .filter_map(|e| Some((e.pfad.clone(), nach_ort.get(e.hart.as_ref()?)?.groesse)))
+            .collect();
+        for (pfad, groesse) in groessen {
+            nach_ort.entry(pfad).and_modify(|e| e.groesse = groesse);
         }
         let mut eintraege: Vec<Archiveintrag> = nach_ort.into_values().collect();
         eintraege.sort_by(|a, b| a.pfad.cmp(&b.pfad));
@@ -324,6 +349,7 @@ fn liste_lesen_mit(archiv: &Path, alte_namen: bool) -> Result<(Vec<Archiveintrag
             let ordner = art == ffi::AE_IFDIR || roh.ends_with('/');
             let verknuepfung = (art == ffi::AE_IFLNK)
                 .then(|| text(ffi::archive_entry_symlink_utf8(e), ffi::archive_entry_symlink(e)).unwrap_or_default());
+            let hart = text(ffi::archive_entry_hardlink_utf8(e), ffi::archive_entry_hardlink(e)).and_then(|h| ort_von(&h));
             let groesse =
                 if ordner || ffi::archive_entry_size_is_set(e) == 0 { 0 } else { ffi::archive_entry_size(e).max(0) as u64 };
             let geaendert = (ffi::archive_entry_mtime_is_set(e) != 0).then(|| {
@@ -339,6 +365,8 @@ fn liste_lesen_mit(archiv: &Path, alte_namen: bool) -> Result<(Vec<Archiveintrag
                 pfad,
                 ordner,
                 verknuepfung,
+                hart,
+                absolut: roh.starts_with('/'),
                 groesse,
                 geaendert,
                 modus: ffi::archive_entry_perm(e) & 0o7777,
@@ -639,6 +667,8 @@ fn ablage_fuer(archiv: &Path, wurzel: &Path) -> io::Result<PathBuf> {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     k.hash(&mut h);
     let name = archiv.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    // Ein sehr langer Name passte mit der Kennzahl nicht mehr
+    let name = crate::teile::kuerzen(name.as_ref(), 120).to_string_lossy();
     Ok(wurzel.join(format!("{name}-{:016x}", h.finish())))
 }
 
@@ -774,7 +804,22 @@ pub fn herausholen(
         let da = !e.ordner && fs::symlink_metadata(ziel.join(i)).is_ok_and(|m| m.is_file() && m.len() == e.groesse);
         if !da {
             holen.push(i);
-            muster_liste.push(muster(i));
+            // Wie es im Archiv steht, mit „/“ vorn oder ohne; von Ordnern sagen es die Dateien darin
+            let echte = || darunter.iter().filter(|d| !d.ordner || darunter.len() == 1);
+            if echte().any(|d| d.absolut) {
+                muster_liste.push(muster(&format!("/{i}")));
+            }
+            if echte().any(|d| !d.absolut) || echte().next().is_none() {
+                muster_liste.push(muster(i));
+            }
+            // Eine harte Verknüpfung entsteht nur, wenn ihr Inhalt mitkommt
+            for ziel in darunter.iter().filter_map(|d| inhalt.finden(d.hart.as_ref()?)) {
+                let ort = if ziel.absolut { format!("/{}", ziel.pfad) } else { ziel.pfad.clone() };
+                let m = muster(&ort);
+                if !muster_liste.contains(&m) {
+                    muster_liste.push(m);
+                }
+            }
             gesamt += darunter.iter().map(|d| d.groesse).sum::<u64>();
             anzahl += darunter.len() as u64;
         }
@@ -921,6 +966,32 @@ mod tests {
         let mut v: Vec<String> = e.iter().map(|e| e.name.clone()).collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn harte_verknuepfung_und_ganzer_pfad_im_tar() {
+        let t = tempfile::tempdir().unwrap();
+        let q = t.path().join("q");
+        fs::create_dir_all(q.join("o")).unwrap();
+        fs::write(q.join("a.txt"), "inhalt").unwrap();
+        fs::hard_link(q.join("a.txt"), q.join("o/b.txt")).unwrap();
+        let (hart, ganz) = (t.path().join("hart.tar"), t.path().join("ganz.tar"));
+        assert!(Command::new("bsdtar").arg("-cf").arg(&hart).arg("-C").arg(&q).args(["a.txt", "o"]).status().unwrap().success());
+        assert!(Command::new("bsdtar").arg("-cPf").arg(&ganz).arg(&q).status().unwrap().success());
+        let holen = |p: PathBuf| {
+            let echt = bereitstellen_in(&[p], &t.path().join("ablage"), Zweck::Ansehen, &Steuerung::default(), &mut ohne);
+            echt.map(|e| fs::read_to_string(&e[0]).unwrap_or_else(|_| fs::read_to_string(e[0].join("b.txt")).unwrap()))
+        };
+        assert_eq!(inhalt(&hart).unwrap().finden("o/b.txt").unwrap().groesse, 6);
+        for innen in ["o/b.txt", "o", "a.txt"] {
+            assert_eq!(holen(hart.join(innen)).as_deref(), Ok("inhalt"), "hart {innen}");
+            let _ = fs::remove_dir_all(t.path().join("ablage"));
+        }
+        let drin = q.strip_prefix("/").unwrap();
+        for innen in ["o/b.txt", "o", "a.txt"] {
+            assert_eq!(holen(ganz.join(drin).join(innen)).as_deref(), Ok("inhalt"), "ganz {innen}");
+            let _ = fs::remove_dir_all(t.path().join("ablage"));
+        }
     }
 
     #[test]

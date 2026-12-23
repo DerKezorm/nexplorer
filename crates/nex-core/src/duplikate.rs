@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -124,6 +124,12 @@ fn aufteilen(
     Ok(aus)
 }
 
+/// Ist die Datei nicht mehr die, die verglichen wurde (weg, andere Größe oder Zeit)?
+pub fn veraendert(pfad: &Path, bytes: u64, geaendert: i64) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    !std::fs::symlink_metadata(pfad).is_ok_and(|m| m.is_file() && m.len() == bytes && m.mtime() == geaendert)
+}
+
 /// Sucht unter `kandidaten` Dateien mit gleichem Inhalt. `melden` bekommt alle Viertelsekunde (gelesen, zu lesen) in
 /// Bytes; „zu lesen“ wächst, sobald feststeht, welche Dateien ganz gelesen werden müssen. Die Gruppen kommen mit dem
 /// meisten verschwendeten Platz zuerst.
@@ -186,6 +192,21 @@ mod tests {
 
     fn k(pfad: &str, geaendert: i64) -> Kandidat {
         Kandidat { pfad: pfad.into(), bytes: 1, geraet: 0, inode: 0, geaendert }
+    }
+
+    #[test]
+    fn merkt_was_sich_seit_der_suche_geaendert_hat() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("a");
+        fs::write(&p, "eins").unwrap();
+        let k = kandidat(&p);
+        assert!(!veraendert(&p, k.bytes, k.geaendert));
+        assert!(veraendert(&p, k.bytes + 1, k.geaendert) && veraendert(&p, k.bytes, k.geaendert + 1));
+        // Eine Verknüpfung am selben Platz ist nicht mehr die Datei
+        fs::rename(&p, t.path().join("b")).unwrap();
+        assert!(veraendert(&p, k.bytes, k.geaendert));
+        std::os::unix::fs::symlink("vier", &p).unwrap();
+        assert!(veraendert(&p, 4, fs::symlink_metadata(&p).unwrap().mtime()));
     }
 
     #[test]

@@ -148,11 +148,13 @@ fn server() -> Option<Server> {
 }
 
 fn merken(adresse: &str, konto: &str, schluessel_text: &str) -> Result<(), String> {
-    if let Some(alt) = zugang_lesen()["adresse"].as_str() {
-        schluessel::vergessen(&schluessel_name(alt));
-    }
+    let alt = zugang_lesen()["adresse"].as_str().map(schluessel_name);
     if !schluessel::merken(&schluessel_name(adresse), "nexpaper", schluessel_text) {
         return Err(t!("Der Schlüsselbund des Systems nimmt den Schlüssel nicht an (secret-tool).").into());
+    }
+    // Der Schlüssel zur alten Adresse geht erst, wenn der neue sicher liegt
+    if let Some(alt) = alt.filter(|a| *a != schluessel_name(adresse)) {
+        schluessel::vergessen(&alt);
     }
     zugang_schreiben(&json!({ "adresse": adresse, "konto": konto, "tresor": 0 }))
 }

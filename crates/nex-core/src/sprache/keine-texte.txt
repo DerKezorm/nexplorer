@@ -100,7 +100,6 @@ namensfilter.rs	unclosed character class
 namensfilter.rs	unclosed group
 namensfilter.rs	unopened group
 namensfilter.rs	unrecognized escape
-nextrans.rs	nexplorer auf {rechner}
 pdf.rs	No space left
 pdf.rs	can't find PDF header
 pdf.rs	invalid password

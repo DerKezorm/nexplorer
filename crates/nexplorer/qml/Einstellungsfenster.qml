@@ -187,6 +187,14 @@ Dialogfenster {
                                 onToggled: dialog.einstellungen.einfacherKlick = checked
                             }
                         }
+                        Angabe {
+                            QQC2.CheckBox {
+                                Layout.fillWidth: true
+                                text: qsTr("Ordner beim Ziehen öffnen, wenn man kurz darauf wartet")
+                                checked: dialog.einstellungen.aufspringen
+                                onToggled: dialog.einstellungen.aufspringen = checked
+                            }
+                        }
                     }
                     QQC2.ButtonGroup { id: startGruppe }
                     Gruppe {
@@ -236,6 +244,10 @@ Dialogfenster {
                                 text: festerStart.checked ? startwahl.wert : ""
                                 placeholderText: "~/Downloads"
                                 onEditingFinished: if (festerStart.checked) dialog.einstellungen.startordner = text.trim() || "~"
+                                readonly property bool fehlt: enabled && text.trim() !== "" && Favoriten.ordnerFehlt(text.trim())
+                                color: fehlt ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                                QQC2.ToolTip.text: qsTr("Diesen Ordner gibt es nicht.")
+                                QQC2.ToolTip.visible: fehlt && (hovered || activeFocus)
                             }
                             QQC2.Button {
                                 text: qsTr("Aktueller Ordner")

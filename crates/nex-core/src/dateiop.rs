@@ -182,6 +182,18 @@ pub struct Bericht {
     pub abgebrochen: bool,
     /// Was nicht ging und beim nächsten Mal gehen kann ([`noch_einmal`])
     pub gescheitert: Vec<Gescheitert>,
+    /// Ordner, die beim Zusammenführen leer wurden und wegfielen, die inneren zuerst
+    pub aufgeloest: Vec<Aufgeloest>,
+}
+
+/// Ein Ordner, der im gleichnamigen am Ziel aufging
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Aufgeloest {
+    pub pfad: PathBuf,
+    /// Rechte (die unteren 12 Bits)
+    pub modus: u32,
+    /// Auf welchem Gerät der Ordner darüber lag: Fehlt es, wird er nicht anderswo neu angelegt
+    pub geraet: u64,
 }
 
 /// Ein Eintrag, der sich nicht übertragen ließ
@@ -213,6 +225,7 @@ impl Bericht {
         self.nur_kopiert |= b.nur_kopiert;
         self.abgebrochen |= b.abgebrochen;
         self.gescheitert.extend(b.gescheitert);
+        self.aufgeloest.extend(b.aufgeloest);
     }
 
     fn geschafft(&mut self, quelle: &Path, ziel: PathBuf) {
@@ -268,6 +281,59 @@ pub struct Konflikt<'a> {
     /// Kommentare, die der Ordner `ziel` nicht speichern kann; `quelle` ist der erste. „Ersetzen“ heißt hier trotzdem
     /// verschieben, „Beide behalten“ nur kopieren, alles andere abbrechen.
     pub schlagworte: usize,
+    /// Noch eine andere Frage, einmal vor dem Übertragen: Im Ordner `ziel` ist zu wenig Platz (gebraucht, frei). Nur
+    /// „Abbrechen“ und „Überspringen“ brechen ab; geschätzt ist geschätzt.
+    pub platz: Option<(u64, u64)>,
+}
+
+/// Auf diesen Dateisystemen belegt eine Kopie auf demselben Laufwerk erst einmal nichts
+fn teilt_bloecke(dateisystem: &str) -> bool {
+    matches!(dateisystem, "btrfs" | "xfs" | "bcachefs")
+}
+
+#[cfg(test)]
+thread_local! {
+    /// In Tests: so viel ist am Ziel frei, und Kopien teilen sich nichts
+    static FREI: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Wie viel am Ziel frei ist und wie viel die `quellen` dort brauchen, wenn es nicht reicht. `None`: es reicht, oder
+/// das Laufwerk sagt nichts Brauchbares (manche Netzlaufwerke melden 0).
+fn platz_fehlt(quellen: &[PathBuf], ziel: &Path, umfang: &crate::eigenschaften::Umfang, abbruch: &AtomicBool) -> Option<(u64, u64)> {
+    // Lücken in Dateien brauchen nichts; Netzlaufwerke nennen oft gar keine Blöcke
+    let brauchen = |u: &crate::eigenschaften::Umfang| if u.belegt == 0 { u.bytes } else { u.bytes.min(u.belegt) };
+    #[cfg(test)]
+    if let Some(frei) = FREI.get() {
+        return (frei < u64::MAX && umfang.bytes > frei).then_some((umfang.bytes, frei));
+    }
+    let l = crate::laufwerk::von(ziel).filter(|l| l.gesamt > 0)?;
+    if brauchen(umfang) <= l.frei {
+        return None;
+    }
+    if !teilt_bloecke(&l.dateisystem) {
+        return Some((brauchen(umfang), l.frei));
+    }
+    let fremd: Vec<PathBuf> = quellen
+        .iter()
+        .filter(|q| crate::laufwerk::von(q).is_none_or(|q| q.geraet != l.geraet || q.dateisystem != l.dateisystem))
+        .cloned()
+        .collect();
+    let gebraucht = match fremd.len() {
+        0 => 0,
+        n if n == quellen.len() => brauchen(umfang),
+        _ => brauchen(&crate::eigenschaften::messen(&fremd, abbruch, |_| {})),
+    };
+    (gebraucht > l.frei).then_some((gebraucht, l.frei))
+}
+
+/// Fragt, wenn der Platz am Ziel nicht reicht. Falsch: lieber nicht anfangen.
+fn trotz_platzmangel(quellen: &[PathBuf], ziel: &Path, umfang: &crate::eigenschaften::Umfang, steuerung: &Steuerung, fragen: &mut Fragen) -> bool {
+    let (Some(quelle), Some(platz)) = (quellen.first(), platz_fehlt(quellen, ziel, umfang, &steuerung.abbruch)) else { return true };
+    if steuerung.abgebrochen() {
+        return true;
+    }
+    let k = Konflikt { quelle, ziel, beide_ordner: false, noch_mehr: false, verschieden: false, dateien: 1, schlagworte: 0, platz: Some(platz) };
+    !matches!(fragen(&k).0, Entscheidung::Abbrechen | Entscheidung::Ueberspringen)
 }
 
 /// Vor dem Verschieben auf ein anderes Laufwerk (`quellen`): Gehen dort Schlagworte verloren, entscheidet, wer den
@@ -278,7 +344,7 @@ fn trotz_schlagworten(quellen: &[PathBuf], ziel: &Path, steuerung: &Steuerung, f
     }
     let (schlagworte, erster) = crate::schlagworte::von_hand_versehen(quellen, &steuerung.abbruch);
     let Some(quelle) = erster else { return Some(Art::Verschieben) };
-    let k = Konflikt { quelle: &quelle, ziel, beide_ordner: false, noch_mehr: false, verschieden: false, dateien: 1, schlagworte };
+    let k = Konflikt { quelle: &quelle, ziel, beide_ordner: false, noch_mehr: false, verschieden: false, dateien: 1, schlagworte, platz: None };
     match fragen(&k).0 {
         Entscheidung::Ersetzen => Some(Art::Verschieben),
         Entscheidung::BeideBehalten => Some(Art::Kopieren),
@@ -408,6 +474,10 @@ pub(crate) fn uebertragen_voll(
     };
     bericht.nur_kopiert = art != gewollt;
     let umfang = crate::eigenschaften::messen(&zu_zaehlen, &steuerung.abbruch, |_| {});
+    if !trotz_platzmangel(&zu_zaehlen, ziel, &umfang, steuerung, fragen) {
+        bericht.abgebrochen = true;
+        return bericht;
+    }
     let gruppen: Vec<Vec<PathBuf>> = {
         let quellen: Vec<PathBuf> = eintraege.iter().map(|(q, _)| q.clone()).collect();
         if steuerung.fotos.load(Ordering::Relaxed) { fotogruppe::aufteilen(&quellen) } else { quellen.into_iter().map(|q| vec![q]).collect() }
@@ -786,7 +856,7 @@ impl Lauf<'_, '_> {
             return match self.fuer_dateien {
                 Some(e @ (Entscheidung::Ueberspringen | Entscheidung::BeideBehalten)) => e,
                 _ => {
-                    let k = Konflikt { quelle, ziel, beide_ordner: false, noch_mehr: false, verschieden: false, dateien: self.dateien, schlagworte: 0 };
+                    let k = Konflikt { quelle, ziel, beide_ordner: false, noch_mehr: false, verschieden: false, dateien: self.dateien, schlagworte: 0, platz: None };
                     (self.fragen)(&k).0
                 }
             };
@@ -795,7 +865,7 @@ impl Lauf<'_, '_> {
         if let Some(e) = gemerkt {
             return self.regel_anwenden(e, quelle, ziel, beide);
         }
-        let k = Konflikt { quelle, ziel, beide_ordner: beide, noch_mehr: self.mehrere, verschieden: false, dateien: self.dateien, schlagworte: 0 };
+        let k = Konflikt { quelle, ziel, beide_ordner: beide, noch_mehr: self.mehrere, verschieden: false, dateien: self.dateien, schlagworte: 0, platz: None };
         let (e, fuer_alle) = (self.fragen)(&k);
         if (fuer_alle || e.ist_regel()) && e != Entscheidung::Abbrechen {
             if beide {
@@ -833,7 +903,7 @@ impl Lauf<'_, '_> {
                 let e = match self.fuer_verschiedene {
                     Some(e) => e,
                     None => {
-                        let k = Konflikt { quelle, ziel, beide_ordner: false, noch_mehr: self.mehrere, verschieden: true, dateien: self.dateien, schlagworte: 0 };
+                        let k = Konflikt { quelle, ziel, beide_ordner: false, noch_mehr: self.mehrere, verschieden: true, dateien: self.dateien, schlagworte: 0, platz: None };
                         let (e, fuer_alle) = (self.fragen)(&k);
                         if fuer_alle && e != Entscheidung::Abbrechen {
                             self.fuer_verschiedene = Some(e);
@@ -1121,7 +1191,11 @@ impl Lauf<'_, '_> {
                     }
                 }
                 Offen::Ordner(ordner) => {
-                    let _ = fs::remove_dir(ordner);
+                    let vorher = fs::symlink_metadata(&ordner).ok();
+                    let oben = ordner.parent().and_then(geraet);
+                    if let (Ok(()), Some(m), Some(geraet)) = (fs::remove_dir(&ordner), vorher, oben) {
+                        self.bericht.aufgeloest.push(Aufgeloest { pfad: ordner, modus: m.mode() & 0o7777, geraet });
+                    }
                 }
             }
         }
@@ -1513,6 +1587,8 @@ pub(crate) fn weglegen_in(
 }
 
 /// Prüft einen Namen, den jemand eingetippt hat. Gibt den bereinigten Namen zurück oder einen Satz, warum nicht.
+const NAME_HOECHSTENS: usize = 255;
+
 pub fn name_pruefen(name: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() {
@@ -1524,7 +1600,7 @@ pub fn name_pruefen(name: &str) -> Result<String, String> {
     if name.contains('/') || name.contains('\0') {
         return Err(t!("Ein Name darf keinen Schrägstrich enthalten.").into());
     }
-    if name.len() > 255 {
+    if name.len() > NAME_HOECHSTENS {
         return Err(t!("Der Name ist zu lang.").into());
     }
     Ok(name.to_string())
@@ -1705,8 +1781,13 @@ pub fn verknuepfen(quellen: &[PathBuf], ziel: &Path) -> Bericht {
 /// Ein Name in `ordner`, den es noch nicht gibt: `name`, sonst „stamm (2).endung“, „stamm (3).endung“ …; „a.tar.gz“
 /// behält seine ganze Endung
 pub fn freier_name(ordner: &Path, name: &OsStr) -> PathBuf {
+    freier_name_ohne(ordner, name, |p| fs::symlink_metadata(p).is_ok())
+}
+
+/// Wie [`freier_name`]; was vergeben ist, sagt `belegt`. Ein langer Name wird gekürzt, bis die Nummer noch hineinpasst.
+pub(crate) fn freier_name_ohne(ordner: &Path, name: &OsStr, belegt: impl Fn(&Path) -> bool) -> PathBuf {
     let erst = ordner.join(name);
-    if fs::symlink_metadata(&erst).is_err() {
+    if !belegt(&erst) {
         return erst;
     }
     let schnitt = match name.to_str() {
@@ -1715,11 +1796,13 @@ pub fn freier_name(ordner: &Path, name: &OsStr) -> PathBuf {
     };
     let (stamm, endung) = name.as_bytes().split_at(schnitt);
     for n in 2.. {
-        let mut kandidat = OsStr::from_bytes(stamm).to_os_string();
-        kandidat.push(format!(" ({n})"));
+        let nummer = format!(" ({n})");
+        let platz = NAME_HOECHSTENS.saturating_sub(nummer.len() + endung.len());
+        let mut kandidat = kuerzen(OsStr::from_bytes(stamm), platz).to_os_string();
+        kandidat.push(nummer);
         kandidat.push(OsStr::from_bytes(endung));
         let pfad = ordner.join(&kandidat);
-        if fs::symlink_metadata(&pfad).is_err() {
+        if !belegt(&pfad) {
             return pfad;
         }
     }
@@ -2041,6 +2124,27 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn fragt_wenn_der_platz_nicht_reicht() {
+        let (q, z) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        fs::write(q.path().join("a"), vec![7u8; 5000]).unwrap();
+        let lauf = |frei: u64, antwort: Entscheidung| {
+            FREI.set(Some(frei));
+            let mut gefragt = Vec::new();
+            let b = uebertragen_mit(&[q.path().join("a")], z.path(), Art::Kopieren, &Steuerung::default(), &mut |_| {}, &mut |k| {
+                gefragt.push((k.platz, k.ziel == z.path()));
+                (antwort, false)
+            });
+            FREI.set(None);
+            let da = z.path().join("a").exists();
+            let _ = fs::remove_file(z.path().join("a"));
+            (b.abgebrochen, da, gefragt)
+        };
+        assert_eq!(lauf(5000, Entscheidung::Abbrechen), (false, true, vec![]));
+        assert_eq!(lauf(4999, Entscheidung::Abbrechen), (true, false, vec![(Some((5000, 4999)), true)]));
+        assert_eq!(lauf(0, Entscheidung::Ersetzen), (false, true, vec![(Some((5000, 0)), true)]));
+    }
+
+    #[test]
     fn verschieben_fragt_bevor_schlagworte_verloren_gehen() {
         let Some((q, z)) = zwei_laufwerke() else { return };
         let lauf = |art, antwort, ohne: bool| {
@@ -2075,6 +2179,51 @@ pub(crate) mod tests {
         // Wo sie mitgehen und beim Kopieren gibt es nichts zu fragen
         assert!(lauf(Art::Verschieben, Entscheidung::Abbrechen, false).unwrap().1.is_empty());
         assert!(lauf(Art::Kopieren, Entscheidung::Abbrechen, true).unwrap().1.is_empty());
+    }
+
+    #[test]
+    fn eine_kopie_mit_langem_namen_wird_gekuerzt() {
+        let t = tempfile::tempdir().unwrap();
+        let name = format!("{}.txt", "ä".repeat(125));
+        fs::write(t.path().join(&name), "x").unwrap();
+        let b = uebertragen(&[t.path().join(&name)], t.path(), Art::Kopieren);
+        assert!(b.fehler.is_empty(), "{:?}", b.fehler);
+        assert_eq!(b.ziele, [t.path().join(format!("{} (2).txt", "ä".repeat(123)))]);
+    }
+
+    #[test]
+    fn zusammengefuehrte_ordner_kommen_mit_ihren_rechten_wieder() {
+        let t = tempfile::tempdir().unwrap();
+        let (q, z, heim) = (t.path().join("q"), t.path().join("z"), t.path().join("korb"));
+        fs::create_dir_all(q.join("Privat/leer/tief")).unwrap();
+        fs::create_dir_all(z.join("Privat/leer/tief")).unwrap();
+        fs::write(q.join("Privat/neu.txt"), "geheim").unwrap();
+        for (o, m) in [("Privat/leer", 0o750), ("Privat", 0o700)] {
+            fs::set_permissions(q.join(o), fs::Permissions::from_mode(m)).unwrap();
+        }
+        let modus = |o: &str| fs::metadata(q.join(o)).map(|m| m.mode() & 0o777).ok();
+        let (b, _) = mit_antworten(&[q.join("Privat")], &z, Art::Verschieben, &heim, &[(Entscheidung::Zusammenfuehren, true)]);
+        assert!(modus("Privat").is_none());
+        let mut schritt = crate::rueckgaengig::Schritt::aus_uebertragung(&b, Art::Verschieben).unwrap();
+        assert_eq!(schritt.beschreibung(), "Verschieben von „neu.txt“");
+        // Hin und her, auch beim zweiten Mal
+        for _ in 0..2 {
+            let u = schritt.umkehren(Some(&heim), &Steuerung::default(), &mut |_| {});
+            assert!(u.bericht.fehler.is_empty(), "{:?}", u.bericht.fehler);
+            assert_eq!((modus("Privat"), modus("Privat/leer")), (Some(0o700), Some(0o750)));
+            assert!(q.join("Privat/leer/tief").is_dir() && q.join("Privat/neu.txt").exists());
+            let u = u.gegen.unwrap().umkehren(Some(&heim), &Steuerung::default(), &mut |_| {});
+            assert!(modus("Privat").is_none() && z.join("Privat/neu.txt").exists());
+            schritt = u.gegen.unwrap();
+        }
+        // Nur leere Ordner: auch das lässt sich zurücknehmen
+        fs::create_dir_all(q.join("L")).unwrap();
+        fs::create_dir_all(z.join("L")).unwrap();
+        let (b, _) = mit_antworten(&[q.join("L")], &z, Art::Verschieben, &heim, &[(Entscheidung::Zusammenfuehren, true)]);
+        let schritt = crate::rueckgaengig::Schritt::aus_uebertragung(&b, Art::Verschieben).unwrap();
+        assert_eq!(schritt.beschreibung(), "Zusammenführen von „L“");
+        schritt.umkehren(Some(&heim), &Steuerung::default(), &mut |_| {});
+        assert!(q.join("L").is_dir());
     }
 
     #[test]

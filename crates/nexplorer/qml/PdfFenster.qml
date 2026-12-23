@@ -385,7 +385,13 @@ QQC2.ApplicationWindow {
         transientParent: fenster
         title: qsTr("Änderungen speichern?")
         preferredWidth: Kirigami.Units.gridUnit * 24
+        vorgabe: fenster.kaputt ? frageAbbrechen : frageSpeichern
         customFooterActions: [
+            Kirigami.Action {
+                id: frageAbbrechen
+                text: qsTr("Abbrechen")
+                onTriggered: frage.close()
+            },
             Kirigami.Action {
                 text: qsTr("Verwerfen")
                 onTriggered: {
@@ -395,10 +401,7 @@ QQC2.ApplicationWindow {
                 }
             },
             Kirigami.Action {
-                text: qsTr("Abbrechen")
-                onTriggered: frage.close()
-            },
-            Kirigami.Action {
+                id: frageSpeichern
                 text: qsTr("Speichern")
                 enabled: !fenster.kaputt
                 onTriggered: {

@@ -460,6 +460,12 @@ fn woerter(exec: &str) -> Vec<String> {
                 in_zitat = !in_zitat;
                 hat_wort = true;
             }
+            // Einfache Anführungszeichen (`sh -c 'convert "$1" …'`): bis zum nächsten gilt alles wörtlich. Eines allein
+            // („don't“) ist nur ein Zeichen.
+            '\'' if !in_zitat && zeichen.clone().any(|z| z == '\'') => {
+                wort.extend(zeichen.by_ref().take_while(|z| *z != '\''));
+                hat_wort = true;
+            }
             '\\' if in_zitat => {
                 if let Some(n) = zeichen.next() {
                     wort.push(n);
@@ -483,6 +489,34 @@ fn woerter(exec: &str) -> Vec<String> {
     liste
 }
 
+/// Ist das nächste Wort ein ganzer Befehl für eine Shell (`sh -c "…"`)?
+fn fuer_shell(programm: &str, schalter: &str) -> bool {
+    let programm = programm.rsplit('/').next().unwrap_or(programm);
+    programm.ends_with("sh") && schalter.starts_with('-') && !schalter.starts_with("--") && schalter.ends_with('c')
+}
+
+/// Ein Dateiname für den Shell-Befehl, von dem `davor` schon dasteht: Was im Namen steht („$(…)“), darf nie als Befehl
+/// laufen, ob er dort in Anführungszeichen steht oder nicht.
+fn shell_wort(davor: &str, name: &str) -> String {
+    let mut offen = None;
+    let mut zeichen = davor.chars();
+    while let Some(c) = zeichen.next() {
+        match (offen, c) {
+            (None | Some('"'), '\\') => {
+                zeichen.next();
+            }
+            (None, '"' | '\'') => offen = Some(c),
+            (Some(o), c) if o == c => offen = None,
+            _ => {}
+        }
+    }
+    match offen {
+        Some('"') => name.chars().flat_map(|c| matches!(c, '"' | '\\' | '$' | '`').then_some('\\').into_iter().chain([c])).collect(),
+        Some(_) => name.replace('\'', r"'\''"),
+        None => format!("'{}'", name.replace('\'', r"'\''")),
+    }
+}
+
 /// Die Befehle, die `p` mit diesen Dateien starten: einer, oder bei %f/%u einer je Datei
 pub fn befehle(p: &Programm, pfade: &[PathBuf]) -> Vec<Vec<String>> {
     let vorlage = woerter(&entmaskieren(&p.exec));
@@ -498,7 +532,8 @@ pub fn befehle(p: &Programm, pfade: &[PathBuf]) -> Vec<Vec<String>> {
         .into_iter()
         .map(|dateien| {
             let mut befehl = Vec::new();
-            for w in &vorlage {
+            for (i, w) in vorlage.iter().enumerate() {
+                let in_shell = i >= 2 && fuer_shell(&vorlage[i - 2], &vorlage[i - 1]);
                 match w.as_str() {
                     "%F" | "%U" => befehl.extend(dateien.iter().map(text)),
                     "%i" => {
@@ -516,7 +551,10 @@ pub fn befehle(p: &Programm, pfade: &[PathBuf]) -> Vec<Vec<String>> {
                                 continue;
                             }
                             match zeichen.next() {
-                                Some('f' | 'u') => aus.push_str(&dateien.first().map(text).unwrap_or_default()),
+                                Some('f' | 'u') => {
+                                    let datei = dateien.first().map(text).unwrap_or_default();
+                                    aus.push_str(&if in_shell { shell_wort(&aus, &datei) } else { datei });
+                                }
                                 Some('c') => aus.push_str(&p.name),
                                 Some('k') => aus.push_str(&p.datei.to_string_lossy()),
                                 Some('%') => aus.push('%'),
@@ -634,6 +672,33 @@ pub fn spaetestens_beenden(frist: std::time::Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dienstmenues_mit_shell() {
+        assert_eq!(woerter(r#"sh -c 'convert "$1" -x' -- %f"#), ["sh", "-c", r#"convert "$1" -x"#, "--", "%f"]);
+        assert_eq!(woerter("echo don't 'a b'c"), ["echo", "dont a", "b'c"]);
+        assert_eq!(woerter("echo don't"), ["echo", "don't"]);
+        // Der Name steht im Befehl für eine Shell: nichts darin darf laufen, und ankommen muss er unverändert
+        let t = tempfile::tempdir().unwrap();
+        let datei = t.path().join("a'b \"$(touch weg)\" `touch weg` \\ c");
+        for exec in [r#"sh -c "printf %%s %f""#, r#"sh -c "printf %%s \"%f\"""#, "sh -c \"printf %%s '%f'\""] {
+            let p = Programm {
+                kennung: String::new(),
+                name: String::new(),
+                symbol: String::new(),
+                exec: exec.replace(r#"\""#, r#"\\""#),
+                ordner: String::new(),
+                terminal: false,
+                mime: vec![],
+                versteckt: false,
+                datei: PathBuf::new(),
+            };
+            let b = befehle(&p, std::slice::from_ref(&datei)).remove(0);
+            let aus = Command::new(&b[0]).args(&b[1..]).current_dir(t.path()).output().unwrap();
+            assert_eq!(String::from_utf8_lossy(&aus.stdout), datei.to_string_lossy(), "{b:?}");
+            assert!(!t.path().join("weg").exists());
+        }
+    }
 
     #[test]
     fn terminals_beginnen_im_ordner() {

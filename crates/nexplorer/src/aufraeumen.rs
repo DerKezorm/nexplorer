@@ -67,6 +67,9 @@ pub mod qobject {
         fn duplikate_suchen(self: Pin<&mut Aufraeumen>);
         #[qinvokable]
         fn duplikate_abbrechen(self: Pin<&mut Aufraeumen>);
+        /// Welche der Dateien (JSON: [[pfad, bytes, ms], …]) seit dem Vergleich weg oder anders sind (JSON-Liste)
+        #[qinvokable]
+        fn veraendert(self: &Aufraeumen, dateien: &QString) -> QString;
         /// Misst den Papierkorb neu (nach dem Wegwerfen)
         #[qinvokable]
         fn korb_messen(self: Pin<&mut Aufraeumen>);
@@ -153,10 +156,22 @@ fn duplikate_json(gruppen: &[duplikate::Gruppe]) -> Value {
 
 fn korb_json() -> String {
     let (bytes, eintraege) = aufraeumen::papierkorb();
-    json!({ "bytes": bytes as f64, "eintraege": eintraege }).to_string()
+    let jetzt = std::time::SystemTime::now();
+    let alt = nex_core::papierkorb::inhalt().iter().filter(|e| nex_core::papierkorb::ist_alt(e.geloescht, jetzt)).count();
+    json!({ "bytes": bytes as f64, "eintraege": eintraege, "alt": alt }).to_string()
 }
 
 impl qobject::Aufraeumen {
+    pub fn veraendert(&self, dateien: &QString) -> QString {
+        let liste: Vec<(String, f64, f64)> = serde_json::from_str(&dateien.to_string()).unwrap_or_default();
+        let anders: Vec<&String> = liste
+            .iter()
+            .filter(|(p, bytes, ms)| duplikate::veraendert(&PathBuf::from(p), *bytes as u64, (*ms / 1000.0) as i64))
+            .map(|(p, _, _)| p)
+            .collect();
+        QString::from(json!(anders).to_string().as_str())
+    }
+
     pub fn starten(mut self: Pin<&mut Self>, orte: &QString) {
         self.as_mut().abbrechen();
         let gewaehlt: Vec<PathBuf> = serde_json::from_str::<Vec<String>>(&orte.to_string())

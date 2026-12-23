@@ -70,7 +70,7 @@ FocusScope {
     // Während einer Suche steht über der Liste, wo gesucht wird und mit welchen Regeln (Suchregeln.qml). Die Wörter kommen
     // aus dem Suchfeld, die Regeln stehen als Kriterien im Suchtext (`art:bilder geaendert:7t`, nex-core suche.rs), so
     // dass der Suchtext allein alles sagt und ein intelligenter Ordner nur ihn und den Ort speichert.
-    readonly property var zeitWerte: [["heute", qsTr("heute")], ["gestern", qsTr("gestern")],
+    readonly property var zeitWerte: [["heute", qsTr("heute")], ["gestern", qsTr("seit gestern")],
                                       ["7t", zeitraum("letzte", 7, "t")], ["30t", zeitraum("letzte", 30, "t")],
                                       ["1j", zeitraum("letzte", 1, "j")], [">1j", zeitraum("aelter", 1, "j")]]
     readonly property var regelArten: [
@@ -80,10 +80,10 @@ FocusScope {
             ["ordner", qsTr("Ordner", "mehrere")]] },
         { id: "geaendert", name: qsTr("Zuletzt geändert"), werte: zeitWerte },
         { id: "erstellt", name: qsTr("Erstellt"), werte: zeitWerte },
-        { id: "groesse", name: qsTr("Größe"), werte: [[">1mb", qsTr("größer als %1").arg("1 MB")],
-            [">10mb", qsTr("größer als %1").arg("10 MB")], [">100mb", qsTr("größer als %1").arg("100 MB")],
-            [">1gb", qsTr("größer als %1").arg("1 GB")], ["<100kb", qsTr("kleiner als %1").arg("100 KB")],
-            ["<1mb", qsTr("kleiner als %1").arg("1 MB")]] },
+        { id: "groesse", name: qsTr("Größe"), werte: [[">1mb", qsTr("größer als %1").arg("1 MiB")],
+            [">10mb", qsTr("größer als %1").arg("10 MiB")], [">100mb", qsTr("größer als %1").arg("100 MiB")],
+            [">1gb", qsTr("größer als %1").arg("1 GiB")], ["<100kb", qsTr("kleiner als %1").arg("100 KiB")],
+            ["<1mb", qsTr("kleiner als %1").arg("1 MiB")]] },
         { id: "schlagwort", name: qsTr("Schlagwort"), werte: marken.map(m => [m, m]) }
     ]
     readonly property var marken: { Schlagworte.stand; return JSON.parse(Schlagworte.liste()).map(m => m.name) }
@@ -165,7 +165,8 @@ FocusScope {
         for (const r of weitere)
             teile.push(r.t)
         for (const o of orte)
-            teile.push(/\s/.test(o) ? "in:\"" + o + "\"" : "in:" + o)
+            // Wie `wort` in suchregeln.rs: Anführungszeichen im Namen bekommen einen Rückstrich
+            teile.push(/[\s"„“”]/.test(o) ? "in:\"" + o.replace(/["„“”]/g, "\\$&") + "\"" : "in:" + o)
         if (oder)
             teile.push("modus:oder")
         return teile.join(" ")
@@ -204,13 +205,13 @@ FocusScope {
             return (r.b === "ab" ? qsTr("mindestens %1 Sterne") : r.b === "bis" ? qsTr("höchstens %1 Sterne")
                                                                                 : qsTr("%1 Sterne")).arg(zahl)
         case "groesse":
-            return (r.b === "kleiner" ? qsTr("kleiner als %1") : qsTr("größer als %1")).arg(zahl + " " + r.e)
+            return (r.b === "kleiner" ? qsTr("kleiner als %1") : qsTr("größer als %1")).arg(zahl + " " + r.e.replace(/^(.)B$/, "$1iB"))
         case "schlagwort":
             return (r.b === "hatnicht" ? qsTr("ohne Schlagwort „%1“") : qsTr("Schlagwort „%1“")).arg(r.w)
         }
         const d = r.w.match(/^(\d{4})-(\d{2})-(\d{2})$/)
         const datum = d ? qsTr("dd.MM.yyyy").replace("yyyy", d[1]).replace("MM", d[2]).replace("dd", d[3]) : r.w
-        const wann = r.b === "heute" ? qsTr("heute") : r.b === "gestern" ? qsTr("gestern")
+        const wann = r.b === "heute" ? qsTr("heute") : r.b === "gestern" ? qsTr("seit gestern")
                    : r.b === "letzte" || r.b === "aelter" ? zeitraum(r.b, Number(r.w), r.e)
                    : r.b === "nach" ? qsTr("nach dem %1").arg(datum)
                    : r.b === "vor" ? qsTr("vor dem %1").arg(datum) : ""
@@ -560,6 +561,29 @@ FocusScope {
             ]
         }
 
+        // Im Papierkorb: was lange liegt, zum Löschen vorschlagen (nie von selbst)
+        Kirigami.InlineMessage {
+            id: altesHinweis
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            readonly property var altes: {
+                ordnermodell.ordneranzahl
+                ordnermodell.dateianzahl
+                return ordnermodell.papierkorb && !ordnermodell.laedt ? Array.from(ordnermodell.korbAltes()) : []
+            }
+            visible: altes.length > 0 && !seite.dialog
+            type: Kirigami.MessageType.Information
+            icon.source: "image://symbol/trash-2"
+            text: qsTr("1 Element liegt länger als 30 Tage hier.|%Ln Elemente liegen länger als 30 Tage hier.", "", altes.length)
+            actions: [
+                Kirigami.Action {
+                    text: qsTr("Endgültig löschen …")
+                    icon.source: "image://symbol/circle-x"
+                    onTriggered: liste.pfadeLoeschenFragen(altesHinweis.altes)
+                }
+            ]
+        }
+
         // Als Administrator geöffnet: immer sichtbar sagen, und wie man herauskommt
         Kirigami.InlineMessage {
             Layout.fillWidth: true
@@ -624,7 +648,7 @@ FocusScope {
             icon.source: "image://symbol/" + (Nextrans.richtung === "hoch" ? "upload" : "download")
             readonly property string wieWeit: Nextrans.gesamt > 0
                 ? " · " + qsTr("%1 % von %2").arg(Math.floor(100 * Nextrans.gesendet / Nextrans.gesamt))
-                            .arg(Qt.locale().formattedDataSize(Nextrans.gesamt, 1, Locale.DataSizeSIFormat)) : ""
+                            .arg(Qt.locale().formattedDataSize(Nextrans.gesamt, 1)) : ""
             text: Darstellung.klartext((Nextrans.richtung === "hoch" ? qsTr("Lädt nach nextrans hoch: %1")
                                                                      : qsTr("Lädt von nextrans herunter: %1"))
                                        .arg((Nextrans.datei || "…") + wieWeit))
@@ -783,6 +807,7 @@ FocusScope {
                 onAnNexpaper: pfade => seite.anNexpaper(pfade)
                 onVersteckteUmschalten: ordnermodell.versteckteZeigen(!ordnermodell.versteckte)
                 einfacherKlick: seite.einstellungen.einfacherKlick
+                aufspringen: seite.einstellungen.aufspringen
                 endungen: seite.einstellungen.endungen
                 streifen: seite.einstellungen.streifen
                 jeOrdner: seite.einstellungen.ansichtJeOrdner

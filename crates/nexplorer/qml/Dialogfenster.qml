@@ -16,6 +16,8 @@ QQC2.ApplicationWindow {
     property real preferredWidth: -1
     // Knöpfe unten rechts (Kirigami.Action, unsichtbare fallen weg)
     property list<QtObject> customFooterActions
+    // Der Knopf, der beim Öffnen den Fokus bekommt und hervorgehoben ist
+    property QtObject vorgabe: null
     // Nur der Verträglichkeit halber; Knöpfe kommen aus customFooterActions
     property int standardButtons: 0
     readonly property bool opened: visible
@@ -51,6 +53,15 @@ QQC2.ApplicationWindow {
         show()
         raise()
         requestActivate()
+        for (let i = 0; vorgabe && i < knoepfe.count; i++)
+            if (knoepfe.itemAt(i).modelData === vorgabe)
+                knoepfe.itemAt(i).forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    // Etwas im Inhalt kam dazu (eine Fehlermeldung): Es soll nicht unter dem Rand stehen
+    function nachkommen() {
+        if (visible)
+            nachmessen.restart()
     }
 
     Timer {
@@ -115,6 +126,7 @@ QQC2.ApplicationWindow {
                     required property QtObject modelData
                     action: modelData
                     visible: modelData.visible !== false
+                    highlighted: modelData === dialog.vorgabe
                     // Mit Tab hierher, dann Eingabe: von Haus aus täte es nur die Leertaste
                     Keys.onReturnPressed: e => { if (!e.isAutoRepeat) modelData.trigger() }
                     Keys.onEnterPressed: e => { if (!e.isAutoRepeat) modelData.trigger() }

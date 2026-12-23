@@ -821,6 +821,13 @@ QQC2.ApplicationWindow {
         wartet[e.id] = seite
         Netzwerk.verbinden(e.id, "", false)
     }
+    // Ein schlafendes NAS aufwecken und dann verbinden (nur auf Wunsch, nie von selbst)
+    function netzWecken(e) {
+        wartet[e.id] = seite
+        statuszeile.fehlerSchliessen()
+        statuszeile.melden(qsTr("„%1“ wird aufgeweckt. Das kann bis zu zwei Minuten dauern.").arg(e.name))
+        Netzwerk.aufwecken(e.id)
+    }
 
     Connections {
         target: Netzwerk
@@ -841,8 +848,10 @@ QQC2.ApplicationWindow {
                 return
             delete fenster.wartet[id]
             statuszeile.melden(text, true)
-            // Mit gemerkten Namen geht Suchen trotzdem
             const e = JSON.parse(Netzwerk.liste()).find(e => e.id === id)
+            if (e && e.weckbar)
+                statuszeile.anbieten(qsTr("Aufwecken"), () => fenster.netzWecken(e))
+            // Mit gemerkten Namen geht Suchen trotzdem
             const n = e ? JSON.parse(Namen.angaben(id)) : ({})
             if (n.stand && n.ort)
                 fenster.namenSuchen(e)
@@ -1264,8 +1273,15 @@ QQC2.ApplicationWindow {
             (app.fenster.length === 0 && anordnung.wiederherstellen(fenster.einstellungen.sitzung))
                 || fenster.seite.modell.oeffnen("~")
         else
-            fenster.seite.modell.oeffnen(start)
+            startOeffnen(start)
         fenster.seite.fokus()
+    }
+    // Gibt es den eingestellten Startordner nicht (mehr), beginnt das Fenster im Persönlichen Ordner und sagt es
+    function startOeffnen(ordner) {
+        const fehlt = ordner === einstellungen.startordner && Favoriten.ordnerFehlt(ordner)
+        seite.modell.oeffnen(fehlt ? "~" : ordner)
+        if (fehlt)
+            Qt.callLater(() => seite.meldung(qsTr("Den Startordner „%1“ gibt es nicht.").arg(ordner)))
     }
 
     // Geschlossene Fenster ganz abbauen, damit Beobachter und Modell mit ihnen gehen. Laufende Aufträge machen weiter;
@@ -1604,7 +1620,7 @@ QQC2.ApplicationWindow {
         shortcut: "Alt+Home"
         onTriggered: {
             const s = fenster.einstellungen.startordner
-            fenster.seite.modell.oeffnen(s && s !== "zuletzt" && s !== "sitzung" ? s : "~")
+            fenster.startOeffnen(s && s !== "zuletzt" && s !== "sitzung" ? s : "~")
             fenster.seite.fokus()
         }
     }
@@ -2957,6 +2973,7 @@ QQC2.ApplicationWindow {
                     if (istFehler === true) {
                         meldungsUhr.stop()
                         meldung = ""
+                        angebot = null
                         fehler = fehler.concat([{ zeit: new Date(), text: text }]).slice(-20)
                         return
                     }
@@ -2965,7 +2982,13 @@ QQC2.ApplicationWindow {
                     meldungsUhr.interval = Math.max(5000, text.length * 80)
                     meldungsUhr.restart()
                 }
+                // Was zum letzten Fehler hilft: { text, tun }; ein Knopf daneben
+                property var angebot: null
+                function anbieten(text, tun) {
+                    angebot = { text: text, tun: tun }
+                }
                 function fehlerSchliessen() {
+                    angebot = null
                     fehlerBlatt.close()
                     fehler = []
                 }
@@ -3075,6 +3098,12 @@ QQC2.ApplicationWindow {
                                     : qsTr("1 Element im Papierkorb|%Ln Elemente im Papierkorb", "", o + d)
                             return qsTr("1 Ordner|%Ln Ordner", "", o) + ", " + qsTr("1 Datei|%Ln Dateien", "", d)
                         }
+                    }
+                    QQC2.Button {
+                        visible: statuszeile.angebot !== null
+                        text: statuszeile.angebot ? statuszeile.angebot.text : ""
+                        focusPolicy: Qt.TabFocus
+                        onClicked: statuszeile.angebot.tun()
                     }
                     Symbolknopf {
                         visible: statuszeile.fehler.length > 0
