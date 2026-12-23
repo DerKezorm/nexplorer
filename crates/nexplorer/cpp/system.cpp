@@ -1,5 +1,6 @@
 #include "system.h"
 
+#include <algorithm>
 #include <atomic>
 
 #include <QtCore/QBuffer>
@@ -119,7 +120,16 @@ bool nex_svg_zu_dicht(const QString &pfad)
 QString nex_mime(const QString &pfad, bool ordner)
 {
     static const QMimeDatabase db; // laut Qt aus jedem Thread nutzbar
-    const QMimeType art = ordner ? db.mimeTypeForName(QStringLiteral("inode/directory")) : db.mimeTypeForFile(pfad);
+    QMimeType art = ordner ? db.mimeTypeForName(QStringLiteral("inode/directory")) : db.mimeTypeForFile(pfad);
+    // Nur der Name (ordnermodell.rs, nur_nach_dem_namen): Kämen mehrere Arten infrage, nähme Qt die erste nach dem
+    // Alphabet, bei „.png“ also das seltene bewegte PNG. Richtig ist die, von der die anderen abstammen.
+    if (!ordner && pfad.startsWith(QLatin1String("/dev/null/"))) {
+        const QList<QMimeType> alle = db.mimeTypesForFileName(pfad);
+        for (const QMimeType &a : alle) {
+            if (alle.size() > 1 && std::all_of(alle.begin(), alle.end(), [&](const QMimeType &b) { return b.inherits(a.name()); }))
+                art = a;
+        }
+    }
     return art.iconName() + QLatin1Char('\n') + art.genericIconName() + QLatin1Char('\n') + art.comment()
         + QLatin1Char('\n') + art.name();
 }

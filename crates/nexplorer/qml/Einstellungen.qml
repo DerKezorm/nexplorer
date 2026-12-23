@@ -22,6 +22,8 @@ Settings {
     property bool versteckte: false
     property bool ordnerZuerst: true
     property bool vorschauen: true
+    // Auch auf Netzlaufwerken, dort nur das kleine Bild aus dem Kopf der Fotos (cpp/vorschau.cpp, vomNetz)
+    property bool vorschauenNetz: false
     // Ansicht, Spalten und Sortierung für jeden Ordner merken (wie Dolphin); aus: eine für alle
     property bool ansichtJeOrdner: true
     // Eingeklappte Bereiche der Seitenleiste (Favoriten, Zuletzt verwendet, Geräte, Wechselmedien, Netzwerk, Suchen,

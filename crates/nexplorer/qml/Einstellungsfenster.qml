@@ -353,6 +353,15 @@ Dialogfenster {
                             onUmgeschaltet: wert => dialog.einstellungen.vorschauen = wert
                         }
                         Schalter {
+                            name: qsTr("Vorschaubilder auch auf Netzlaufwerken")
+                            hinweis: qsTr("nexplorer holt dort nur das kleine Bild, das Kameras und Telefone in ihre "
+                                          + "Fotos legen, nicht das ganze Foto. Videos, PDFs und große Bilder ohne "
+                                          + "kleines Bild behalten ihr Symbol.")
+                            enabled: dialog.einstellungen.vorschauen
+                            an: dialog.einstellungen.vorschauenNetz
+                            onUmgeschaltet: wert => dialog.einstellungen.vorschauenNetz = wert
+                        }
+                        Schalter {
                             name: qsTr("Zeilen abwechselnd einfärben")
                             hinweis: qsTr("In den Details jede zweite Zeile leicht abgesetzt, in den Farben des "
                                           + "Farbschemas.")

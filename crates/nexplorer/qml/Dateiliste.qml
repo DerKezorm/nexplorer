@@ -59,6 +59,8 @@ FocusScope {
     // Aus den Einstellungen
     property bool einfacherKlick: false
     property bool vorschauen: true
+    // Auch Dateien im Netz lesen; ohne das erscheint von dort nur, was schon gemerkt ist (cpp/vorschau.cpp)
+    property bool vorschauenNetz: false
     // Endungen an Dateinamen zeigen (aus: „Urlaub“ statt „Urlaub.jpg“; Ordner behalten ihren ganzen Namen)
     property bool endungen: true
     // Zeilen der Details abwechselnd leicht eingefärbt, wie in Dolphin
@@ -2407,7 +2409,7 @@ FocusScope {
                         retainWhileLoading: true
                         // Die Zeit vorne macht ein geändertes Bild zu einer neuen Adresse
                         source: zelle.istOrdner || !wurzel.vorschauen ? ""
-                            : "image://vorschau/" + Math.floor(zelle.geaendert) + "-" + Bildwandler.fassung(zelle.pfad, Bildwandler.stand)
+                            : "image://vorschau/" + (wurzel.vorschauenNetz ? "netz" : "") + Math.floor(zelle.geaendert) + "-" + Bildwandler.fassung(zelle.pfad, Bildwandler.stand)
                               + "/" + encodeURIComponent(zelle.pfad)
                         sourceSize.width: Math.ceil(wurzel.symbolgroesse * Screen.devicePixelRatio)
                         sourceSize.height: Math.ceil(wurzel.symbolgroesse * Screen.devicePixelRatio)

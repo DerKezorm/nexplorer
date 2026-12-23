@@ -27,7 +27,8 @@ install -Dm644 "crates/nexplorer/symbol/nexplorer-hell.svg" \
 touch "$daten/icons/hicolor" 2>/dev/null || true
 
 install -d "$daten/applications"
-sed "s|^Exec=.*|Exec=$programm %u|" paket/dev.nexapps.nexplorer.desktop > "$daten/applications/dev.nexapps.nexplorer.desktop"
+# Auch die Schnellaktionen (Rechtsklick auf das Symbol) rufen das Programm mit vollem Pfad
+sed "s|^Exec=nexplorer|Exec=$programm|" paket/dev.nexapps.nexplorer.desktop > "$daten/applications/dev.nexapps.nexplorer.desktop"
 
 install -d "$daten/dbus-1/services"
 install -Dm644 paket/nexplorer.portal "$daten/xdg-desktop-portal/portals/nexplorer.portal"

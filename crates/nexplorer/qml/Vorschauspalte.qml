@@ -163,6 +163,9 @@ QQC2.ScrollView {
             // Vorschaubilder von Videos, PDFs usw. dürfen die ganze Breite nutzen
             // (Qt vergrößert Rasterbilder bis zur sourceSize, die echte Breite kommt deshalb aus den Angaben)
             readonly property real echteBreite: {
+                // Aus dem Netz kommt nur ein kleines Bild
+                if (spalte.netz)
+                    return bild.implicitWidth * 2
                 if (!/\.(png|jpe?g|gif|webp|bmp|avif|tiff?)$/i.test(spalte.pfad))
                     return 0
                 const a = spalte.details.find(z => z[0] === qsTr("Abmessungen"))
@@ -188,11 +191,11 @@ QQC2.ScrollView {
                 // Die Breite bestimmt die Größe; die Höhe folgt dem Seitenverhältnis (sonst schaukelt es sich auf)
                 sourceSize.width: Math.max(256, bildflaeche.anfrage)
                 sourceSize.height: bildflaeche.hoechstens * Screen.devicePixelRatio
-                // Bilder selbst (scharf, auch SVG), alles andere als Vorschaubild
+                // Bilder selbst (scharf, auch SVG), alles andere als Vorschaubild, im Netz das kleine aus der Datei
                 source: !spalte.vorschauen || !spalte.pfad ? ""
-                    : /\.(png|jpe?g|gif|webp|svg|bmp|avif|tiff?)$/i.test(spalte.pfad) && Bildwandler.harmlos(spalte.pfad)
+                    : !spalte.netz && /\.(png|jpe?g|gif|webp|svg|bmp|avif|tiff?)$/i.test(spalte.pfad) && Bildwandler.harmlos(spalte.pfad)
                     ? "file://" + spalte.pfad.split("/").map(encodeURIComponent).join("/") + (bildflaeche.fassung ? "#" + bildflaeche.fassung : "")
-                    : "image://vorschau/" + Math.floor(spalte.eintrag.geaendert || 0) + "-" + bildflaeche.fassung + "/" + encodeURIComponent(spalte.pfad)
+                    : "image://vorschau/netz" + Math.floor(spalte.eintrag.geaendert || 0) + "-" + bildflaeche.fassung + "/" + encodeURIComponent(spalte.pfad)
             }
             Symbol {
                 anchors.centerIn: parent

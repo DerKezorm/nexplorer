@@ -927,6 +927,15 @@ impl Zeile {
         Some(zeile)
     }
 
+    /// Im Netz: Bei manchen Endungen (PNG) sähe Qt sonst in jede Datei hinein, eine nach der anderen. Nur was keine
+    /// bekannte Endung hat, zeigt erst sein Inhalt.
+    fn aus_dem_netz(eintrag: Eintrag) -> Zeile {
+        if !eintrag.ist_ordner() && crate::dateiwahl::qobject::nex_endung_bekannt(&qs(&eintrag.name)) {
+            return Zeile::nur_nach_dem_namen(eintrag);
+        }
+        Zeile::bilden(eintrag)
+    }
+
     /// Ohne die Datei anzufassen: Art und Symbol nur nach dem Namen (das Laufwerk kann aus sein)
     fn nur_nach_dem_namen(mut eintrag: Eintrag) -> Zeile {
         let pfad = std::mem::replace(&mut eintrag.pfad, Path::new("/dev/null").join(eintrag.name.replace('/', "_")));
@@ -1051,7 +1060,8 @@ fn baum_lesen(
             eintrag::ordner_lesen(&pfad).ok()
         };
         let Some(liste) = liste else { continue };
-        let mut kinder: Vec<Zeile> = liste.into_iter().map(Zeile::bilden).collect();
+        let bilden = if im_netz { Zeile::aus_dem_netz } else { Zeile::bilden };
+        let mut kinder: Vec<Zeile> = liste.into_iter().map(bilden).collect();
         if !im_netz && !im_archiv {
             zusaetze_lesen(&mut kinder, mit_abmessungen);
         }
@@ -2102,7 +2112,8 @@ impl qobject::Ordnermodell {
             } else {
                 match eintrag::ordner_lesen(&pfad) {
                     Ok(liste) => {
-                        let mut zeilen: Vec<Zeile> = liste.into_iter().take_while(|_| gilt()).map(Zeile::bilden).collect();
+                        let bilden = if im_netz { Zeile::aus_dem_netz } else { Zeile::bilden };
+                        let mut zeilen: Vec<Zeile> = liste.into_iter().take_while(|_| gilt()).map(bilden).collect();
                         if !gilt() {
                             return;
                         }

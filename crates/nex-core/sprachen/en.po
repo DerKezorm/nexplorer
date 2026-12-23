@@ -3972,6 +3972,14 @@ msgid "Vorschaubilder in der Symbolansicht"
 msgstr "Thumbnails in icon view"
 
 #: Einstellungsfenster.qml
+msgid "Vorschaubilder auch auf Netzlaufwerken"
+msgstr "Thumbnails on network drives as well"
+
+#: Einstellungsfenster.qml
+msgid "nexplorer holt dort nur das kleine Bild, das Kameras und Telefone in ihre Fotos legen, nicht das ganze Foto. Videos, PDFs und große Bilder ohne kleines Bild behalten ihr Symbol."
+msgstr "There nexplorer only fetches the small picture that cameras and phones put into their photos, not the whole photo. Videos, PDFs and large pictures without a small one keep their icon."
+
+#: Einstellungsfenster.qml
 msgid "Zeilen abwechselnd einfärben"
 msgstr "Alternating row colors"
 

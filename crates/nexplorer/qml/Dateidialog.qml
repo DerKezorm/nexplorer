@@ -910,7 +910,7 @@ QQC2.ApplicationWindow {
             + "„%1“.").arg((angaben.frei || "").split("/").pop())
         datei: ({ name: pfad.split("/").pop(), symbol: angaben.symbol || "",
                   unterzeile: dateidialog.app.konflikt.beschreibung(angaben.groesse || 0, angaben.zeit || 0),
-                  bild: pfad ? "image://vorschau/" + Math.floor(angaben.zeit || 0) + "/" + encodeURIComponent(pfad) : "" })
+                  bild: pfad ? "image://vorschau/ganz" + Math.floor(angaben.zeit || 0) + "/" + encodeURIComponent(pfad) : "" })
         knoepfe: [
             Kirigami.Action {
                 text: qsTr("Ersetzen")

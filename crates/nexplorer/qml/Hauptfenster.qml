@@ -288,8 +288,8 @@ QtObject {
         }
         dienst.starten()
         Suchen.texterkennungEinstellen(JSON.stringify(einstellungen.texterkennung || []))
-        const args = Qt.application.arguments.slice(1).filter(a => a !== "--dienst")
-        if (!alsDienst && !anmeldungAnnehmen(args[0] || ""))
-            neuesFenster(args.length > 0 ? args[0] : einstellungen.startordner)
+        const ort = dienst.startort()
+        if (!alsDienst && !anmeldungAnnehmen(ort))
+            neuesFenster(ort || einstellungen.startordner)
     }
 }

@@ -811,8 +811,10 @@ FocusScope {
                 endungen: seite.einstellungen.endungen
                 streifen: seite.einstellungen.streifen
                 jeOrdner: seite.einstellungen.ansichtJeOrdner
-                // Vorschaubilder lesen ganze Dateien: übers Netz zu langsam, und ein hängendes Laufwerk hielte alle auf
-                vorschauen: seite.einstellungen.vorschauen && !ordnermodell.netz && ordnermodell.archiv === ""
+                // Im Netz nur auf Wunsch: Ganze Dateien zu lesen wäre dort zu langsam, es gibt nur kleine Bilder
+                vorschauen: seite.einstellungen.vorschauen && ordnermodell.archiv === ""
+                    && (!ordnermodell.netz || (vorschauenNetz && ordnermodell.schublade === 0))
+                vorschauenNetz: seite.einstellungen.vorschauenNetz
                 gegenueber: seite.gegenueber
                 wechselbar: seite.geteilt
                 onMeldung: text => seite.meldung(text)

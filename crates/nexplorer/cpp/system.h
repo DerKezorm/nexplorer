@@ -66,6 +66,23 @@ bool nex_svg_zu_dicht(const QString &pfad);
 // Könnte das ein SVG sein, an dem Qt hängen bleibt (src/bild.rs)?
 extern "C" bool nex_svg_verdaechtig(const char *pfad);
 
+// Das kleine Bild aus einem Foto auf einem Netzlaufwerk (src/bild.rs, nex-core/src/kleinbild.rs)
+struct NexKleinbild {
+    // 0: nicht lesbar, 1: das kleine Bild aus dem Kopf, 2: die ganze Datei, 3: hat keines
+    int art;
+    int ausrichtung;
+    int breite;
+    int hoehe;
+    bool roh;
+    long long groesse;
+    long long zeit;
+};
+extern "C" void nex_kleinbild(const char *pfad, NexKleinbild *aus, void *ziel, void (*nimm)(void *ziel, const char *daten, size_t laenge));
+// Liegt der Pfad im Netz? Fasst ihn nicht an
+extern "C" bool nex_ist_netz(const char *pfad);
+// Schema, Herkunft und Pfad einer Datei unter kio-fuse, je durch ein 0-Zeichen getrennt; sonst kommt nichts
+extern "C" void nex_herkunft(const char *pfad, void *ziel, void (*nimm)(void *ziel, const char *daten, size_t laenge));
+
 // Merkt sich das Aktivierungs-Kennzeichen eines Aufrufers (XDG-Aktivierung unter Wayland), damit das Fenster sich
 // beim nächsten requestActivate nach vorn holen darf.
 void nex_aktivierung_vorbereiten(const QString &token);

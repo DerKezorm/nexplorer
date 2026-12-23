@@ -42,6 +42,7 @@ Press <kbd>Space</kbd> and the file opens large in a second; the arrow keys go o
 - **Source code** in colour, with the same highlighting engine as Kate.
 - **Tables**: Excel, OpenDocument and CSV files as a table; the text of Word and PowerPoint files.
 - **PDFs, videos and music**, right in the window.
+- **Copy the text** out of a photo, a scan or a PDF: an IBAN or an address, without typing it. Pictures need Tesseract.
 
 | Source code | A CSV file as a table |
 | --- | --- |
@@ -90,7 +91,10 @@ letters of what you want; it shows the shortcut as well.
 
 - **Undo for everything** but permanent deletion: copy, move, rename, trash, tags, rotated photos. A history shows the last steps, and a log
   keeps for 90 days what went where, on your computer only.
-- **A queue for big jobs** with pause and resume. If the network drops, a transfer waits and goes on by itself.
+- **Enough space?** nexplorer checks before it copies, not when the disk is full at 90 percent.
+- **Drag onto a folder and wait**: it springs open, so you reach the one inside without letting go.
+- **A queue for big jobs** with pause and resume, and the progress on the taskbar icon. If the network drops, a
+  transfer waits and goes on by itself.
 - **Checked copies**, if you like: every file is read back and compared with the original.
 - **USB sticks: done means done.** The progress ends only when the data is really on the stick. If a drive is busy,
   nexplorer names the program that is holding it.
@@ -117,6 +121,7 @@ letters of what you want; it shows the shortcut as well.
 
 ## Tidy up
 
+- **The trash** tells you when things have been in it for more than 30 days. It never empties itself.
 - **Clean up** shows what takes the space: the largest files, things unused for a year, duplicates, old downloads, and
   what programs can create again. You pick, and it goes to the trash.
 - **Statistics** for any folder: what is in it, and what is big.
@@ -132,6 +137,9 @@ letters of what you want; it shows the shortcut as well.
 ## Network, cloud and devices
 
 - **Network drives** over SMB, SFTP and WebDAV, with passwords in your keyring. Servers nearby show up by themselves.
+- **Wake a sleeping NAS**: if it does not answer, one click sends the wake-up call and connects as soon as it is there.
+- **Thumbnails from a NAS** without loading whole photos: nexplorer fetches only the small picture inside each photo,
+  also from HEIC and most RAW files. Off by default.
 - **Search a NAS while it is switched off**: nexplorer can remember the file names of a network drive.
 - **The recycle bin of a NAS**, to bring back what was deleted there.
 - **iPhone and iPad** on the cable, read only, with clear steps for pairing. **Phones with KDE Connect** as well.
@@ -143,6 +151,7 @@ letters of what you want; it shows the shortcut as well.
 - **Your default file manager**, if you want: one switch in the settings, and the same switch takes it back.
 - **The open and save dialog** of other programs, with tags, search and quick look, through the desktop portal. Also a
   switch, and also off by default.
+- **Right-click the icon** in the taskbar or the menu for a new window, home, downloads or trash.
 - **KDE service menus**, sharing with Purpose, and "show in folder" from other programs.
 - **Git**: changed and new files carry a mark, the status bar names the branch.
 - **A colour scheme of its own**, or the one of the system.

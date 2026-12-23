@@ -275,6 +275,39 @@ pub fn ist_netz(pfad: &Path) -> bool {
     ist_netz_in(pfad, &einhaengungen())
 }
 
+/// Lässt sich dort ein Stück einer Datei lesen, ohne dass die ganze über die Leitung geht? kio-fuse holt bei WebDAV
+/// immer die ganze Datei, Cloud-Laufwerke laden sie oft erst herunter.
+fn stueckweise_in(pfad: &Path, liste: &[Einhaengung]) -> bool {
+    let passt = |e: &&Einhaengung| kann_haengen(&e.typ) && pfad.starts_with(&e.ziel);
+    let Some(e) = liste.iter().filter(passt).max_by_key(|e| e.ziel.components().count()) else { return false };
+    let darunter = pfad.strip_prefix(&e.ziel).ok().and_then(|p| p.iter().next()).and_then(|t| t.to_str()).unwrap_or("");
+    match e.typ.as_str() {
+        "fuse.kio-fuse" => matches!(darunter, "smb" | "sftp"),
+        "fuse.gvfsd-fuse" => darunter.starts_with("smb-share:") || darunter.starts_with("sftp:"),
+        typ => matches!(
+            typ,
+            "cifs" | "smb3" | "smbfs" | "nfs" | "nfs4" | "9p" | "afs" | "ceph" | "glusterfs" | "fuse.sshfs" | "fuse.rclone"
+        ),
+    }
+}
+
+pub fn stueckweise(pfad: &Path) -> bool {
+    stueckweise_in(pfad, &einhaengungen())
+}
+
+/// Schema, Herkunft (`anna@nas:445`) und Pfad einer Datei unter kio-fuse. Der Einhängepunkt heißt nach jeder Anmeldung
+/// anders, die Adresse bleibt; unter ihr merken sich auch andere KDE-Programme ihre Vorschaubilder.
+fn herkunft_in(pfad: &Path, liste: &[Einhaengung]) -> Option<(String, String, String)> {
+    let rest = pfad.strip_prefix(kio_fuse_wurzel_in(liste)?).ok()?.to_str()?;
+    let (schema, rest) = rest.split_once('/')?;
+    let (herkunft, ort) = rest.split_once('/')?;
+    Some((schema.into(), herkunft.into(), format!("/{ort}")))
+}
+
+pub fn herkunft(pfad: &Path) -> Option<(String, String, String)> {
+    herkunft_in(pfad, &einhaengungen())
+}
+
 /// Ein Gerät, das sich im Netz meldet (mDNS über Avahi)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fund {
@@ -356,6 +389,33 @@ pub fn speicherort() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stueckweise_und_herkunft() {
+        let e = |ziel: &str, typ: &str| Einhaengung { quelle: "q".into(), ziel: ziel.into(), typ: typ.into() };
+        let kio = "/run/user/1000/kio-fuse-kENAzd";
+        let liste = [
+            e(kio, "fuse.kio-fuse"),
+            e("/run/user/1000/gvfs", "fuse.gvfsd-fuse"),
+            e("/mnt/nas", "cifs"),
+            e("/mnt/nas/cloud", "fuse.google-drive-ocamlfuse"),
+            e("/mnt/dav", "davfs"),
+            e("/", "ext4"),
+        ];
+        let p = |t: &str| PathBuf::from(t.replace("KIO", kio));
+        for ja in ["KIO/smb/nas/a.jpg", "KIO/sftp/anna@nas/a.jpg", "/mnt/nas/a.jpg", "/run/user/1000/gvfs/smb-share:server=nas/a"] {
+            assert!(stueckweise_in(&p(ja), &liste), "{ja}");
+        }
+        // Dort ginge jede Datei ganz über die Leitung, oder es ist gar kein Netz
+        for nein in ["KIO/webdavs/nas/a.jpg", "KIO/afc/x/a.jpg", "/mnt/nas/cloud/a.jpg", "/mnt/dav/a.jpg", "/home/a.jpg",
+                     "/run/user/1000/gvfs/dav:host=nas/a", "nextrans:/3/a.jpg"] {
+            assert!(!stueckweise_in(&p(nein), &liste), "{nein}");
+        }
+        let soll = ("smb".to_string(), "anna@nas:4445".to_string(), "/Fotos/50% #1.jpg".to_string());
+        assert_eq!(herkunft_in(&p("KIO/smb/anna@nas:4445/Fotos/50% #1.jpg"), &liste), Some(soll));
+        assert_eq!(herkunft_in(&p("KIO/smb/nas"), &liste), None);
+        assert_eq!(herkunft_in(&p("/mnt/nas/a.jpg"), &liste), None);
+    }
 
     fn nas() -> Verbindung {
         Verbindung {

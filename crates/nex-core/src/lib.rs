@@ -63,6 +63,7 @@ pub mod nutzer;
 pub mod ordnerinhalt;
 pub mod gruppen;
 pub mod inhalt;
+pub mod kleinbild;
 pub mod konfigdatei;
 pub mod protokoll;
 pub mod pruefsumme;

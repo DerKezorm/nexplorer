@@ -203,7 +203,7 @@ Window {
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             source: seite.modelData.groesse < 0 || dialog.nummer === 0 ? ""
-                                : "image://vorschau/" + Math.floor(seite.modelData.zeit) + "/"
+                                : "image://vorschau/ganz" + Math.floor(seite.modelData.zeit) + "/"
                                     + encodeURIComponent(seite.modelData.pfad)
                             sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                             sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)

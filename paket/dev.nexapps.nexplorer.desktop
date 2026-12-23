@@ -13,5 +13,29 @@ MimeType=inode/directory;x-scheme-handler/nextrans;x-scheme-handler/nexpaper;
 StartupNotify=true
 StartupWMClass=nexplorer
 X-GNOME-UsesNotifications=true
+Actions=new-window;home;downloads;trash;
 Keywords=files;folders;explorer;browser;
 Keywords[de]=Dateien;Ordner;Explorer;Dateimanager;
+
+[Desktop Action new-window]
+Name=New Window
+Name[de]=Neues Fenster
+Icon=window-new
+Exec=nexplorer
+
+[Desktop Action home]
+Name=Home
+Name[de]=Persönlicher Ordner
+Icon=user-home
+Exec=nexplorer --home
+
+[Desktop Action downloads]
+Name=Downloads
+Icon=folder-download
+Exec=nexplorer --downloads
+
+[Desktop Action trash]
+Name=Trash
+Name[de]=Papierkorb
+Icon=user-trash
+Exec=nexplorer --trash

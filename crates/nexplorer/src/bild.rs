@@ -179,6 +179,83 @@ pub unsafe extern "C" fn nex_svg_verdaechtig(pfad: *const std::ffi::c_char) -> b
     nex_core::svg::verdaechtig(Path::new(std::ffi::OsStr::from_bytes(pfad.to_bytes())))
 }
 
+/// Nimmt Bytes für C++ entgegen
+type Nimm = unsafe extern "C" fn(*mut std::ffi::c_void, *const std::ffi::c_char, usize);
+
+/// Wie `NexKleinbild` in cpp/system.h
+#[repr(C)]
+pub struct Kleinbild {
+    art: std::ffi::c_int,
+    ausrichtung: std::ffi::c_int,
+    breite: std::ffi::c_int,
+    hoehe: std::ffi::c_int,
+    roh: bool,
+    groesse: std::ffi::c_longlong,
+    zeit: std::ffi::c_longlong,
+}
+
+/// Für `cpp/vorschau.cpp`: das kleine Bild aus einem Foto auf einem Netzlaufwerk. Kann hängen, wenn das Laufwerk hängt.
+///
+/// # Safety
+/// `pfad` ist ein mit 0 beendeter Text, `aus` zeigt auf ein `NexKleinbild`, `nimm` verträgt `ziel`.
+#[no_mangle]
+pub unsafe extern "C" fn nex_kleinbild(pfad: *const std::ffi::c_char, aus: *mut Kleinbild, ziel: *mut std::ffi::c_void, nimm: Nimm) {
+    use nex_core::kleinbild::{lesen, Inhalt};
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: siehe oben
+    let pfad = Path::new(std::ffi::OsStr::from_bytes(unsafe { std::ffi::CStr::from_ptr(pfad) }.to_bytes()));
+    let mut k = Kleinbild { art: 0, ausrichtung: 1, breite: 0, hoehe: 0, roh: false, groesse: 0, zeit: 0 };
+    if let Some(g) = nex_core::netz::stueckweise(pfad).then(|| lesen(pfad)).flatten() {
+        (k.groesse, k.zeit) = (g.groesse as i64, g.zeit);
+        let daten = match g.inhalt {
+            Inhalt::Klein { jpeg, ausrichtung, breite, hoehe, roh } => {
+                (k.art, k.ausrichtung, k.breite, k.hoehe, k.roh) = (1, ausrichtung.into(), breite as i32, hoehe as i32, roh);
+                jpeg
+            }
+            Inhalt::Ganz(alles) => {
+                k.art = 2;
+                alles
+            }
+            Inhalt::Nichts => {
+                k.art = 3;
+                Vec::new()
+            }
+        };
+        // SAFETY: siehe oben
+        unsafe { nimm(ziel, daten.as_ptr().cast(), daten.len()) };
+    }
+    // SAFETY: siehe oben
+    unsafe { aus.write(k) };
+}
+
+/// Für `cpp/vorschau.cpp`: Liegt der Pfad im Netz?
+///
+/// # Safety
+/// `pfad` ist ein mit 0 beendeter Text.
+#[no_mangle]
+pub unsafe extern "C" fn nex_ist_netz(pfad: *const std::ffi::c_char) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: siehe oben
+    let pfad = unsafe { std::ffi::CStr::from_ptr(pfad) };
+    nex_core::netz::ist_netz(Path::new(std::ffi::OsStr::from_bytes(pfad.to_bytes())))
+}
+
+/// Für `cpp/vorschau.cpp`: Schema, Herkunft und Pfad einer Datei unter kio-fuse, durch 0 getrennt
+///
+/// # Safety
+/// Wie `nex_kleinbild`.
+#[no_mangle]
+pub unsafe extern "C" fn nex_herkunft(pfad: *const std::ffi::c_char, ziel: *mut std::ffi::c_void, nimm: Nimm) {
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: siehe oben
+    let pfad = Path::new(std::ffi::OsStr::from_bytes(unsafe { std::ffi::CStr::from_ptr(pfad) }.to_bytes()));
+    if let Some((schema, herkunft, ort)) = nex_core::netz::herkunft(pfad) {
+        let text = format!("{schema}\0{herkunft}\0{ort}");
+        // SAFETY: siehe oben
+        unsafe { nimm(ziel, text.as_ptr().cast(), text.len()) };
+    }
+}
+
 fn wunsch(text: &QString) -> Wunsch {
     Wunsch::aus_json(&serde_json::from_str(&text.to_string()).unwrap_or_default())
 }
@@ -224,7 +301,9 @@ impl qobject::Bildwandler {
     }
 
     pub fn harmlos(&self, pfad: &QString) -> bool {
-        !nex_core::svg::verdaechtig(Path::new(&pfad.to_string()))
+        let pfad = pfad.to_string();
+        // Im Netz nicht nachsehen: Das hier ruft die Oberfläche, und ein hängendes Laufwerk hielte sie an
+        !nex_core::netz::ist_netz(Path::new(&pfad)) && !nex_core::svg::verdaechtig(Path::new(&pfad))
     }
 
     pub fn vorschau(&self, pfad: &QString, wunsch_text: &QString) -> QString {

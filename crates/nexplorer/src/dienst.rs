@@ -43,6 +43,10 @@ pub mod qobject {
         #[qinvokable]
         fn starten(self: Pin<&mut Dienst>);
 
+        /// Welchen Ort die Befehlszeile nennt; leer heißt der eingestellte Startordner
+        #[qinvokable]
+        fn startort(self: &Dienst) -> QString;
+
         /// Ein anderes Programm möchte `ordner` zeigen und darin `markieren` auswählen
         #[qsignal]
         fn zeigen(self: Pin<&mut Dienst>, ordner: QString, markieren: QStringList);
@@ -79,6 +83,27 @@ pub fn abmelden() {
     let _ = warten.recv_timeout(std::time::Duration::from_secs(1));
 }
 
+/// Der Ort aus der Befehlszeile, leer, wenn keiner genannt ist. Die Schalter nehmen die Schnellaktionen am Symbol
+/// (paket/dev.nexapps.nexplorer.desktop). Relative Pfade gelten hier; ein schon laufendes nexplorer hat ein anderes
+/// Arbeitsverzeichnis.
+fn ort_aus(args: &[String]) -> String {
+    for a in args {
+        match a.as_str() {
+            "--home" => return "~".into(),
+            "--trash" => return "trash:/".into(),
+            // Heißt je nach Sprache anders; gibt es ihn nicht, der Persönliche Ordner
+            "--downloads" => {
+                let ordner = dirs::download_dir().filter(|o| o.is_dir());
+                return ordner.map_or_else(|| "~".into(), |o| nex_core::eintrag::kennung(&o));
+            }
+            a if a.starts_with("--") => {}
+            a if a.contains("://") || a.starts_with('~') || a.starts_with("trash:") => return a.into(),
+            a => return std::path::absolute(a).map_or_else(|_| a.into(), |p| p.to_string_lossy().into_owned()),
+        }
+    }
+    String::new()
+}
+
 /// Läuft nexplorer schon, bittet es, ein Fenster zu öffnen (mit dem Ordner aus der Befehlszeile). `true`, wenn es das
 /// übernommen hat; dann endet dieser Start gleich wieder. `NEXPLORER_EIGENE_INSTANZ` erzwingt einen eigenen Start.
 pub fn an_laufendes_weitergeben() -> bool {
@@ -87,18 +112,7 @@ pub fn an_laufendes_weitergeben() -> bool {
     if args.iter().any(|a| a == "--dienst" || a == "--dialog" || a == "--portal") || std::env::var_os("NEXPLORER_EIGENE_INSTANZ").is_some() {
         return false;
     }
-    // Das laufende Programm hat ein anderes Arbeitsverzeichnis: relative Pfade hier auflösen
-    let ordner = args
-        .iter()
-        .find(|a| !a.starts_with("--"))
-        .map(|a| {
-            if a.contains("://") || a.starts_with('~') {
-                a.clone()
-            } else {
-                std::path::absolute(a).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| a.clone())
-            }
-        })
-        .unwrap_or_default();
+    let ordner = ort_aus(&args);
     let token = std::env::var("XDG_ACTIVATION_TOKEN").or_else(|_| std::env::var("DESKTOP_STARTUP_ID")).unwrap_or_default();
     zbus::block_on(async {
         let verbindung = zbus::Connection::session().await.ok()?;
@@ -194,6 +208,10 @@ impl DateiManager {
 }
 
 impl qobject::Dienst {
+    pub fn startort(&self) -> QString {
+        QString::from(ort_aus(&std::env::args().skip(1).collect::<Vec<_>>()).as_str())
+    }
+
     pub fn starten(mut self: Pin<&mut Self>) {
         if self.gestartet {
             return;
@@ -230,5 +248,42 @@ impl qobject::Dienst {
                 }
             })
             .ok();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ort_aus_der_befehlszeile() {
+        let o = |a: &[&str]| ort_aus(&a.iter().map(|a| a.to_string()).collect::<Vec<_>>());
+        assert_eq!(o(&[]), "");
+        assert_eq!(o(&["--unbekannt"]), "");
+        assert_eq!(o(&["--home"]), "~");
+        // Kein Ordner „trash:“ im Arbeitsverzeichnis
+        assert_eq!((o(&["--trash"]), o(&["trash:/"])), ("trash:/".to_string(), "trash:/".to_string()));
+        assert_eq!(o(&["~/Bilder"]), "~/Bilder");
+        assert_eq!(o(&["nextrans://connected?x=1"]), "nextrans://connected?x=1");
+        assert_eq!(o(&["/a/b", "/c"]), "/a/b");
+        assert_eq!(o(&["Bilder"]), std::env::current_dir().unwrap().join("Bilder").to_string_lossy());
+        assert!(o(&["--downloads"]) == "~" || Path::new(&o(&["--downloads"])).is_dir());
+    }
+
+    /// Jede Schnellaktion am Symbol braucht einen Schalter, den es hier gibt, und beide Sprachen
+    #[test]
+    fn schnellaktionen_passen_zur_befehlszeile() {
+        let datei = include_str!("../../../paket/dev.nexapps.nexplorer.desktop");
+        let genannt = datei.lines().find_map(|z| z.strip_prefix("Actions=")).unwrap();
+        let aktionen: Vec<&str> = genannt.split_terminator(';').collect();
+        assert_eq!(datei.matches("[Desktop Action ").count(), aktionen.len());
+        for a in aktionen {
+            let teil = datei.split(&format!("[Desktop Action {a}]\n")).nth(1).unwrap_or_else(|| panic!("{a} fehlt"));
+            let teil = teil.split("\n[").next().unwrap();
+            assert!(teil.contains("Name=") && (teil.contains("Name[de]=") || a == "downloads"), "{a}");
+            let befehl = teil.lines().find_map(|z| z.strip_prefix("Exec=")).unwrap();
+            let args: Vec<String> = befehl.split(' ').skip(1).map(str::to_string).collect();
+            assert!(befehl.starts_with("nexplorer") && (args.is_empty() || !ort_aus(&args).is_empty()), "{a}: {befehl}");
+        }
     }
 }
