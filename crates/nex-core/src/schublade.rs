@@ -484,10 +484,7 @@ pub fn freier_name(ordner: &Path, name: &str) -> PathBuf {
     if !erst.exists() {
         return erst;
     }
-    let (stamm, endung) = match name.rfind('.') {
-        Some(i) if i > 0 => (&name[..i], &name[i..]),
-        _ => (name.as_str(), ""),
-    };
+    let (stamm, endung) = crate::serienname::stamm_und_endung(&name, false);
     (2..).map(|n| ordner.join(format!("{stamm} ({n}){endung}"))).find(|p| !p.exists()).unwrap_or(erst)
 }
 

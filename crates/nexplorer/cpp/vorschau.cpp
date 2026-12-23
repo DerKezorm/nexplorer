@@ -160,6 +160,20 @@ const QHash<QString, Helfer> &helfer()
     return alle;
 }
 
+// Nach dem Inhalt: Qt liest ein SVG auch, wenn es „.png“ heißt
+bool svgVerdaechtig(const QString &pfad)
+{
+    return nex_svg_verdaechtig(QFile::encodeName(pfad).constData());
+}
+
+// nexplorer selbst als Hilfsprogramm für SVGs, die beim Zeichnen hängen könnten
+const Helfer &svgHelfer()
+{
+    static const Helfer selbst{QCoreApplication::applicationFilePath(),
+                               {QStringLiteral("--svg-zeichnen"), QStringLiteral("%i"), QStringLiteral("%o"), QStringLiteral("%s")}};
+    return selbst;
+}
+
 const Helfer *helferFuer(const QMimeType &art)
 {
     const auto &alle = helfer();
@@ -334,6 +348,10 @@ QImage vorschau(const QString &pfad, int wunsch, bool &helfen)
     }
     if (g.info.size() > GROESSTE_DATEI || nex_svg_zu_dicht(pfad))
         return {};
+    if (svgVerdaechtig(pfad)) {
+        helfen = !g.gescheitert();
+        return {};
+    }
     QImageReader leser(pfad);
     leser.setAutoTransform(true);
     if (!leser.canRead()) {
@@ -374,7 +392,7 @@ QImage mitHelfer(const QString &pfad, int wunsch, const QAtomicInteger<int> &abb
     const auto geaendert = [&] { return QFileInfo(pfad).lastModified().toSecsSinceEpoch() != g.mtime; };
     // Jetzt zählt auch der Inhalt: „.ts“ ist ein Video oder ein Programmtext
     const QMimeType art = QMimeDatabase().mimeTypeForFile(g.info);
-    const Helfer *h = helferFuer(art);
+    const Helfer *h = svgVerdaechtig(pfad) ? &svgHelfer() : helferFuer(art);
     if (!h || geaendert())
         return {};
     QImage bild;
@@ -395,7 +413,8 @@ QImage mitHelfer(const QString &pfad, int wunsch, const QAtomicInteger<int> &abb
 class Antwort : public QQuickImageResponse, public QRunnable
 {
 public:
-    Antwort(QString pfad, int kante, QThreadPool *helfer) : m_pfad(std::move(pfad)), m_kante(kante), m_helfer(helfer)
+    Antwort(QString pfad, int kante, QThreadPool *helfer, bool gross)
+        : m_pfad(std::move(pfad)), m_kante(kante), m_helfer(helfer), m_gross(gross)
     {
         // Die Antwort gehört der Engine; der Pool darf sie nicht löschen
         setAutoDelete(false);
@@ -404,7 +423,9 @@ public:
     void run() override
     {
         if (!m_abgebrochen.loadRelaxed() && !schluss.loadRelaxed()) {
-            if (m_beimHelfer) {
+            if (m_gross) {
+                helferLaufen(svgHelfer(), m_pfad, qMin(m_kante, 4096), m_abgebrochen, m_bild);
+            } else if (m_beimHelfer) {
                 m_bild = mitHelfer(m_pfad, m_kante, m_abgebrochen);
             } else {
                 m_bild = vorschau(m_pfad, m_kante, m_beimHelfer);
@@ -438,6 +459,8 @@ private:
     QString m_pfad;
     int m_kante;
     QThreadPool *m_helfer;
+    // Ein SVG für die Schnellansicht: in voller Größe und nicht in den Zwischenspeicher
+    bool m_gross;
     bool m_beimHelfer = false;
     QImage m_bild;
     QAtomicInteger<int> m_abgebrochen = 0;
@@ -466,8 +489,14 @@ public:
         // Änderung nicht das alte Bild aus seinem eigenen Speicher nimmt
         const QString pfad = QUrl::fromPercentEncoding(id.section(QLatin1Char('/'), 1).toUtf8());
         const int kante = qMax(64, qMax(groesse.width(), groesse.height()));
-        auto *antwort = new Antwort(pfad, kante, &m_helfer);
-        m_pool.start(antwort);
+        // „svg…“ statt der Zeit: So fragt die Schnellansicht nach einem, das hängen könnte (src/schnellansicht.rs)
+        const bool gross = id.startsWith(QLatin1String("svg"));
+        auto *antwort = new Antwort(pfad, kante, &m_helfer, gross);
+        // Darauf wartet jemand: vor allen Vorschaubildern
+        if (gross)
+            m_helfer.start(antwort, 1);
+        else
+            m_pool.start(antwort);
         return antwort;
     }
 
@@ -547,6 +576,16 @@ public:
         return bild;
     }
 };
+
+bool nex_svg_zeichnen(const QString &quelle, const QString &ziel, int kante)
+{
+    QImageReader leser(quelle);
+    const QSize gross(qBound(16, kante, 4096), qBound(16, kante, 4096));
+    const QSize original = leser.size();
+    leser.setScaledSize(original.isEmpty() ? gross : original.scaled(gross, Qt::KeepAspectRatio).expandedTo(QSize(1, 1)));
+    const QImage bild = leser.read();
+    return !bild.isNull() && bild.save(ziel, "PNG");
+}
 
 void nex_vorschau_vergessen(const QString &pfad)
 {

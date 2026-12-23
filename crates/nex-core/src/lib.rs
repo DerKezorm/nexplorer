@@ -76,5 +76,6 @@ pub mod sprache;
 pub mod statistik;
 pub mod suche;
 pub mod suchregeln;
+pub mod svg;
 pub mod tabelle;
 pub mod wechsel;

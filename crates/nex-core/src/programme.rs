@@ -627,6 +627,15 @@ pub fn ausfuehren(mut befehl: Vec<String>, ordner: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Beendet dieses Programm nach `frist` auf der Stelle, wenn es bis dahin nicht von selbst fertig ist
+pub fn spaetestens_beenden(frist: std::time::Duration) {
+    std::thread::spawn(move || {
+        std::thread::sleep(frist);
+        // SAFETY: beendet nur diesen Prozess, ohne noch etwas anzufassen
+        unsafe { libc::_exit(0) }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

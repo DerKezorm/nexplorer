@@ -23,8 +23,10 @@ pub mod qobject {
         fn nex_bild_schreibformate() -> QStringList;
         fn nex_bild_drehen(quelle: &QString, ziel: &QString, format: &QString, viertel: i32) -> QString;
         fn nex_bild_gedreht(quelle: &QString, ziel: &QString, viertel: i32) -> bool;
+        fn nex_bild_bewegt(pfad: &QString) -> bool;
         include!("vorschau.h");
         fn nex_vorschau_vergessen(pfad: &QString);
+        fn nex_svg_zeichnen(quelle: &QString, ziel: &QString, kante: i32) -> bool;
     }
 
     #[auto_cxx_name]
@@ -54,6 +56,14 @@ pub mod qobject {
         /// Für das erste Bild: „4032 × 3024 → 1600 × 1200“ und der neue Name, durch Zeilenumbruch getrennt
         #[qinvokable]
         fn vorschau(self: &Bildwandler, pfad: &QString, wunsch: &QString) -> QString;
+
+        /// Ist unter den Bildern ein bewegtes? Schreiben lässt sich nur sein erstes Bild.
+        #[qinvokable]
+        fn bewegtes(self: &Bildwandler, pfade: &QStringList) -> bool;
+
+        /// Kann Qt die Datei gefahrlos selbst zeichnen (`nex_core::svg`)?
+        #[qinvokable]
+        fn harmlos(self: &Bildwandler, pfad: &QString) -> bool;
         /// Wie oft diese Datei in dieser Sitzung gedreht wurde, für die Adresse ihres Bildes (sonst nähme Qt das alte aus
         /// seinem Speicher). `stand` ist nur dafür da, dass QML bei jeder Änderung neu fragt.
         #[qinvokable]
@@ -139,6 +149,36 @@ pub fn wandeln(quelle: &Path, ziel: &Path, format: &str, breite: u32, hoehe: u32
     if fehler.is_empty() { Ok(()) } else { Err(fehler.to_string()) }
 }
 
+/// So startet nexplorer sich selbst, um ein SVG zu zeichnen, das vielleicht nie fertig wird: `<Schalter> Datei Ziel Kante`
+const SVG_SCHALTER: &str = "--svg-zeichnen";
+
+/// Der Prozess dazu, ohne Fenster; `None`, wenn das kein solcher Start ist
+pub fn svg_prozess() -> Option<i32> {
+    let mut args = std::env::args_os().skip(1);
+    if args.next()? != SVG_SCHALTER {
+        return None;
+    }
+    let mut text = || args.next().map(|a| QString::from(&*a.to_string_lossy())).unwrap_or_default();
+    let (quelle, ziel, kante) = (text(), text(), text().to_string().parse().unwrap_or(0));
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::remove_var("QT_QPA_PLATFORMTHEME");
+    std::env::set_var("XDG_CURRENT_DESKTOP", "");
+    let _app = cxx_qt_lib::QGuiApplication::new();
+    Some(if qobject::nex_svg_zeichnen(&quelle, &ziel, kante) { 0 } else { 1 })
+}
+
+/// Für `cpp/vorschau.cpp`: Ist das ein SVG, das ein eigener Prozess zeichnen soll?
+///
+/// # Safety
+/// `pfad` ist ein mit 0 beendeter Text.
+#[no_mangle]
+pub unsafe extern "C" fn nex_svg_verdaechtig(pfad: *const std::ffi::c_char) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: siehe oben
+    let pfad = unsafe { std::ffi::CStr::from_ptr(pfad) };
+    nex_core::svg::verdaechtig(Path::new(std::ffi::OsStr::from_bytes(pfad.to_bytes())))
+}
+
 fn wunsch(text: &QString) -> Wunsch {
     Wunsch::aus_json(&serde_json::from_str(&text.to_string()).unwrap_or_default())
 }
@@ -173,6 +213,18 @@ impl qobject::Bildwandler {
             }
         }
         bilder
+    }
+
+    pub fn bewegtes(&self, pfade: &QStringList) -> bool {
+        const ENDUNGEN: [&str; 7] = ["gif", "webp", "avif", "avifs", "jxl", "heics", "heifs"];
+        pfade
+            .iter()
+            .filter(|p| Path::new(&p.to_string()).extension().is_some_and(|e| ENDUNGEN.iter().any(|x| e.eq_ignore_ascii_case(x))))
+            .any(qobject::nex_bild_bewegt)
+    }
+
+    pub fn harmlos(&self, pfad: &QString) -> bool {
+        !nex_core::svg::verdaechtig(Path::new(&pfad.to_string()))
     }
 
     pub fn vorschau(&self, pfad: &QString, wunsch_text: &QString) -> QString {

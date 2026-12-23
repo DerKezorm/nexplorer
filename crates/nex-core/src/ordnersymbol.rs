@@ -44,10 +44,11 @@ fn zeigbar(symbol: &str) -> bool {
         return !symbol.contains(['/', ':', '\\']);
     }
     let bild = Path::new(symbol);
-    // Gepackte SVGs können beliebig groß auspacken; im Netz könnte jeder Zugriff hängen
+    // Gepackte und manche andere SVGs können beliebig lange brauchen; im Netz könnte jeder Zugriff hängen
     !symbol.to_lowercase().ends_with(".svgz")
         && !crate::netz::ist_netz(bild)
         && fs::metadata(bild).is_ok_and(|m| m.is_file() && m.len() <= BILD_GRENZE)
+        && !crate::svg::verdaechtig(bild)
 }
 
 /// Setzt das Symbol (`None`: wieder das übliche) und lässt den Rest der Datei stehen.

@@ -174,7 +174,13 @@ impl qobject::Schnellinhalt {
                 Art::Ordner => std::fs::read_dir(&pfad).map_or(-1, |e| e.count() as i32),
                 _ => -1,
             };
-            let adresse = nex_core::adresse::zu_uri(&pfad);
+            let mut adresse = nex_core::adresse::zu_uri(&pfad);
+            // Was beim Zeichnen hängen könnte, zeichnet ein eigener Prozess (cpp/vorschau.cpp)
+            if art == Art::Bild && nex_core::svg::verdaechtig(&pfad) {
+                let zeit = std::fs::metadata(&pfad).ok().and_then(|m| m.modified().ok());
+                let zeit = zeit.and_then(|z| z.duration_since(std::time::UNIX_EPOCH).ok()).unwrap_or_default().as_millis();
+                adresse = format!("image://vorschau/svg{zeit}/{}", adresse.trim_start_matches("file://").replace('/', "%2F"));
+            }
             let ergebnis = Ergebnis { art, inhalt, abgeschnitten, umbrochen, anzahl, adresse };
             let _ = faden.queue(move |s| s.uebernehmen(generation, ergebnis));
         });

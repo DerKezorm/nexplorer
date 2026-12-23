@@ -171,9 +171,13 @@ pub struct Bericht {
     pub weggelegt: Vec<Weggelegt>,
     /// Was beim Übertragen ersetzt wurde und dafür in den Papierkorb ging
     pub ersetzt: Vec<Weggelegt>,
+    /// Zu jedem davon, wie viele Einträge aus `ziele` da schon angekommen waren (fehlt einer: noch keiner)
+    pub ersetzt_nach: Vec<usize>,
     /// Verschieben auf ein anderes Laufwerk: Kopien am Ziel, von denen etwas am alten Ort blieb. Was davon wirklich
     /// verschoben ist, steht in `quellen` und `ziele`.
     pub geblieben: Vec<PathBuf>,
+    /// Verschieben, bei dem die Originale auf Wunsch blieben ([`Konflikt::schlagworte`]): Es war nur ein Kopieren
+    pub nur_kopiert: bool,
     /// Abgebrochen, bevor alles erledigt war
     pub abgebrochen: bool,
     /// Was nicht ging und beim nächsten Mal gehen kann ([`noch_einmal`])
@@ -193,6 +197,9 @@ pub struct Gescheitert {
 impl Bericht {
     /// Nimmt einen weiteren Bericht dazu
     pub fn anhaengen(&mut self, b: Bericht) {
+        self.ersetzt_nach.resize(self.ersetzt.len(), 0);
+        let nach = (0..b.ersetzt.len()).map(|i| self.ziele.len() + b.ersetzt_nach.get(i).copied().unwrap_or(0));
+        self.ersetzt_nach.extend(nach);
         self.ziele.extend(b.ziele);
         self.fehler.extend(b.fehler);
         self.erledigt += b.erledigt;
@@ -203,6 +210,7 @@ impl Bericht {
         self.weggelegt.extend(b.weggelegt);
         self.ersetzt.extend(b.ersetzt);
         self.geblieben.extend(b.geblieben);
+        self.nur_kopiert |= b.nur_kopiert;
         self.abgebrochen |= b.abgebrochen;
         self.gescheitert.extend(b.gescheitert);
     }
@@ -256,6 +264,26 @@ pub struct Konflikt<'a> {
     pub verschieden: bool,
     /// So viele Dateien hat das Foto, für das die Antwort gilt; 1 bei einer gewöhnlichen Datei
     pub dateien: usize,
+    /// Größer als 0: eine andere Frage, einmal vor dem Verschieben. So viele Einträge tragen Schlagworte, Sterne oder
+    /// Kommentare, die der Ordner `ziel` nicht speichern kann; `quelle` ist der erste. „Ersetzen“ heißt hier trotzdem
+    /// verschieben, „Beide behalten“ nur kopieren, alles andere abbrechen.
+    pub schlagworte: usize,
+}
+
+/// Vor dem Verschieben auf ein anderes Laufwerk (`quellen`): Gehen dort Schlagworte verloren, entscheidet, wer den
+/// Auftrag gab. `None`: abgebrochen.
+fn trotz_schlagworten(quellen: &[PathBuf], ziel: &Path, steuerung: &Steuerung, fragen: &mut Fragen) -> Option<Art> {
+    if quellen.is_empty() || crate::schlagworte::moeglich(ziel) {
+        return Some(Art::Verschieben);
+    }
+    let (schlagworte, erster) = crate::schlagworte::von_hand_versehen(quellen, &steuerung.abbruch);
+    let Some(quelle) = erster else { return Some(Art::Verschieben) };
+    let k = Konflikt { quelle: &quelle, ziel, beide_ordner: false, noch_mehr: false, verschieden: false, dateien: 1, schlagworte };
+    match fragen(&k).0 {
+        Entscheidung::Ersetzen => Some(Art::Verschieben),
+        Entscheidung::BeideBehalten => Some(Art::Kopieren),
+        _ => None,
+    }
 }
 
 /// Fragt nach einem [`Konflikt`]; antwortet mit der Entscheidung und ob sie für alle weiteren gleicher Art gilt.
@@ -369,6 +397,16 @@ pub(crate) fn uebertragen_voll(
         .filter(|(q, _)| art == Art::Kopieren || geraet(q) != ziel_geraet)
         .map(|(q, _)| q.clone())
         .collect();
+    let gewollt = art;
+    let art = match art {
+        Art::Verschieben => trotz_schlagworten(&zu_zaehlen, ziel, steuerung, fragen),
+        Art::Kopieren => Some(art),
+    };
+    let Some(art) = art else {
+        bericht.abgebrochen = true;
+        return bericht;
+    };
+    bericht.nur_kopiert = art != gewollt;
     let umfang = crate::eigenschaften::messen(&zu_zaehlen, &steuerung.abbruch, |_| {});
     let gruppen: Vec<Vec<PathBuf>> = {
         let quellen: Vec<PathBuf> = eintraege.iter().map(|(q, _)| q.clone()).collect();
@@ -641,6 +679,9 @@ impl Lauf<'_, '_> {
             }
             return Ok(());
         }
+        for d in dateien {
+            self.reihenfolge_wahren(&ordner.join(d.file_name().unwrap_or_default()));
+        }
         let (offen, geschafft) = (self.ueber.offen.len(), self.bericht.ziele.len());
         let nochmal_ab = self.bericht.gescheitert.len();
         self.dateien = dateien.len();
@@ -738,11 +779,23 @@ impl Lauf<'_, '_> {
     }
 
     fn entscheiden(&mut self, quelle: &Path, ziel: &Path, beide: bool) -> Entscheidung {
+        let ordner = |p: &Path| fs::symlink_metadata(p).is_ok_and(|d| d.is_dir());
+        // Eine Datei anstelle eines Ordners (oder umgekehrt): „für alle weiteren Dateien“ meint das nicht. Überspringen
+        // und beide behalten kosten nichts und gelten weiter.
+        if !beide && ordner(quelle) != ordner(ziel) {
+            return match self.fuer_dateien {
+                Some(e @ (Entscheidung::Ueberspringen | Entscheidung::BeideBehalten)) => e,
+                _ => {
+                    let k = Konflikt { quelle, ziel, beide_ordner: false, noch_mehr: false, verschieden: false, dateien: self.dateien, schlagworte: 0 };
+                    (self.fragen)(&k).0
+                }
+            };
+        }
         let gemerkt = if beide { self.fuer_ordner } else { self.fuer_dateien };
         if let Some(e) = gemerkt {
             return self.regel_anwenden(e, quelle, ziel, beide);
         }
-        let k = Konflikt { quelle, ziel, beide_ordner: beide, noch_mehr: self.mehrere, verschieden: false, dateien: self.dateien };
+        let k = Konflikt { quelle, ziel, beide_ordner: beide, noch_mehr: self.mehrere, verschieden: false, dateien: self.dateien, schlagworte: 0 };
         let (e, fuer_alle) = (self.fragen)(&k);
         if (fuer_alle || e.ist_regel()) && e != Entscheidung::Abbrechen {
             if beide {
@@ -777,7 +830,7 @@ impl Lauf<'_, '_> {
                 let e = match self.fuer_verschiedene {
                     Some(e) => e,
                     None => {
-                        let k = Konflikt { quelle, ziel, beide_ordner: false, noch_mehr: self.mehrere, verschieden: true, dateien: self.dateien };
+                        let k = Konflikt { quelle, ziel, beide_ordner: false, noch_mehr: self.mehrere, verschieden: true, dateien: self.dateien, schlagworte: 0 };
                         let (e, fuer_alle) = (self.fragen)(&k);
                         if fuer_alle && e != Entscheidung::Abbrechen {
                             self.fuer_verschiedene = Some(e);
@@ -825,6 +878,7 @@ impl Lauf<'_, '_> {
         if self.art == Art::Verschieben {
             match self.an_platz(quelle, ziel) {
                 Ok(ziel) => {
+                    self.reihenfolge_wahren(&ziel);
                     self.bericht.geschafft(quelle, ziel);
                     return Ok(());
                 }
@@ -935,6 +989,15 @@ impl Lauf<'_, '_> {
         self.ueber.offen.push(Offen::Kopie { quelle: quelle.to_path_buf(), ziel, knoten: kopie.knoten });
         if self.dateien == 1 {
             self.vielleicht_abschliessen();
+        }
+    }
+
+    /// Liegt an `ziel`, darin oder darüber schon eine Kopie, deren Quelle noch weg muss, geht die jetzt: Im Bericht steht
+    /// sonst zuerst, was erst danach geschah, und Rückgängig gäbe jedem Namen den Inhalt des anderen.
+    fn reihenfolge_wahren(&mut self, ziel: &Path) {
+        let dort = |o: &Offen| matches!(o, Offen::Kopie { ziel: z, .. } if z.starts_with(ziel) || ziel.starts_with(z));
+        if self.dateien == 1 && self.ueber.offen.iter().any(dort) {
+            self.abschliessen();
         }
     }
 
@@ -1080,6 +1143,7 @@ impl Lauf<'_, '_> {
         neuname.push(kuerzen(ziel.file_name().unwrap_or_default(), 120));
         neuname.push(".nexplorer-neu");
         let neu = freier_name(ordner, &neuname);
+        self.reihenfolge_wahren(ziel);
         let umbenannt = match self.art {
             Art::Kopieren => Err(io::ErrorKind::CrossesDevices.into()),
             Art::Verschieben => self.an_platz(quelle, &neu),
@@ -1129,7 +1193,10 @@ impl Lauf<'_, '_> {
                 return Ok(());
             }
         };
-        self.bericht.ersetzt.extend(weg);
+        if let Some(w) = weg {
+            self.bericht.ersetzt.push(w);
+            self.bericht.ersetzt_nach.push(self.bericht.ziele.len());
+        }
         let ziel = match self.an_platz(&teil, ziel) {
             Ok(z) => z,
             Err(e) => {
@@ -1586,24 +1653,22 @@ pub fn verknuepfen(quellen: &[PathBuf], ziel: &Path) -> Bericht {
     bericht
 }
 
-/// Ein Name in `ordner`, den es noch nicht gibt: `name`, sonst „stamm (2).endung“, „stamm (3).endung“ …
+/// Ein Name in `ordner`, den es noch nicht gibt: `name`, sonst „stamm (2).endung“, „stamm (3).endung“ …; „a.tar.gz“
+/// behält seine ganze Endung
 pub fn freier_name(ordner: &Path, name: &OsStr) -> PathBuf {
     let erst = ordner.join(name);
     if fs::symlink_metadata(&erst).is_err() {
         return erst;
     }
-    let p = Path::new(name);
-    let (stamm, endung) = match (p.file_stem(), p.extension()) {
-        (Some(s), Some(e)) => (s.to_os_string(), Some(e)),
-        _ => (name.to_os_string(), None),
+    let schnitt = match name.to_str() {
+        Some(n) => crate::serienname::stamm_und_endung(n, false).0.len(),
+        None => Path::new(name).file_stem().unwrap_or(name).len(),
     };
+    let (stamm, endung) = name.as_bytes().split_at(schnitt);
     for n in 2.. {
-        let mut kandidat: OsString = stamm.clone();
+        let mut kandidat = OsStr::from_bytes(stamm).to_os_string();
         kandidat.push(format!(" ({n})"));
-        if let Some(e) = endung {
-            kandidat.push(".");
-            kandidat.push(e);
-        }
+        kandidat.push(OsStr::from_bytes(endung));
         let pfad = ordner.join(&kandidat);
         if fs::symlink_metadata(&pfad).is_err() {
             return pfad;
@@ -1804,6 +1869,84 @@ pub(crate) mod tests {
         let (b, gefragt) = mit_antworten(&[z.join("a")], &z, Art::Kopieren, &heim, &[]);
         assert!(gefragt.is_empty());
         assert_eq!(b.ziele, [z.join("a (3)")]);
+    }
+
+    #[test]
+    fn datei_gegen_ordner_wird_immer_einzeln_gefragt() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lauf = |antworten: &[(Entscheidung, bool)]| {
+            let (q, z, korb) = (tmp.path().join("q"), tmp.path().join("z"), tmp.path().join("korb"));
+            for o in [&q, &z, &korb] {
+                let _ = fs::remove_dir_all(o);
+            }
+            // a und d: Datei auf Datei; b: Datei auf Ordner; c: Ordner auf Datei
+            fs::create_dir_all(q.join("c")).unwrap();
+            fs::create_dir_all(z.join("b")).unwrap();
+            fs::write(z.join("b/wichtig"), "w").unwrap();
+            for p in [q.join("a"), q.join("b"), q.join("d"), z.join("a"), z.join("c"), z.join("d")] {
+                fs::write(p, "x").unwrap();
+            }
+            let mut gefragt = Vec::new();
+            let quellen = ["a", "b", "c", "d"].map(|n| q.join(n));
+            let mut antworten = antworten.iter();
+            let b = uebertragen_voll(&quellen, &z, Art::Verschieben, &Steuerung::default(), &mut |_| {}, &mut |k| {
+                gefragt.push((k.quelle.file_name().unwrap().to_string_lossy().into_owned(), k.noch_mehr));
+                *antworten.next().unwrap()
+            }, Some(&korb));
+            assert!(b.fehler.is_empty(), "{:?}", b.fehler);
+            (gefragt, b.ersetzt.len(), z.join("b/wichtig").exists() && z.join("c").is_file() == (b.ersetzt.len() < 3))
+        };
+        let namen = |g: &[(String, bool)]| g.iter().map(|(n, m)| format!("{n}{}", if *m { "+" } else { "" })).collect::<Vec<_>>();
+        // „Für alle weiteren ersetzen“ gilt für d, nicht für b und c
+        let ueberspringen = (Entscheidung::Ueberspringen, true);
+        let (g, ersetzt, da) = lauf(&[(Entscheidung::Ersetzen, true), ueberspringen, (Entscheidung::Ersetzen, false)]);
+        assert_eq!((namen(&g), ersetzt, da), (vec!["a+".to_string(), "b".into(), "c".into()], 3, true));
+        // Auch Regeln entscheiden darüber nicht
+        let (g, _, da) = lauf(&[(Entscheidung::NeuereBehalten, true), ueberspringen, (Entscheidung::GroessereBehalten, true)]);
+        assert_eq!((g.len(), da), (3, true));
+        let (g, ersetzt, da) = lauf(&[(Entscheidung::Ueberspringen, false), (Entscheidung::GroessereBehalten, true),
+            (Entscheidung::NeuereBehalten, true), (Entscheidung::Ueberspringen, false)]);
+        assert_eq!((g.len(), ersetzt, da), (4, 0, true));
+        // Was nichts kostet, gilt für alle
+        let (g, ersetzt, da) = lauf(&[(Entscheidung::BeideBehalten, true)]);
+        assert_eq!((g.len(), ersetzt, da), (1, 0, true));
+    }
+
+    #[test]
+    fn verschieben_fragt_bevor_schlagworte_verloren_gehen() {
+        let Some((q, z)) = zwei_laufwerke() else { return };
+        let lauf = |art, antwort, ohne: bool| {
+            let _ = fs::remove_dir_all(q.path().join("Fotos"));
+            let _ = fs::remove_dir_all(z.path().join("Fotos"));
+            fs::create_dir_all(q.path().join("Fotos/tief")).unwrap();
+            for n in ["a", "b", "tief/c"] {
+                fs::write(q.path().join("Fotos").join(n), n).unwrap();
+            }
+            crate::schlagworte::setzen(&q.path().join("Fotos/tief/c"), &["Familie".into()]).ok()?;
+            crate::schlagworte::attribut_setzen(&q.path().join("Fotos/a"), "user.baloo.rating", Some(b"0"), "").unwrap();
+            crate::schlagworte::attribut_setzen(&q.path().join("Fotos/b"), "user.baloo.rating", Some(b"6"), "").unwrap();
+            crate::schlagworte::OHNE.with(|o| *o.borrow_mut() = ohne.then(|| z.path().to_path_buf()));
+            let mut gefragt = Vec::new();
+            let b = uebertragen_mit(&[q.path().join("Fotos")], z.path(), art, &Steuerung::default(), &mut |_| {}, &mut |k| {
+                gefragt.push((k.schlagworte, k.ziel == z.path()));
+                (antwort, false)
+            });
+            crate::schlagworte::OHNE.with(|o| *o.borrow_mut() = None);
+            Some((b, gefragt, q.path().join("Fotos/a").exists(), z.path().join("Fotos/tief/c").exists()))
+        };
+        // „0 Sterne“ ist keine Bewertung
+        let Some((b, gefragt, hier, dort)) = lauf(Art::Verschieben, Entscheidung::Ersetzen, true) else { return };
+        assert_eq!((gefragt, hier, dort, b.nur_kopiert), (vec![(2, true)], false, true, false), "trotzdem");
+        let (b, _, hier, dort) = lauf(Art::Verschieben, Entscheidung::BeideBehalten, true).unwrap();
+        assert_eq!((hier, dort, b.nur_kopiert, b.erledigt), (true, true, true, 1), "nur kopieren");
+        // Rückgängig nimmt dann nur die Kopie weg
+        let schritt = crate::rueckgaengig::Schritt::aus_uebertragung(&b, Art::Verschieben);
+        assert_eq!(schritt, Some(crate::rueckgaengig::Schritt::Kopiert(vec![z.path().join("Fotos")])));
+        let (b, _, hier, dort) = lauf(Art::Verschieben, Entscheidung::Abbrechen, true).unwrap();
+        assert_eq!((hier, dort, b.abgebrochen, b.erledigt), (true, false, true, 0), "abbrechen");
+        // Wo sie mitgehen und beim Kopieren gibt es nichts zu fragen
+        assert!(lauf(Art::Verschieben, Entscheidung::Abbrechen, false).unwrap().1.is_empty());
+        assert!(lauf(Art::Kopieren, Entscheidung::Abbrechen, true).unwrap().1.is_empty());
     }
 
     #[test]
@@ -2577,7 +2720,13 @@ pub(crate) mod tests {
         fs::write(d.join(".bashrc"), "").unwrap();
         fs::write(d.join("a.tar.gz"), "").unwrap();
         assert_eq!(freier_name(d, ".bashrc".as_ref()), d.join(".bashrc (2)"));
-        assert_eq!(freier_name(d, "a.tar.gz".as_ref()), d.join("a.tar (2).gz"));
+        assert_eq!(freier_name(d, "a.tar.gz".as_ref()), d.join("a (2).tar.gz"));
+        fs::write(d.join("a (2).tar.gz"), "").unwrap();
+        assert_eq!(freier_name(d, "a.tar.gz".as_ref()), d.join("a (3).tar.gz"));
+        // Auch, was kein UTF-8 ist
+        let roh = OsStr::from_bytes(b"\xff.txt");
+        fs::write(d.join(roh), "").unwrap();
+        assert_eq!(freier_name(d, roh), d.join(OsStr::from_bytes(b"\xff (2).txt")));
         assert_eq!(freier_name(d, "neu".as_ref()), d.join("neu"));
     }
 }

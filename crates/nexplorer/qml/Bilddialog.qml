@@ -15,6 +15,7 @@ Dialogfenster {
     property var pfade: []
     property var formate: []
     property string vorschauText: ""
+    property bool bewegt: false
 
     readonly property var formatListe: [{ kennung: "", name: qsTr("Wie bisher"), verlust: true }].concat(formate)
     readonly property var format: formatListe[Math.min(formatWahl.currentIndex, formatListe.length - 1)]
@@ -29,6 +30,7 @@ Dialogfenster {
         modell = m
         pfade = p
         formate = JSON.parse(Bildwandler.formate())
+        bewegt = Bildwandler.bewegtes(p)
         open()
         neuRechnen()
     }
@@ -75,6 +77,15 @@ Dialogfenster {
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: dialog.bewegt
+            type: Kirigami.MessageType.Warning
+            text: dialog.pfade.length === 1
+                ? qsTr("Das Bild ist bewegt. Umgewandelt bleibt davon nur das erste Einzelbild.")
+                : qsTr("Darunter sind bewegte Bilder. Umgewandelt bleibt von ihnen nur das erste Einzelbild.")
+        }
 
         Gruppe {
             titel: qsTr("Format")

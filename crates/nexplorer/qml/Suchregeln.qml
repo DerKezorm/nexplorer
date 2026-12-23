@@ -24,6 +24,12 @@ Rectangle {
     // Regelarten, die noch keine Zeile haben (jede höchstens einmal)
     readonly property var frei: seite.regelArten.filter(a => a.werte.length > 0 && !seite.regeln.some(r => r.art === a.id))
 
+    // In der geteilten Ansicht: Die Orte kürzen ihre Namen und „Sichern“ zeigt nur sein Symbol, damit + und × immer da sind
+    readonly property bool eng: width < Kirigami.Units.gridUnit * 42
+    // Was neben Name/Inhalt und den Knöpfen für jeden Ort bleibt
+    readonly property real ortBreite: Math.max(Kirigami.Units.gridUnit * 3,
+        (width - Kirigami.Units.gridUnit * ((nameInhalt.visible ? (eng ? 9.5 : 11) : 5) + (eng ? 8.5 : 16))) / Math.max(2, orte.count))
+
     implicitHeight: spalte.implicitHeight + 2 * Kirigami.Units.smallSpacing
     color: Kirigami.Theme.backgroundColor
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
@@ -61,7 +67,7 @@ Rectangle {
                 id: nameInhalt
                 visible: leiste.seite.einstellungen.inhaltssuche || leiste.seite.imInhalt
                 Layout.fillWidth: false
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                Layout.preferredWidth: Kirigami.Units.gridUnit * (leiste.eng ? 7.5 : 9)
                 namen: [qsTr("Name"), qsTr("Inhalt")]
                 currentIndex: leiste.seite.imInhalt ? 1 : 0
                 onCurrentIndexChanged: {
@@ -82,13 +88,14 @@ Rectangle {
             // Mehrere Orte aus dem Fenster „Intelligenter Ordner“: nur genannt
             QQC2.Label {
                 visible: leiste.seite.orte.length > 0
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                Layout.maximumWidth: Math.min(Kirigami.Units.gridUnit * 24, 2 * leiste.ortBreite)
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: leiste.seite.orte.map(o => qsTr("„%1“").arg(leiste.seite.ortsName(o))).join(", ")
             }
             // Persönlicher Ordner oder der Ordner, in dem die Suche begann
             Repeater {
+                id: orte
                 model: {
                     if (leiste.seite.orte.length > 0)
                         return []
@@ -105,6 +112,7 @@ Rectangle {
                     id: ort
                     required property string modelData
                     readonly property bool an: leiste.seite.suchortJetzt === modelData
+                    Layout.maximumWidth: leiste.ortBreite
                     hoverEnabled: true
                     leftPadding: Kirigami.Units.largeSpacing
                     rightPadding: Kirigami.Units.largeSpacing
@@ -121,6 +129,7 @@ Rectangle {
                     }
                     contentItem: QQC2.Label {
                         textFormat: Text.PlainText
+                        elide: Text.ElideRight
                         text: ort.modelData === leiste.modell.heim ? qsTr("Persönlicher Ordner")
                             : qsTr("„%1“").arg(leiste.seite.ortsName(ort.modelData))
                         color: ort.an ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
@@ -140,7 +149,7 @@ Rectangle {
             Symbolknopf {
                 visible: !leiste.unveraendert && !leiste.seite.dialog
                 enabled: leiste.gesucht
-                mitText: true
+                mitText: !leiste.eng
                 icon.source: "image://symbol/bookmark-plus"
                 beschriftung: leiste.gespeichert ? qsTr("Änderungen sichern") : qsTr("Sichern …")
                 onClicked: {

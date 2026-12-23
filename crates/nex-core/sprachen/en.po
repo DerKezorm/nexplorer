@@ -622,14 +622,6 @@ msgstr "The image cannot be rotated without loss, it stays as it was."
 msgid "{} Das Original liegt im Papierkorb."
 msgstr "{} The original is in the trash."
 
-#: einstellungen.rs
-msgid "Einstellungen lesen"
-msgstr "Reading settings"
-
-#: einstellungen.rs
-msgid "„{name}“ ist beschädigt und wird nicht benutzt. Bei der nächsten Änderung bleibt die Datei als „{name}.kaputt“ in „{ordner}“ liegen."
-msgstr "“{name}” is damaged and not being used. With the next change, the file is kept as “{name}.kaputt” in “{ordner}”."
-
 #: fotogruppe.rs
 msgid "„{}“ heißt jetzt „{}“."
 msgstr "“{}” is now called “{}”."
@@ -2589,6 +2581,14 @@ msgid "1 Bild umwandeln"
 msgid_plural "%Ln Bilder umwandeln"
 msgstr[0] "Convert 1 image"
 msgstr[1] "Convert %Ln images"
+
+#: Bilddialog.qml
+msgid "Das Bild ist bewegt. Umgewandelt bleibt davon nur das erste Einzelbild."
+msgstr "This image is animated. Converting it keeps only the first frame."
+
+#: Bilddialog.qml
+msgid "Darunter sind bewegte Bilder. Umgewandelt bleibt von ihnen nur das erste Einzelbild."
+msgstr "Some of these images are animated. Converting them keeps only the first frame."
 
 #: Bilddialog.qml
 msgid "Längste Seite"
@@ -5409,6 +5409,10 @@ msgstr[0] "1 file has no capture date; the date it was last modified is used ins
 msgstr[1] "%Ln files have no capture date; the date they were last modified is used instead."
 
 #: Konfliktfenster.qml
+msgid "Schlagworte gehen verloren"
+msgstr "Tags will be lost"
+
+#: Konfliktfenster.qml
 msgid "Ordner gibt es schon"
 msgstr "Folder already exists"
 
@@ -5417,12 +5421,26 @@ msgid "Datei gibt es schon"
 msgstr "File already exists"
 
 #: Konfliktfenster.qml
+msgid "„%1“ kann keine Schlagworte, Sterne und Kommentare speichern."
+msgstr "“%1” can’t store tags, ratings, or comments."
+
+#: Konfliktfenster.qml
 msgid "Den Ordner „%1“ gibt es in „%2“ schon."
 msgstr "The folder “%1” already exists in “%2”."
 
 #: Konfliktfenster.qml
 msgid "„%1“ gibt es in „%2“ schon."
 msgstr "“%1” already exists in “%2”."
+
+#: Konfliktfenster.qml
+msgid "1 Element trägt welche. Beim Verschieben gehen sie verloren."
+msgid_plural "%Ln Elemente tragen welche. Beim Verschieben gehen sie verloren."
+msgstr[0] "1 item has some. Moving it there loses them."
+msgstr[1] "%Ln items have some. Moving them there loses them."
+
+#: Konfliktfenster.qml
+msgid "Beim Kopieren bleiben die Originale damit, wo sie sind."
+msgstr "If you copy instead, the originals stay where they are and keep theirs."
 
 #: Konfliktfenster.qml
 msgid "Das Foto besteht aus %1 Dateien. Die Antwort gilt für alle zusammen."
@@ -5485,8 +5503,16 @@ msgid "Überspringen"
 msgstr "Skip"
 
 #: Konfliktfenster.qml
+msgid "Nur kopieren"
+msgstr "Copy Only"
+
+#: Konfliktfenster.qml
 msgid "Beide behalten"
 msgstr "Keep both"
+
+#: Konfliktfenster.qml
+msgid "Trotzdem verschieben"
+msgstr "Move Anyway"
 
 #: Konfliktfenster.qml
 msgid "Zusammenführen"
@@ -8251,6 +8277,14 @@ msgid "Nichts zu tun."
 msgstr "Nothing to do."
 
 #: auftraege.rs
+msgid "Das geht erst, wenn dieser Auftrag fertig ist: {titel}"
+msgstr "This has to wait until this job is finished: {titel}"
+
+#: auftraege.rs
+msgid "{titel} (nur kopiert)"
+msgstr "{titel} (copied only)"
+
+#: auftraege.rs
 msgid "1 Element kopiert."
 msgid_plural "{n} Elemente kopiert."
 msgstr[0] "1 item copied."
@@ -8337,10 +8371,6 @@ msgid "1 Element zurückgelegt."
 msgid_plural "{n} Elemente zurückgelegt."
 msgstr[0] "1 item restored."
 msgstr[1] "{n} items restored."
-
-#: auftraege.rs
-msgid "Das geht erst, wenn dieser Auftrag fertig ist: {titel}"
-msgstr "This has to wait until this job is finished: {titel}"
 
 #: auftraege.rs
 msgid "Rechte von {wer} und allem darin geändert."
@@ -8449,6 +8479,14 @@ msgstr "Unknown target"
 #: eigenschaften.rs
 msgid "{b} × {h} Pixel"
 msgstr "{b} × {h} pixels"
+
+#: einstellungen.rs
+msgid "Einstellungen lesen"
+msgstr "Reading settings"
+
+#: einstellungen.rs
+msgid "„{name}“ ist beschädigt und wird nicht benutzt. Bei der nächsten Änderung bleibt die Datei als „{name}.kaputt“ in „{ordner}“ liegen."
+msgstr "“{name}” is damaged and not being used. With the next change, the file is kept as “{name}.kaputt” in “{ordner}”."
 
 #: fotoimport.rs
 msgid "1 Datei importiert."

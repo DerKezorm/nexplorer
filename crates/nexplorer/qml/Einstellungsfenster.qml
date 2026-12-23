@@ -61,10 +61,15 @@ Dialogfenster {
                 anchors.fill: parent
                 anchors.topMargin: Kirigami.Units.largeSpacing
                 model: dialog.bereiche
+                // Mit der Tastatur: Tab hierher, dann Hoch und Runter
+                activeFocusOnTab: true
+                Keys.onUpPressed: currentIndex = Math.max(0, currentIndex - 1)
+                Keys.onDownPressed: currentIndex = Math.min(count - 1, currentIndex + 1)
                 currentIndex: 0
                 interactive: false
                 delegate: QQC2.ItemDelegate {
                     id: bereich
+                    focusPolicy: Qt.NoFocus
                     required property var modelData
                     required property int index
                     width: ListView.view.width
@@ -80,6 +85,8 @@ Dialogfenster {
                         radius: Kirigami.Units.cornerRadius * 2
                         color: bereich.ListView.isCurrentItem ? Qt.alpha(Kirigami.Theme.highlightColor, 0.32)
                              : Qt.alpha(Kirigami.Theme.textColor, bereich.hovered ? 0.06 : 0)
+                        border.width: wahl.activeFocus && bereich.ListView.isCurrentItem ? 2 : 0
+                        border.color: Kirigami.Theme.highlightColor
                     }
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing * 2

@@ -12,6 +12,7 @@ use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::dateiop::{self, Bericht};
 use crate::{t, tf};
@@ -61,12 +62,43 @@ pub(crate) fn attribut(pfad: &Path, name: &str, folgen: bool) -> Option<Vec<u8>>
     }
 }
 
+// Für Tests: ein Ordner, in dem es keine geben soll
+#[cfg(test)]
+thread_local!(pub(crate) static OHNE: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) });
+
 /// Kennt das Dateisystem hier Schlagworte?
 pub fn moeglich(ordner: &Path) -> bool {
+    #[cfg(test)]
+    if OHNE.with(|o| o.borrow().as_deref() == Some(ordner)) {
+        return false;
+    }
     let (Ok(p), Ok(n)) = (c_pfad(ordner), CString::new(ATTRIBUT)) else { return false };
     // SAFETY: gültige C-Zeichenketten; ohne Puffer fragt der Aufruf nur nach der Länge
     let r = unsafe { libc::getxattr(p.as_ptr(), n.as_ptr(), std::ptr::null_mut(), 0) };
     r >= 0 || io::Error::last_os_error().raw_os_error() != Some(libc::ENOTSUP)
+}
+
+/// Was jemand einem Eintrag selbst gegeben hat: Schlagworte, Sterne, Kommentar
+const VON_HAND: [&str; 3] = [ATTRIBUT, "user.baloo.rating", "user.xdg.comment"];
+
+/// Wie viele Einträge unter `pfade` Schlagworte, Sterne oder einen Kommentar tragen, und der erste davon
+pub fn von_hand_versehen(pfade: &[PathBuf], abbruch: &AtomicBool) -> (usize, Option<PathBuf>) {
+    let (mut anzahl, mut erster) = (0, None);
+    let mut stapel: Vec<PathBuf> = pfade.iter().rev().cloned().collect();
+    while let Some(p) = stapel.pop() {
+        if abbruch.load(Ordering::Relaxed) {
+            break;
+        }
+        let traegt = |n: &&str| attribut(&p, n, false).is_some_and(|w| !w.is_empty() && !(n.ends_with("rating") && w == b"0"));
+        if VON_HAND.iter().any(|n| traegt(&n)) {
+            anzahl += 1;
+            erster.get_or_insert_with(|| p.clone());
+        }
+        if std::fs::symlink_metadata(&p).is_ok_and(|d| d.is_dir()) {
+            stapel.extend(std::fs::read_dir(&p).into_iter().flatten().flatten().map(|e| e.path()));
+        }
+    }
+    (anzahl, erster)
 }
 
 /// Die Schlagworte eines Eintrags (bei Verknüpfungen die des Ziels)

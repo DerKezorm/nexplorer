@@ -50,6 +50,9 @@ fn main() {
         let ok = nex_core::admin::helfer(std::io::stdin().lock(), std::io::stdout().lock()).is_ok();
         std::process::exit(if ok { 0 } else { 1 });
     }
+    if let Some(code) = bild::svg_prozess() {
+        std::process::exit(code);
+    }
     // Schlagworte aus `--dialog` nachtragen, ohne Oberfläche
     if std::env::args().nth(1).as_deref() == Some(nachtrag::SCHALTER) {
         nachtrag::prozess();
@@ -120,6 +123,8 @@ fn main() {
     }
     // Der Dialog (`--dialog`) sagt mit dem Rückgabewert, ob gewählt (0) oder abgebrochen (1) wurde
     let code = app.as_mut().map(|app| app.exec()).unwrap_or(1);
+    // Ab hier öffnet ein neuer Start selbst ein Fenster, statt dieses Programm darum zu bitten
+    dienst::abmelden();
     if dateiwahl::argumente().is_some() {
         std::process::exit(code);
     }
@@ -127,4 +132,6 @@ fn main() {
     if !std::env::args().any(|a| a == "--portal") {
         nex_core::archivordner::geheimes_wegraeumen(true);
     }
+    // Hängt Qt an einem Bild, das sich nicht unterbrechen lässt, wartete das Aufräumen der Oberfläche sonst ewig darauf
+    nex_core::programme::spaetestens_beenden(std::time::Duration::from_secs(5));
 }

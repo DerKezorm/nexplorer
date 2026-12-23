@@ -706,6 +706,7 @@ Rectangle {
                 // Symbol in einem gewöhnlichen Werkzeugknopf nicht)
                 Symbolknopf {
                     id: auswerfenKnopf
+                    zurueckgeben: () => fenster.seite.fokus()
                     visible: !leiste.dialog && ort.modelData.geraetZeile === true && ort.modelData.wechselbar
                              && !ort.modelData.arbeitet
                     anchors.right: parent.right

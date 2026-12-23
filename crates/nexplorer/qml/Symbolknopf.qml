@@ -16,6 +16,11 @@ QQC2.ToolButton {
     // Text neben dem Symbol statt nur im Tooltip
     property bool mitText: false
 
+    // Wohin die Tastatur nach einem Klick wieder soll (eine Funktion); mit der Tabulatortaste bleibt sie auf dem Knopf.
+    // Der Klick nimmt sie zuerst dem Feld, in dem jemand tippt: Das übernimmt dann.
+    property var zurueckgeben: null
+    onActiveFocusChanged: if (activeFocus && zurueckgeben && focusReason === Qt.MouseFocusReason) zurueckgeben()
+
     // Kein Text für den Stil, sonst zeichnet er ihn anstelle des Symbols
     text: ""
     display: mitText ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly

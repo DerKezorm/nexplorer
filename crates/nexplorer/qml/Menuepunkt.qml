@@ -26,6 +26,8 @@ QQC2.MenuItem {
     }
 
     height: visible ? implicitHeight : 0
+    // Sonst blieben die Pfeiltasten auch auf Unsichtbarem stehen
+    activeFocusOnTab: visible
     implicitWidth: leftPadding + rightPadding + inhalt.implicitWidth
     implicitHeight: Math.round(Kirigami.Units.gridUnit * 1.55)
     leftInset: Kirigami.Units.smallSpacing

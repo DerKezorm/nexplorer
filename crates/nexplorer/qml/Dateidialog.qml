@@ -79,9 +79,10 @@ QQC2.ApplicationWindow {
 
     // ── Wählen ──
 
-    // Pfade der Auswahl, getrennt in Ordner und Dateien
+    // Pfade der Auswahl, getrennt in Ordner und Dateien. Wer nur „Hoch“ gedrückt hat, will nicht in den Ordner, aus dem
+    // er kommt; der zählt erst, wenn man ihn selbst auswählt.
     function auswahlTeile() {
-        const alle = seite.liste.auswahlListe()
+        const alle = seite.liste.auswahlListe().filter(p => art === "oeffnen" || p !== seite.liste.vonSelbst)
         const ordner = alle.length > 0 ? Array.from(seite.modell.nurOrdner(alle)) : []
         return { ordner: ordner, dateien: alle.filter(p => ordner.indexOf(p) < 0) }
     }

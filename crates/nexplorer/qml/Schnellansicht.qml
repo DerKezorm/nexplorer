@@ -136,7 +136,7 @@ QQC2.Popup {
         merker.setValue("aufnahmedaten", aufnahmedaten)
     }
     // Die Datei, wie sie auf der Platte liegt (aus einem Archiv: die herausgeholte); im Netz nichts, das läse zu lange
-    readonly property string fotoPfad: aufnahmedaten && istBild && inhalt.adresse !== "" && liste.modell.netz !== true
+    readonly property string fotoPfad: aufnahmedaten && istBild && inhalt.adresse.startsWith("file://") && liste.modell.netz !== true
         ? decodeURIComponent(inhalt.adresse.replace(/^file:\/\//, "")) : ""
     onFotoPfadChanged: {
         angaben.abbrechen()
@@ -543,7 +543,10 @@ QQC2.Popup {
                 // Mehr, als auf den Bildschirm passt, muss nicht gelesen werden
                 sourceSize: Qt.size(Screen.width * Screen.devicePixelRatio, Screen.height * Screen.devicePixelRatio)
                 source: blick.bildAdresse
-                onStatusChanged: if (status === Image.Error) blick.fehlschlag = true
+                // Ein SVG, das nicht fertig wurde, kommt als ein einzelner durchsichtiger Punkt (cpp/vorschau.cpp)
+                onStatusChanged: if (status === Image.Error
+                                     || status === Image.Ready && implicitWidth <= 1 && source.toString().startsWith("image://"))
+                                     blick.fehlschlag = true
             }
             QQC2.BusyIndicator {
                 anchors.centerIn: parent

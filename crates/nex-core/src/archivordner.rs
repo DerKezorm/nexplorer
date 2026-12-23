@@ -46,6 +46,9 @@ mod ffi {
     pub const WARN: c_int = -20;
     pub const FAILED: c_int = -25;
 
+    pub const FORMAT_MASKE: c_int = 0xff0000;
+    pub const FORMAT_ZIP: c_int = 0x50000;
+
     pub const AE_IFMT: u32 = 0o170000;
     pub const AE_IFDIR: u32 = 0o040000;
     pub const AE_IFLNK: u32 = 0o120000;
@@ -55,11 +58,13 @@ mod ffi {
         pub fn archive_read_new() -> *mut c_void;
         pub fn archive_read_support_filter_all(a: *mut c_void) -> c_int;
         pub fn archive_read_support_format_all(a: *mut c_void) -> c_int;
+        pub fn archive_read_set_options(a: *mut c_void, optionen: *const c_char) -> c_int;
         pub fn archive_read_add_passphrase(a: *mut c_void, passwort: *const c_char) -> c_int;
         pub fn archive_read_data(a: *mut c_void, puffer: *mut c_void, groesse: usize) -> isize;
         pub fn archive_read_open_filename(a: *mut c_void, name: *const c_char, block: usize) -> c_int;
         pub fn archive_read_next_header(a: *mut c_void, eintrag: *mut *mut c_void) -> c_int;
         pub fn archive_read_free(a: *mut c_void) -> c_int;
+        pub fn archive_format(a: *mut c_void) -> c_int;
         pub fn archive_error_string(a: *mut c_void) -> *const c_char;
         pub fn archive_entry_pathname(e: *mut c_void) -> *const c_char;
         pub fn archive_entry_pathname_utf8(e: *mut c_void) -> *const c_char;
@@ -115,6 +120,9 @@ pub struct Inhalt {
     pub eintraege: Vec<Archiveintrag>,
     /// Auch die Namen sind verschlüsselt (7z, RAR): ohne Passwort ist nicht einmal die Liste zu sehen
     pub namen_geheim: bool,
+    /// Ein ZIP aus einem alten Windows: Die Namen stehen in dessen Zeichensatz darin, und wer es liest, muss ihn nennen
+    /// ([`ALTE_NAMEN`])
+    pub alte_namen: bool,
     /// Ordner („“ ganz oben) → Stellen seiner Einträge in `eintraege`
     kinder: HashMap<String, Vec<usize>>,
 }
@@ -148,7 +156,7 @@ impl Inhalt {
                 kinder.entry(e.pfad.clone()).or_default();
             }
         }
-        Inhalt { eintraege, namen_geheim: false, kinder }
+        Inhalt { eintraege, namen_geheim: false, alte_namen: false, kinder }
     }
 
     pub fn finden(&self, innen: &str) -> Option<&Archiveintrag> {
@@ -183,6 +191,15 @@ pub(crate) fn ort_von(roh: &str) -> Option<String> {
         }
     }
     (!teile.is_empty()).then(|| teile.join("/"))
+}
+
+/// Windows hat Namen in ZIPs lange in der Codepage der Eingabeaufforderung geschrieben, hierzulande 850, ohne es
+/// dazuzusagen. Was im Archiv als UTF-8 gekennzeichnet ist, liest libarchive auch hiermit so.
+pub(crate) const ALTE_NAMEN: &str = "zip:hdrcharset=CP850";
+
+/// Die Angabe für bsdtar, wenn ein Archiv solche Namen hat
+pub(crate) fn namensschalter(alte_namen: bool) -> &'static [&'static str] {
+    if alte_namen { &["--options", ALTE_NAMEN] } else { &[] }
 }
 
 /// Text von libarchive: erst als UTF-8, sonst wie er dasteht
@@ -244,8 +261,19 @@ impl Drop for Utf8Faden {
     }
 }
 
-/// Liest die Liste eines Archivs mit libarchive
-fn liste_lesen(archiv: &Path) -> Result<Vec<Archiveintrag>, String> {
+/// Liest die Liste eines Archivs mit libarchive; das zweite Feld ist [`Inhalt::alte_namen`]
+fn liste_lesen(archiv: &Path) -> Result<(Vec<Archiveintrag>, bool), String> {
+    let (liste, unlesbar) = liste_lesen_mit(archiv, false)?;
+    if unlesbar {
+        if let Ok((liste, false)) = liste_lesen_mit(archiv, true) {
+            return Ok((liste, true));
+        }
+    }
+    Ok((liste, false))
+}
+
+/// Das zweite Feld sagt, ob in einem ZIP Namen stehen, die kein UTF-8 sind
+fn liste_lesen_mit(archiv: &Path, alte_namen: bool) -> Result<(Vec<Archiveintrag>, bool), String> {
     let name = CString::new(archiv.as_os_str().as_bytes())
         .map_err(|_| t!("Der Name des Archivs ist ungültig.").to_string())?;
     // Namen kommen als UTF-8 nur heraus, wenn der Faden UTF-8 spricht: unter „C“ (Tests, manche Dienste) fielen
@@ -261,10 +289,14 @@ fn liste_lesen(archiv: &Path) -> Result<Vec<Archiveintrag>, String> {
         let leser = Leser(a);
         ffi::archive_read_support_filter_all(a);
         ffi::archive_read_support_format_all(a);
+        if alte_namen {
+            namen_einstellen(a);
+        }
         if ffi::archive_read_open_filename(a, name.as_ptr(), 64 * 1024) != ffi::OK {
             return Err(leser.fehler());
         }
         let mut liste = Vec::new();
+        let mut unlesbar = false;
         loop {
             if liste.len() >= EINTRAEGE_HOECHSTENS {
                 return Err(t!("Es nennt mehr Einträge, als nexplorer verarbeiten kann.").into());
@@ -282,7 +314,11 @@ fn liste_lesen(archiv: &Path) -> Result<Vec<Archiveintrag>, String> {
             if e.is_null() {
                 continue;
             }
-            let Some(roh) = text(ffi::archive_entry_pathname_utf8(e), ffi::archive_entry_pathname(e)) else { continue };
+            let (utf8, wie_es_dasteht) = (ffi::archive_entry_pathname_utf8(e), ffi::archive_entry_pathname(e));
+            unlesbar |= !wie_es_dasteht.is_null()
+                && CStr::from_ptr(wie_es_dasteht).to_str().is_err()
+                && ffi::archive_format(a) & ffi::FORMAT_MASKE == ffi::FORMAT_ZIP;
+            let Some(roh) = text(utf8, wie_es_dasteht) else { continue };
             let Some(pfad) = ort_von(&roh) else { continue };
             let art = ffi::archive_entry_filetype(e) & ffi::AE_IFMT;
             let ordner = art == ffi::AE_IFDIR || roh.ends_with('/');
@@ -310,14 +346,24 @@ fn liste_lesen(archiv: &Path) -> Result<Vec<Archiveintrag>, String> {
             });
         }
         drop(leser);
-        Ok(liste)
+        Ok((liste, unlesbar))
+    }
+}
+
+/// Stellt einen Leser auf [`ALTE_NAMEN`]; vor dem Öffnen
+///
+/// # Safety
+/// `a` kommt von `archive_read_new` und ist noch nicht freigegeben.
+unsafe fn namen_einstellen(a: *mut c_void) {
+    if let Ok(o) = CString::new(ALTE_NAMEN) {
+        ffi::archive_read_set_options(a, o.as_ptr());
     }
 }
 
 /// Ist jede Datei darin, in der etwas steht, verschlüsselt? (Zum Nachsehen nach dem Packen.)
 pub(crate) fn ist_geheim(archiv: &Path) -> bool {
     match liste_lesen(archiv) {
-        Ok(liste) => liste.iter().all(|e| e.verschluesselt || e.ordner || e.verknuepfung.is_some() || e.groesse == 0),
+        Ok((liste, _)) => liste.iter().all(|e| e.verschluesselt || e.ordner || e.verknuepfung.is_some() || e.groesse == 0),
         Err(f) => f == sprache::t(PASSWORT),
     }
 }
@@ -335,7 +381,7 @@ pub(crate) fn passt(archiv: &Path, inhalt: &Inhalt, passwort: &Geheim) -> bool {
     // Das alte Verfahren von ZIP merkt ein falsches Passwort nur in 255 von 256 Fällen gleich; sonst kommt Unsinn heraus,
     // und erst die Prüfsumme stimmt nicht. Das kann aber auch eine beschädigte Datei sein: dann entscheidet die nächste.
     for p in &proben {
-        match probelesen(archiv, &p.pfad, passwort) {
+        match probelesen(archiv, &p.pfad, passwort, inhalt.alte_namen) {
             Probe::Gut => return true,
             Probe::Falsch => return false,
             Probe::Beschaedigt => {}
@@ -351,7 +397,7 @@ enum Probe {
 }
 
 /// Liest eine Datei des Archivs bis zum Ende (dort prüft libarchive sie), höchstens 64 MB
-fn probelesen(archiv: &Path, innen: &str, passwort: &Geheim) -> Probe {
+fn probelesen(archiv: &Path, innen: &str, passwort: &Geheim, alte_namen: bool) -> Probe {
     let (Ok(name), Ok(pw)) = (CString::new(archiv.as_os_str().as_bytes()), CString::new(passwort.text())) else {
         return Probe::Falsch;
     };
@@ -366,6 +412,9 @@ fn probelesen(archiv: &Path, innen: &str, passwort: &Geheim) -> Probe {
         ffi::archive_read_support_filter_all(a);
         ffi::archive_read_support_format_all(a);
         ffi::archive_read_add_passphrase(a, pw.as_ptr());
+        if alte_namen {
+            namen_einstellen(a);
+        }
         if ffi::archive_read_open_filename(a, name.as_ptr(), 64 * 1024) != ffi::OK {
             return Probe::Beschaedigt;
         }
@@ -418,7 +467,7 @@ pub(crate) fn inhalt_mit(archiv: &Path, steuerung: &Steuerung) -> Result<Arc<Inh
         return Ok(i.clone());
     }
     let i = Arc::new(match liste_lesen(archiv) {
-        Ok(liste) => Inhalt::bauen(liste),
+        Ok((liste, alte_namen)) => Inhalt { alte_namen, ..Inhalt::bauen(liste) },
         Err(f) if f == sprache::t(PASSWORT) && siebenzip::art(archiv).is_some() => geheime_liste(archiv, steuerung)?,
         Err(f) => return Err(f),
     });
@@ -657,6 +706,7 @@ fn fehler_nennen(inhalt: &Inhalt, zeilen: Vec<String>) -> String {
 /// Holt mit bsdtar heraus, was auf die Muster passt; Fehler als dessen Zeilen
 fn mit_bsdtar_holen(
     archiv: &Path,
+    alte_namen: bool,
     passwort: Option<&Geheim>,
     muster: &[String],
     ziel: &Path,
@@ -680,7 +730,7 @@ fn mit_bsdtar_holen(
     let mut befehl = Command::new("bsdtar");
     // Namen als UTF-8, wie libarchive sie oben geliefert hat
     befehl.env("LC_ALL", "C.UTF-8");
-    befehl.arg("-x").arg("-v").args(archiv::passwortschalter(passwort)).arg("--null").arg("-T").arg(&liste);
+    befehl.arg("-x").arg("-v").args(namensschalter(alte_namen)).args(archiv::passwortschalter(passwort)).arg("--null").arg("-T").arg(&liste);
     befehl.arg("-f").arg(archiv).arg("-C").arg(ziel);
     let ergebnis = archiv::laufen_mit(&mut befehl, passwort, &mut archiv::ohne_nachfrage(), ziel, stand, steuerung, melden);
     let _ = fs::remove_file(&liste);
@@ -739,7 +789,7 @@ pub fn herausholen(
                 .and_then(|l| l.ok_or_else(|| sprache::t(PASSWORT).to_string()))
                 .map_err(|e| vec![e])
                 .and_then(|l| siebenzip::entpacken(archiv, p, &l, Some(&holen), &ziel, &mut stand, steuerung, melden)),
-            _ => mit_bsdtar_holen(archiv, passwort.as_deref(), &muster_liste, &ziel, &mut stand, steuerung, melden),
+            _ => mit_bsdtar_holen(archiv, inhalt.alte_namen, passwort.as_deref(), &muster_liste, &ziel, &mut stand, steuerung, melden),
         };
         if let Err(zeilen) = ergebnis {
             // Halbes und Beschädigtes nicht liegen lassen: es gälte beim nächsten Mal als schon geholt
@@ -951,6 +1001,55 @@ mod tests {
             assert!(!fs::metadata(&kopie[0]).unwrap().permissions().readonly());
             assert_eq!(fs::read_to_string(&kopie[0]).unwrap(), "umlaut");
         }
+    }
+
+    /// Ein ZIP ohne Verdichtung, wie es ein altes Windows schreibt: Namen als Bytes in dessen Zeichensatz, ungekennzeichnet
+    fn altes_windows_zip(ziel: &Path, dateien: &[(&[u8], &[u8])]) {
+        let (mut vorn, mut hinten) = (Vec::new(), Vec::new());
+        for (name, inhalt) in dateien {
+            let pruef = !inhalt.iter().fold(!0u32, |c, b| {
+                (0..8).fold(c ^ u32::from(*b), |c, _| if c & 1 == 1 { (c >> 1) ^ 0xedb8_8320 } else { c >> 1 })
+            });
+            // Fassung, Merkmale, Verfahren, Zeit, Datum (1.1.2000), Prüfsumme, Größen, Namenslänge, Zusatz
+            let mut kopf = [20u16, 0, 0, 0, 0x2821].iter().flat_map(|z| z.to_le_bytes()).collect::<Vec<u8>>();
+            kopf.extend(pruef.to_le_bytes());
+            kopf.extend((inhalt.len() as u32).to_le_bytes().repeat(2));
+            kopf.extend((name.len() as u16).to_le_bytes());
+            kopf.extend([0, 0]);
+            hinten.extend([b"PK\x01\x02".as_slice(), &[20, 0], &kopf, &[0; 10], &(vorn.len() as u32).to_le_bytes(), name].concat());
+            vorn.extend([b"PK\x03\x04".as_slice(), &kopf, name, inhalt].concat());
+        }
+        let anzahl = (dateien.len() as u16).to_le_bytes().repeat(2);
+        let ende = [b"PK\x05\x06".as_slice(), &[0; 4], &anzahl, &(hinten.len() as u32).to_le_bytes(),
+            &(vorn.len() as u32).to_le_bytes(), &[0, 0]].concat();
+        fs::write(ziel, [vorn, hinten, ende].concat()).unwrap();
+    }
+
+    #[test]
+    fn umlaute_aus_altem_windows() {
+        let t = tempfile::tempdir().unwrap();
+        let a = t.path().join("alt.zip");
+        // „Größe.txt“, „Gräße.txt“ und „Übung/ä.txt“ in Codepage 850
+        altes_windows_zip(&a, &[(b"Gr\x94\xe1e.txt", b"oe"), (b"Gr\x84\xe1e.txt", b"ae"), (b"\x9abung/\x84.txt", b"tief")]);
+        assert_eq!(namen(&ordner_lesen(&a).unwrap()), ["Gräße.txt", "Größe.txt", "Übung"]);
+        // Öffnen
+        let wollen = [a.join("Größe.txt"), a.join("Gräße.txt"), a.join("Übung")];
+        let echt = bereitstellen_in(&wollen, &t.path().join("ablage"), Zweck::Ansehen, &Steuerung::default(), &mut ohne).unwrap();
+        assert_eq!(fs::read_to_string(&echt[0]).unwrap(), "oe");
+        assert_eq!(fs::read_to_string(&echt[1]).unwrap(), "ae");
+        assert_eq!(fs::read_to_string(echt[2].join("ä.txt")).unwrap(), "tief");
+        // Entpacken
+        let ziel = t.path().join("ziel");
+        fs::create_dir(&ziel).unwrap();
+        let b = archiv::entpacken(&a, &ziel, &Steuerung::default(), &mut ohne);
+        assert!(b.fehler.is_empty(), "{:?}", b.fehler);
+        for (n, inhalt) in [("Größe.txt", "oe"), ("Gräße.txt", "ae"), ("Übung/ä.txt", "tief")] {
+            assert_eq!(fs::read_to_string(ziel.join("alt").join(n)).unwrap(), inhalt);
+        }
+        // Was UTF-8 ist, auch ungekennzeichnet, bleibt es
+        altes_windows_zip(&a, &[("Größe.txt".as_bytes(), b"oe")]);
+        assert_eq!(namen(&ordner_lesen(&a).unwrap()), ["Größe.txt"]);
+        assert!(!inhalt(&a).unwrap().alte_namen);
     }
 
     #[test]

@@ -63,6 +63,8 @@ void nex_netz_sperren(QQmlApplicationEngine &engine);
 
 // Ist das ein gepacktes SVG, das beim Lesen riesig werden kann? Dann weder Vorschau noch Abmessungen.
 bool nex_svg_zu_dicht(const QString &pfad);
+// Könnte das ein SVG sein, an dem Qt hängen bleibt (src/bild.rs)?
+extern "C" bool nex_svg_verdaechtig(const char *pfad);
 
 // Merkt sich das Aktivierungs-Kennzeichen eines Aufrufers (XDG-Aktivierung unter Wayland), damit das Fenster sich
 // beim nächsten requestActivate nach vorn holen darf.

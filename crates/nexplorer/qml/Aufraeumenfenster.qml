@@ -444,10 +444,15 @@ QQC2.ApplicationWindow {
                 anchors.fill: parent
                 anchors.topMargin: Kirigami.Units.largeSpacing
                 model: fenster.rubriken
+                // Mit der Tastatur: Tab hierher, dann Hoch und Runter
+                activeFocusOnTab: true
+                Keys.onUpPressed: seiten.currentIndex = Math.max(0, seiten.currentIndex - 1)
+                Keys.onDownPressed: seiten.currentIndex = Math.min(count - 1, seiten.currentIndex + 1)
                 currentIndex: seiten.currentIndex
                 interactive: false
                 delegate: QQC2.ItemDelegate {
                     id: rubrik
+                    focusPolicy: Qt.NoFocus
                     required property var modelData
                     required property int index
                     // Wie viel sich darin holen lässt
@@ -479,6 +484,8 @@ QQC2.ApplicationWindow {
                         radius: Kirigami.Units.cornerRadius * 2
                         color: rubrik.ListView.isCurrentItem ? Qt.alpha(Kirigami.Theme.highlightColor, 0.32)
                              : Qt.alpha(Kirigami.Theme.textColor, rubrik.hovered ? 0.06 : 0)
+                        border.width: wahl.activeFocus && rubrik.ListView.isCurrentItem ? 2 : 0
+                        border.color: Kirigami.Theme.highlightColor
                     }
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing * 2

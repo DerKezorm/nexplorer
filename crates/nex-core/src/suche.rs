@@ -69,6 +69,8 @@ fn falten_zeichen(gross: char, aus: &mut String) {
             'ß' => aus.push_str("ss"),
             'æ' => aus.push_str("ae"),
             'œ' => aus.push_str("oe"),
+            // Akzente als eigenes Zeichen hinter dem Buchstaben: so schreiben Macs Umlaute in Dateinamen
+            '\u{300}'..='\u{36f}' => {}
             _ => aus.push(c),
         }
     }
@@ -1090,10 +1092,15 @@ pub fn ueberall_suchen(
             break;
         }
         let netz = im_netz(ort);
-        let funde = if ort.starts_with(heim) && !netz {
-            verzeichnis(heim, Duration::from_secs(20)).suchen_bis(anfrage, ort, versteckte, grenze, abbruch)
-        } else {
-            live_suchen(ort, anfrage, versteckte, grenze, 3_000_000, !netz, abbruch)
+        // Was in verlinkten und in ausgelassenen Ordnern liegt, steht nicht im Verzeichnis
+        let v = (ort.starts_with(heim) && !netz && !ausgelassen(ort, heim))
+            .then(|| verzeichnis(heim, Duration::from_secs(20)))
+            .filter(|v| v.finden(ort).is_some());
+        // Eine Verknüpfung kann auf ein Netzlaufwerk zeigen
+        let netz = netz || v.is_none() && std::fs::canonicalize(ort).is_ok_and(|o| im_netz(&o));
+        let funde = match v {
+            Some(v) => v.suchen_bis(anfrage, ort, versteckte, grenze, abbruch),
+            None => live_suchen(ort, anfrage, versteckte, grenze, 3_000_000, !netz, abbruch),
         };
         alle.extend(funde);
     }
@@ -1243,6 +1250,13 @@ fn nicht_betreten(pfad: &Path, name: &[u8], auslassen: &[PathBuf]) -> bool {
         || pfad.join("CACHEDIR.TAG").exists()
 }
 
+/// Liegt `ort` in einem Ordner, den das Verzeichnis für `heim` nicht betritt (oder ist er einer)?
+fn ausgelassen(ort: &Path, heim: &Path) -> bool {
+    ort.ancestors()
+        .take_while(|o| *o != heim)
+        .any(|o| nicht_betreten(o, o.file_name().unwrap_or_default().as_bytes(), &[]))
+}
+
 /// Alle Dateien unter `unter` in allen Ordnern (flache Ansicht), nicht die Ordner selbst; ausgelassen wird dasselbe wie bei
 /// der Suche. Liest immer frisch. Das zweite Feld sagt, ob es mehr als `grenze` sind.
 pub fn alle_dateien(unter: &Path, versteckte: bool, grenze: usize, abbruch: &AtomicBool) -> (Vec<PathBuf>, bool) {
@@ -1361,6 +1375,11 @@ mod tests {
     #[test]
     fn falten_und_umlaute() {
         assert_eq!(falten("Größe Café ÆON"), "grosse cafe aeon");
+        // Vom Mac: der Buchstabe und seine Punkte als zwei Zeichen
+        assert_eq!(falten("Gro\u{308}ße Cafe\u{301}"), "grosse cafe");
+        assert!(Anfrage::neu("größe").unwrap().rang(&falten("Schriftgro\u{308}ße.txt")).is_some());
+        assert!(Anfrage::neu("gro\u{308}ße").unwrap().rang(&falten("Schriftgröße.txt")).is_some());
+        assert!(Anfrage::neu("\u{308}").is_none());
         let a = Anfrage::neu("groesse").unwrap();
         assert!(a.rang(&falten("Schriftgröße.txt")).is_some());
         assert!(Anfrage::neu("   ").is_none());
@@ -1440,6 +1459,31 @@ mod tests {
         assert_eq!(namen(&ohne.suchen(&a, w, false, 100), w), ["Fotos/Urlaub/strand.jpg", "Fotos/strand-2.jpg"]);
         // Abgebrochen: nichts mehr gelesen
         assert!(live_suchen(w, &a, false, 100, usize::MAX, true, &AtomicBool::new(true)).is_empty());
+    }
+
+    #[test]
+    fn verlinkte_und_ausgelassene_ordner() {
+        let t = tempfile::tempdir().unwrap();
+        let (heim, platte) = (t.path().join("heim"), t.path().join("platte"));
+        for o in [heim.join("projekt/node_modules/paket"), heim.join("Fotos"), platte.join("Fotos")] {
+            fs::create_dir_all(&o).unwrap();
+            fs::write(o.join("strand.txt"), "Muscheln").unwrap();
+        }
+        std::os::unix::fs::symlink(&platte, heim.join("Platte")).unwrap();
+        let suchen = |text: &str, ort: &Path, netz: &Path| {
+            let a = Anfrage::neu(text).unwrap();
+            namen(&ueberall_suchen(&a, ort, &heim, |p| p.starts_with(netz), false, 100, &AtomicBool::new(false)), &heim)
+        };
+        let nirgends = Path::new("/gibt/es/nicht");
+        assert_eq!(suchen("strand", &heim.join("Platte"), nirgends), ["Platte/Fotos/strand.txt"]);
+        assert_eq!(suchen("strand", &heim.join("Platte/Fotos"), nirgends), ["Platte/Fotos/strand.txt"]);
+        assert_eq!(suchen("strand", &heim.join("projekt/node_modules"), nirgends), ["projekt/node_modules/paket/strand.txt"]);
+        assert_eq!(suchen("strand", &heim.join("Fotos"), nirgends), ["Fotos/strand.txt"]);
+        // Von oben gesucht, folgt sie Verknüpfungen weiter nicht
+        assert_eq!(suchen("strand", &heim, nirgends), ["Fotos/strand.txt"]);
+        // Zeigt die Verknüpfung ins Netz, wird dort kein Inhalt gelesen
+        assert_eq!(suchen("inhalt:muscheln", &heim.join("Platte"), nirgends), ["Platte/Fotos/strand.txt"]);
+        assert!(suchen("inhalt:muscheln", &heim.join("Platte"), &fs::canonicalize(&platte).unwrap()).is_empty());
     }
 
     #[test]

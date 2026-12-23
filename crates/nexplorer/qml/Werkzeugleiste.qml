@@ -35,6 +35,13 @@ QQC2.ToolBar {
     }
     readonly property bool mitText: einstellungen.werkzeugText
 
+    // Nach einem Klick hier gehen Pfeile, F2 und Leertaste gleich wieder in der Liste. Wer gerade umbenennt, übernimmt
+    // damit den Namen.
+    function zurListe() {
+        fenster.seite.liste.umbenennenBeenden(true, false)
+        fenster.seite.fokus()
+    }
+
     // Die Pfadleiste und das Suchfeld, solange sie in der Leiste stehen
     property Pfadleiste pfadleiste: null
     property Suchfeld suchfeld: null
@@ -207,6 +214,7 @@ QQC2.ToolBar {
                 Component {
                     id: knopfTeil
                     Symbolknopf {
+                        zurueckgeben: leiste.zurListe
                         // Umschalter zeigen ihren Zustand; „Seitenleiste“ nicht (sonst stünde sie immer gedrückt da)
                         action: teil.e.ohneHaken ? null : teil.e.aktion
                         icon.source: "image://symbol/" + teil.e.symbol
@@ -220,6 +228,7 @@ QQC2.ToolBar {
                 Component {
                     id: menueTeil
                     Symbolknopf {
+                        zurueckgeben: leiste.zurListe
                         id: mk
                         icon.source: "image://symbol/" + teil.e.symbol
                         beschriftung: teil.e.text
@@ -267,11 +276,13 @@ QQC2.ToolBar {
                     id: zurueckVorTeil
                     Row {
                         Symbolknopf {
+                            zurueckgeben: leiste.zurListe
                             action: teil.e.teile[0].aktion
                             icon.source: "image://symbol/chevron-left"
                             kuerzel: "Alt+Links"
                         }
                         Symbolknopf {
+                            zurueckgeben: leiste.zurListe
                             action: teil.e.teile[1].aktion
                             icon.source: "image://symbol/chevron-right"
                             kuerzel: "Alt+Rechts"
@@ -292,6 +303,7 @@ QQC2.ToolBar {
                             Repeater {
                                 model: teil.e.teile
                                 delegate: Symbolknopf {
+                                    zurueckgeben: leiste.zurListe
                                     required property var modelData
                                     action: modelData.aktion
                                     icon.source: "image://symbol/" + modelData.symbol
@@ -306,6 +318,7 @@ QQC2.ToolBar {
 
         // Was nicht mehr hineinpasst
         Symbolknopf {
+            zurueckgeben: leiste.zurListe
             id: mehrKnopf
             visible: leiste.versteckt.length > 0
             icon.source: "image://symbol/chevrons-right"
@@ -339,6 +352,7 @@ QQC2.ToolBar {
 
         // Im Papierkorb gehört „leeren“ immer dazu, auch ohne eigenen Platz in der Leiste
         Symbolknopf {
+            zurueckgeben: leiste.zurListe
             id: korbKnopf
             visible: leiste.fenster.seite.modell.papierkorb && leiste.reihe.indexOf("korbLeeren") < 0
             onVisibleChanged: Qt.callLater(leiste.messen)
@@ -351,6 +365,7 @@ QQC2.ToolBar {
 
         // Das Menü, wie bei Dolphin rechts außen, solange die Menüleiste aus ist
         Symbolknopf {
+            zurueckgeben: leiste.zurListe
             id: menueKnopf
             visible: !leiste.einstellungen.menueleiste
             onVisibleChanged: Qt.callLater(leiste.messen)

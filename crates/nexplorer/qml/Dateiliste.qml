@@ -780,6 +780,8 @@ FocusScope {
     // Auswahl als Menge von Pfaden; so übersteht sie Sortieren und Änderungen im Ordner
     property var auswahl: ({})
     property int auswahlStand: 0
+    // Von selbst ausgewählt, weil man gerade von dort kommt (Hoch, Zurück); leer, sobald jemand selbst etwas auswählt
+    property string vonSelbst: ""
     // Auch der aktuelle Eintrag (Tastatur) und der Anker der Umschalt-Auswahl sind Pfade; `ansicht.currentIndex` folgt
     // nach jeder Änderung der Liste (listeGesetzt), damit F2, Eingabe und Co. nie auf einer Nachbardatei landen.
     property string aktuellerPfad: ""
@@ -1048,6 +1050,7 @@ FocusScope {
 
     // Der Mensch hat selbst etwas ausgewählt: Ein fertiger Auftrag reißt die Auswahl dann nicht mehr an sich
     function beruehren() {
+        vonSelbst = ""
         modell.beruehrt++
     }
 
@@ -1605,8 +1608,10 @@ FocusScope {
         function onMarkieren(pfad) {
             const zeile = wurzel.modell.zeileVon(pfad)
             // Kommt von selbst (zurück, „Im Ordner anzeigen“): stört niemanden, der gerade umbenennt
-            if (zeile >= 0 && wurzel.umbenennPfad === "")
+            if (zeile >= 0 && wurzel.umbenennPfad === "") {
                 wurzel.gehe(zeile, false, false)
+                wurzel.vonSelbst = pfad
+            }
         }
     }
 

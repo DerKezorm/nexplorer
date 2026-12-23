@@ -49,6 +49,28 @@ pub enum Schritt {
     Folge(Vec<Schritt>),
 }
 
+/// Eine Menge von Orten; `trifft` sagt, ob einer davon derselbe ist, darin liegt oder darüber
+#[derive(Default)]
+struct Orte {
+    selbst: HashSet<PathBuf>,
+    darueber: HashSet<PathBuf>,
+}
+
+impl Orte {
+    fn dazu(&mut self, ort: &Path) {
+        for o in ort.ancestors().skip(1) {
+            if !self.darueber.insert(o.to_path_buf()) {
+                break;
+            }
+        }
+        self.selbst.insert(ort.to_path_buf());
+    }
+
+    fn trifft(&self, ort: &Path) -> bool {
+        !self.selbst.is_empty() && (self.darueber.contains(ort) || ort.ancestors().any(|o| self.selbst.contains(o)))
+    }
+}
+
 fn name(p: &Path) -> String {
     p.file_name().unwrap_or(p.as_os_str()).to_string_lossy().into_owned()
 }
@@ -78,23 +100,43 @@ fn da(pfad: &Path) -> bool {
 impl Schritt {
     /// Was eine Übertragung rückgängig macht, in der Reihenfolge des Geschehens: erst ging das Ersetzte weg, dann kam
     /// das Neue. Blieb beim Verschieben etwas am alten Ort, geht erst das wirklich Verschobene zurück, dann der Rest der
-    /// Kopie in den Papierkorb.
+    /// Kopie in den Papierkorb. Ersetzte ein Eintrag einen, der im selben Auftrag erst ankam (zwei gleichnamige aus zwei
+    /// Ordnern), beginnt dort ein neuer Abschnitt.
     pub fn aus_uebertragung(b: &Bericht, art: dateiop::Art) -> Option<Schritt> {
+        let art = if b.nur_kopiert { dateiop::Art::Kopieren } else { art };
         let mut teile = Vec::new();
-        if !b.ersetzt.is_empty() {
-            teile.push(Schritt::Weggeworfen(b.ersetzt.clone()));
+        let mut geblieben = Some(&b.geblieben).filter(|g| !g.is_empty());
+        let mut abschnitt = |weg: &[Weggelegt], von: usize, bis: usize| {
+            if !weg.is_empty() {
+                teile.push(Schritt::Weggeworfen(weg.to_vec()));
+            }
+            if let Some(g) = geblieben.take() {
+                teile.push(Schritt::Kopiert(g.clone()));
+            }
+            if von < bis {
+                teile.push(match art {
+                    dateiop::Art::Kopieren => Schritt::Kopiert(b.ziele[von..bis].to_vec()),
+                    dateiop::Art::Verschieben => {
+                        Schritt::Verschoben(b.quellen.iter().cloned().zip(b.ziele.iter().cloned()).take(bis).skip(von).collect())
+                    }
+                });
+            }
+        };
+        let (mut weg_ab, mut ziel_ab, mut gesehen) = (0, 0, 0);
+        let mut angekommen = Orte::default();
+        for (i, w) in b.ersetzt.iter().enumerate() {
+            let nach = b.ersetzt_nach.get(i).copied().unwrap_or(0).min(b.ziele.len());
+            while gesehen < nach {
+                angekommen.dazu(&b.ziele[gesehen]);
+                gesehen += 1;
+            }
+            if angekommen.trifft(&w.herkunft) {
+                abschnitt(&b.ersetzt[weg_ab..i], ziel_ab, nach);
+                (weg_ab, ziel_ab) = (i, nach);
+                angekommen = Orte::default();
+            }
         }
-        if !b.geblieben.is_empty() {
-            teile.push(Schritt::Kopiert(b.geblieben.clone()));
-        }
-        if !b.ziele.is_empty() {
-            teile.push(match art {
-                dateiop::Art::Kopieren => Schritt::Kopiert(b.ziele.clone()),
-                dateiop::Art::Verschieben => {
-                    Schritt::Verschoben(b.quellen.iter().cloned().zip(b.ziele.iter().cloned()).collect())
-                }
-            });
-        }
+        abschnitt(&b.ersetzt[weg_ab..], ziel_ab, b.ziele.len());
         Schritt::folge(teile)
     }
 
@@ -216,6 +258,15 @@ impl Schritt {
                     z.len() + d.len(),
                     None,
                 ),
+                // In Abschnitten verschoben oder kopiert: zusammen, was gleich ist
+                [.., Schritt::Verschoben(_)] => {
+                    let paare = |t: &Schritt| if let Schritt::Verschoben(p) = t { p.clone() } else { Vec::new() };
+                    Schritt::Verschoben(teile.iter().flat_map(paare).collect()).beschreibung()
+                }
+                [vorn @ .., Schritt::Kopiert(_)] if vorn.iter().all(|t| matches!(t, Schritt::Weggeworfen(_) | Schritt::Kopiert(_))) => {
+                    let ziele = |t: &Schritt| if let Schritt::Kopiert(z) = t { z.clone() } else { Vec::new() };
+                    Schritt::Kopiert(teile.iter().flat_map(ziele).collect()).beschreibung()
+                }
                 _ => teile.last().map(Schritt::beschreibung).unwrap_or_default(),
             },
         }
@@ -310,16 +361,24 @@ impl Schritt {
         match self {
             Schritt::Folge(teile) => {
                 let mut bericht = Bericht::default();
-                let (mut gegen, mut rest) = (Vec::new(), Vec::new());
+                let (mut gegen, mut rest): (_, Vec<Schritt>) = (Vec::new(), Vec::new());
+                // Wo noch etwas liegt, das nicht zurückkonnte: Ein früherer Schritt nähme es sonst für seines
+                let mut besetzt = Orte::default();
                 for teil in teile.iter().rev() {
-                    if bericht.abgebrochen || (!rest.is_empty() && teil.wirft_weg()) {
-                        rest.push(teil.clone());
-                        continue;
+                    let im_weg = !rest.is_empty()
+                        && (teil.wirft_weg() || teil.nimmt_weg(true).iter().any(|p| besetzt.trifft(p)));
+                    let uebrig = if bericht.abgebrochen || im_weg {
+                        Some(teil.clone())
+                    } else {
+                        let u = teil.umkehren(heim, steuerung, melden);
+                        bericht.anhaengen(u.bericht);
+                        gegen.extend(u.gegen);
+                        u.rest
+                    };
+                    if let Some(r) = uebrig {
+                        r.pfade().iter().for_each(|p| besetzt.dazu(p));
+                        rest.push(r);
                     }
-                    let u = teil.umkehren(heim, steuerung, melden);
-                    bericht.anhaengen(u.bericht);
-                    gegen.extend(u.gegen);
-                    rest.extend(u.rest);
                 }
                 rest.reverse();
                 Umkehrung { bericht, gegen: Schritt::folge(gegen), rest: Schritt::folge(rest) }
@@ -382,7 +441,8 @@ impl Schritt {
             Schritt::Weggeworfen(weggelegt) => {
                 let mut bericht = Bericht::default();
                 let mut rest = Vec::new();
-                for w in weggelegt {
+                // Das Letzte zuerst, wie überall hier: Eine Datei kann in dem Ordner gelegen haben, der danach wegging
+                for w in weggelegt.iter().rev() {
                     if bericht.abgebrochen {
                         rest.push(w.clone());
                         continue;
@@ -414,6 +474,7 @@ impl Schritt {
                         }
                     }
                 }
+                rest.reverse();
                 let gegen = nicht_leer(bericht.ziele.clone(), Schritt::Zurueckgelegt);
                 Umkehrung { bericht, gegen, rest: nicht_leer(rest, Schritt::Weggeworfen) }
             }
@@ -425,7 +486,8 @@ impl Schritt {
                 Umkehrung { bericht: b, gegen: nicht_leer(gegen, Schritt::Serie), rest: nicht_leer(rest, Schritt::Serie) }
             }
             Schritt::Verschoben(paare) => {
-                let zurueck: Vec<_> = paare.iter().map(|(vorher, nachher)| (nachher.clone(), vorher.clone())).collect();
+                // Von hinten: Kam erst ein Ordner und dann noch etwas in ihn hinein, geht das zuerst wieder heraus
+                let zurueck: Vec<_> = paare.iter().rev().map(|(vorher, nachher)| (nachher.clone(), vorher.clone())).collect();
                 let bericht = dateiop::verschieben_genau(&zurueck, steuerung, melden);
                 let gegen = Schritt::aus_uebertragung(&bericht, dateiop::Art::Verschieben);
                 let fertig: HashSet<&PathBuf> = bericht.quellen.iter().collect();
@@ -466,7 +528,8 @@ fn wegwerfen(
     steuerung: &Steuerung,
     melden: &mut dyn FnMut(&Stand),
 ) -> Umkehrung {
-    let bericht = dateiop::weglegen_in(pfade, heim, steuerung, melden);
+    let von_hinten: Vec<PathBuf> = pfade.iter().rev().cloned().collect();
+    let bericht = dateiop::weglegen_in(&von_hinten, heim, steuerung, melden);
     let gegen = nicht_leer(bericht.weggelegt.clone(), Schritt::Weggeworfen);
     // Was weggelegt ist, ist nicht mehr da
     let rest = pfade.iter().filter(|p| da(p)).cloned().collect();
@@ -800,6 +863,108 @@ mod tests {
         assert!(b.fehler.is_empty(), "{:?}", b.fehler);
         assert_eq!(fs::read_to_string(z.join("a.txt")).unwrap(), "neu");
         assert!(!q.join("a.txt").exists());
+    }
+
+    /// Alle Dateien unter `ordner` mit ihrem Inhalt
+    fn stand(ordner: &Path) -> Vec<(String, String)> {
+        fn sammeln(wurzel: &Path, ordner: &Path, liste: &mut Vec<(String, String)>) {
+            for e in fs::read_dir(ordner).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    sammeln(wurzel, &p, liste);
+                } else {
+                    let name = p.strip_prefix(wurzel).unwrap().to_string_lossy().into_owned();
+                    liste.push((name, fs::read_to_string(&p).unwrap()));
+                }
+            }
+        }
+        let mut liste = Vec::new();
+        sammeln(ordner, ordner, &mut liste);
+        liste.sort();
+        liste
+    }
+
+    /// Überträgt aus x und y nach z (Vorhandenes: `antwort`), nimmt es zurück, wiederholt es und nimmt es wieder zurück:
+    /// Jedes Mal ist alles wie vorher
+    fn hin_und_her(x: &Path, y: &Path, quellen: &[&str], art: Art, antwort: dateiop::Entscheidung) {
+        let tmp = tempfile::tempdir().unwrap();
+        let (z, heim) = (tmp.path().join("z"), tmp.path().join("korb"));
+        fs::create_dir_all(z.join("da")).unwrap();
+        fs::write(z.join("brief.txt"), "altes Z").unwrap();
+        fs::write(z.join("da/c.txt"), "altes C").unwrap();
+        for (o, wer) in [(x, "X"), (y, "Y")] {
+            for n in ["brief.txt", "mappe/a.txt", "da/c.txt"] {
+                fs::create_dir_all(o.join(n).parent().unwrap()).unwrap();
+                fs::write(o.join(n), format!("{wer} {n}")).unwrap();
+            }
+            fs::write(o.join("mappe").join(wer), wer).unwrap();
+        }
+        let alles = || (stand(x), stand(y), stand(&z));
+        let vorher = alles();
+        let quellen: Vec<PathBuf> = quellen.iter().flat_map(|n| [x.join(n), y.join(n)]).collect();
+        let b = dateiop::uebertragen_voll(&quellen, &z, art, &Steuerung::default(), &mut |_| {}, &mut |k| {
+            (if k.beide_ordner { dateiop::Entscheidung::Zusammenfuehren } else { antwort }, true)
+        }, Some(&heim));
+        assert!(b.fehler.is_empty(), "{:?}", b.fehler);
+        let nachher = alles();
+        assert_ne!(vorher, nachher);
+        let mut schritt = Schritt::aus_uebertragung(&b, art).unwrap();
+        let was = if art == Art::Kopieren { "Kopieren von " } else { "Verschieben von " };
+        assert_eq!(schritt.beschreibung(), format!("{was}{} Elementen", b.ziele.len()));
+        for soll in [&vorher, &nachher, &vorher, &nachher, &vorher] {
+            let (b, gegen) = umkehren(&schritt, &heim);
+            assert!(b.fehler.is_empty(), "{art:?} {quellen:?}: {:?}", b.fehler);
+            assert_eq!(&alles(), soll, "{art:?} {quellen:?}");
+            schritt = gegen.unwrap();
+        }
+    }
+
+    #[test]
+    fn gleichnamige_aus_zwei_ordnern() {
+        for art in [Art::Verschieben, Art::Kopieren] {
+            for quellen in [&["brief.txt"][..], &["mappe"], &["da"], &["mappe", "brief.txt", "da"]] {
+                for antwort in [dateiop::Entscheidung::Ersetzen, dateiop::Entscheidung::BeideBehalten] {
+                    let (x, y) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+                    hin_und_her(x.path(), y.path(), quellen, art, antwort);
+                }
+            }
+        }
+        // Eines davon oder beide auf einem anderen Laufwerk
+        let Some((hier, dort)) = dateiop::tests::zwei_laufwerke() else { return };
+        let nah = tempfile::tempdir().unwrap();
+        for (nr, (x, y)) in [(&nah, &hier), (&hier, &nah), (&nah, &dort), (&dort, &nah), (&dort, &hier)].into_iter().enumerate() {
+            let (x, y) = (x.path().join(format!("x{nr}")), y.path().join(format!("y{nr}")));
+            for o in [&x, &y] {
+                fs::create_dir(o).unwrap();
+            }
+            hin_und_her(&x, &y, &["mappe", "brief.txt", "da"], Art::Verschieben, dateiop::Entscheidung::Ersetzen);
+        }
+    }
+
+    #[test]
+    fn was_nicht_zurueckgeht_bleibt_seins() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (x, y, z, heim) = (tmp.path().join("x"), tmp.path().join("y"), tmp.path().join("z"), tmp.path().join("korb"));
+        for o in [&x, &y, &z] {
+            fs::create_dir(o).unwrap();
+        }
+        fs::write(x.join("brief.txt"), "X").unwrap();
+        fs::write(y.join("brief.txt"), "Y").unwrap();
+        let b = dateiop::uebertragen_voll(&[x.join("brief.txt"), y.join("brief.txt")], &z, Art::Verschieben, &Steuerung::default(),
+            &mut |_| {}, &mut |_| (dateiop::Entscheidung::Ersetzen, true), Some(&heim));
+        let schritt = Schritt::aus_uebertragung(&b, Art::Verschieben).unwrap();
+        // In y liegt inzwischen etwas anderes: Der Inhalt von y darf deshalb nicht nach x geraten
+        fs::write(y.join("brief.txt"), "neu in y").unwrap();
+        let u = schritt.umkehren(Some(&heim), &Steuerung::default(), &mut |_| {});
+        assert!(!u.bericht.fehler.is_empty());
+        assert!(!x.join("brief.txt").exists());
+        assert_eq!(fs::read_to_string(z.join("brief.txt")).unwrap(), "Y");
+        // Platz gemacht: Jetzt geht alles
+        fs::remove_file(y.join("brief.txt")).unwrap();
+        let u = u.rest.unwrap().umkehren(Some(&heim), &Steuerung::default(), &mut |_| {});
+        assert!(u.bericht.fehler.is_empty() && u.rest.is_none(), "{:?}", u.bericht.fehler);
+        assert_eq!((stand(&x), stand(&y)), (vec![("brief.txt".into(), "X".into())], vec![("brief.txt".into(), "Y".into())]));
+        assert!(stand(&z).is_empty());
     }
 
     #[test]

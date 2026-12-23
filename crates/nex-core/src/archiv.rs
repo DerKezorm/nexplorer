@@ -472,10 +472,10 @@ fn wegraeumen(teil: &Path) {
 }
 
 /// Die Einträge eines Archivs, wie sie darin stehen, und ob das alle sind (ein abgeschnittenes nennt nur den Anfang)
-fn inhalt(archiv: &Path) -> Result<(Vec<String>, bool), String> {
+fn inhalt(archiv: &Path, alte_namen: bool) -> Result<(Vec<String>, bool), String> {
     let mut c = Command::new("bsdtar");
     // Dieselbe Schreibweise der Namen wie beim Entpacken
-    c.env("LC_ALL", "C.UTF-8").arg("-t").args(OHNE_PASSWORT).arg("-f").arg(archiv);
+    c.env("LC_ALL", "C.UTF-8").arg("-t").args(archivordner::namensschalter(alte_namen)).args(OHNE_PASSWORT).arg("-f").arg(archiv);
     const GRENZE: u64 = 512 * 1024 * 1024;
     let aus = begrenzt::ausgabe(&c, 3600, GRENZE).ok_or(t!("bsdtar ließ sich nicht starten."))?;
     if aus.daten.len() as u64 == GRENZE {
@@ -508,11 +508,15 @@ struct Vorbereitet {
     passwort: Option<Arc<Geheim>>,
     /// Nur, wenn 7z entpackt
     funde: Option<Vec<siebenzip::Fund>>,
+    /// [`archivordner::Inhalt::alte_namen`]
+    alte_namen: bool,
 }
 
 /// Liest, was im Archiv steht, und fragt nach dem Passwort, wenn es eins braucht
 fn vorbereiten(archiv: &Path, steuerung: &Steuerung) -> Result<Vorbereitet, String> {
-    let passwort = match archivordner::inhalt_mit(archiv, steuerung) {
+    let gelesen = archivordner::inhalt_mit(archiv, steuerung);
+    let alte_namen = gelesen.as_ref().is_ok_and(|i| i.alte_namen);
+    let passwort = match gelesen {
         Ok(i) if i.verschluesselt() => Some(archivpasswort::holen(archiv, &i, steuerung)?),
         Err(f) if siebenzip::art(archiv).is_some() => return Err(f),
         // Woran es sonst liegt, zeigt sich beim Lesen mit bsdtar
@@ -520,10 +524,10 @@ fn vorbereiten(archiv: &Path, steuerung: &Steuerung) -> Result<Vorbereitet, Stri
     };
     if let Some(p) = passwort.as_deref().filter(|_| siebenzip::art(archiv).is_some()) {
         let funde = siebenzip::liste(archiv, p)?.ok_or(sprache::t(PASSWORT))?;
-        return Ok(Vorbereitet { eintraege: siebenzip::namen(&funde), vollstaendig: true, passwort, funde: Some(funde) });
+        return Ok(Vorbereitet { eintraege: siebenzip::namen(&funde), vollstaendig: true, passwort, funde: Some(funde), alte_namen });
     }
-    let (eintraege, vollstaendig) = inhalt(archiv)?;
-    Ok(Vorbereitet { eintraege, vollstaendig, passwort, funde: None })
+    let (eintraege, vollstaendig) = inhalt(archiv, alte_namen)?;
+    Ok(Vorbereitet { eintraege, vollstaendig, passwort, funde: None, alte_namen })
 }
 
 /// Entpackt `archiv` nach `ordner`: ein einzelner Eintrag oben kommt direkt dorthin, mehrere in einen Ordner mit dem
@@ -531,7 +535,7 @@ fn vorbereiten(archiv: &Path, steuerung: &Steuerung) -> Result<Vorbereitet, Stri
 pub fn entpacken(archiv: &Path, ordner: &Path, steuerung: &Steuerung, melden: &mut dyn FnMut(&Stand)) -> Bericht {
     let mut bericht = Bericht::default();
     let titel = archiv.file_name().unwrap_or(archiv.as_os_str()).to_string_lossy().into_owned();
-    let Vorbereitet { eintraege, vollstaendig, passwort, funde } = match vorbereiten(archiv, steuerung) {
+    let Vorbereitet { eintraege, vollstaendig, passwort, funde, alte_namen } = match vorbereiten(archiv, steuerung) {
         Ok(v) => v,
         Err(_) if steuerung.abgebrochen() => {
             bericht.abgebrochen = true;
@@ -562,7 +566,7 @@ pub fn entpacken(archiv: &Path, ordner: &Path, steuerung: &Steuerung, melden: &m
         (_, p) => {
             let mut befehl = Command::new("bsdtar");
             befehl.env("LC_ALL", "C.UTF-8");
-            befehl.arg("-x").arg("-v").args(passwortschalter(p)).arg("-f").arg(archiv).arg("-C").arg(&teil);
+            befehl.arg("-x").arg("-v").args(archivordner::namensschalter(alte_namen)).args(passwortschalter(p)).arg("-f").arg(archiv).arg("-C").arg(&teil);
             laufen_mit(&mut befehl, p, &mut ohne_nachfrage(), &teil, &mut stand, steuerung, melden)
         }
     };
@@ -767,7 +771,7 @@ mod tests {
             assert!(meldungen > 0);
             let archiv = b.ziele[0].clone();
             assert_eq!(sichtbar(&ziel), vec![format!("Archiv.{}", format.kennung())], "nichts Verstecktes bleibt");
-            let (mut inhalt, vollstaendig) = inhalt(&archiv).unwrap();
+            let (mut inhalt, vollstaendig) = inhalt(&archiv, false).unwrap();
             assert!(vollstaendig);
             inhalt.sort();
             assert!(inhalt.iter().any(|e| e == "Fotos/Urlaub/b.txt"), "{format:?}: {inhalt:?}");
@@ -847,7 +851,7 @@ mod tests {
         let quellen = [r("2025/a"), r("2026"), r("@2027"), w.join("2026/brief.txt"), r("2026"), w.join("2026")];
         let b = packen(&quellen, w, "Archiv.zip", Format::Zip, None, &Steuerung::default(), &mut ohne);
         assert!(b.fehler.is_empty(), "{:?}", b.fehler);
-        let (liste, _) = inhalt(&b.ziele[0]).unwrap();
+        let (liste, _) = inhalt(&b.ziele[0], false).unwrap();
         assert_eq!(liste.iter().filter(|e| e.ends_with("Rechnung.pdf")).count(), 3, "{liste:?}");
         let b = auspacken(&b.ziele[0], &w.join("aus"));
         assert!(b.fehler.is_empty(), "{:?}", b.fehler);

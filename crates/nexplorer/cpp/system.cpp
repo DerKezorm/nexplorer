@@ -354,7 +354,8 @@ QString nex_ordnerfarbe()
 
 QString nex_abmessungen(const QString &pfad)
 {
-    if (nex_svg_zu_dicht(pfad))
+    // Auch Maße nennt Qt erst, wenn es das ganze SVG gelesen hat
+    if (nex_svg_zu_dicht(pfad) || nex_svg_verdaechtig(QFile::encodeName(pfad).constData()))
         return {};
     QImageReader leser(pfad);
     // Wie die Datei gedreht gezeigt wird (Fotos vom Telefon), so zählen Breite und Höhe

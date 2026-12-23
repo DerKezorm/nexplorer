@@ -18,6 +18,9 @@ QString nex_bild_drehen(const QString &quelle, const QString &ziel, const QStrin
 // Zeigt `ziel` genau die Pixel von `quelle`, um `viertel` gedreht?
 bool nex_bild_gedreht(const QString &quelle, const QString &ziel, int viertel);
 
+// Hat das Bild mehr als eines hintereinander (GIF, WebP …)?
+bool nex_bild_bewegt(const QString &pfad);
+
 // Die Formate, die sich schreiben lassen (kleingeschrieben, wie QImageWriter sie nennt)
 QStringList nex_bild_schreibformate();
 

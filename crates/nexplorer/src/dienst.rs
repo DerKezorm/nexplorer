@@ -9,6 +9,7 @@
 
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::OnceLock;
 use std::thread;
 
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
@@ -59,6 +60,24 @@ const NAME: &str = "org.freedesktop.FileManager1";
 const PFAD: &str = "/org/freedesktop/FileManager1";
 const EIGEN: &str = "dev.nexapps.nexplorer";
 const EIGEN_PFAD: &str = "/dev/nexapps/nexplorer";
+
+static VERBINDUNG: OnceLock<zbus::Connection> = OnceLock::new();
+
+/// Gibt die Namen am Bus zurück: Dieses Programm schließt gerade und kann kein Fenster mehr öffnen. Wartet höchstens
+/// eine Sekunde auf den Bus.
+pub fn abmelden() {
+    let Some(verbindung) = VERBINDUNG.get().cloned() else { return };
+    let (fertig, warten) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        zbus::block_on(async {
+            for name in [EIGEN, NAME] {
+                let _ = verbindung.release_name(name).await;
+            }
+        });
+        let _ = fertig.send(());
+    });
+    let _ = warten.recv_timeout(std::time::Duration::from_secs(1));
+}
 
 /// Läuft nexplorer schon, bittet es, ein Fenster zu öffnen (mit dem Ordner aus der Befehlszeile). `true`, wenn es das
 /// übernommen hat; dann endet dieser Start gleich wieder. `NEXPLORER_EIGENE_INSTANZ` erzwingt einen eigenen Start.
@@ -193,6 +212,7 @@ impl qobject::Dienst {
                         .name(EIGEN)
                         .build()
                         .await?;
+                    let _ = VERBINDUNG.set(verbindung.clone());
                     // FileManager1 nur, wenn kein anderer Dateimanager ihn hat; der eigene Name bleibt davon unberührt
                     match verbindung.request_name(NAME).await {
                         Ok(_) => {

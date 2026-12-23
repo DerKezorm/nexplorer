@@ -190,7 +190,7 @@ QQC2.ScrollView {
                 sourceSize.height: bildflaeche.hoechstens * Screen.devicePixelRatio
                 // Bilder selbst (scharf, auch SVG), alles andere als Vorschaubild
                 source: !spalte.vorschauen || !spalte.pfad ? ""
-                    : /\.(png|jpe?g|gif|webp|svg|bmp|avif|tiff?)$/i.test(spalte.pfad)
+                    : /\.(png|jpe?g|gif|webp|svg|bmp|avif|tiff?)$/i.test(spalte.pfad) && Bildwandler.harmlos(spalte.pfad)
                     ? "file://" + spalte.pfad.split("/").map(encodeURIComponent).join("/") + (bildflaeche.fassung ? "#" + bildflaeche.fassung : "")
                     : "image://vorschau/" + Math.floor(spalte.eintrag.geaendert || 0) + "-" + bildflaeche.fassung + "/" + encodeURIComponent(spalte.pfad)
             }

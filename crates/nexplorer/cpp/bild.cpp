@@ -100,6 +100,13 @@ bool nex_bild_gedreht(const QString &quelle, const QString &ziel, int viertel)
     return soll == ist && soll.colorSpace() == ist.colorSpace();
 }
 
+bool nex_bild_bewegt(const QString &pfad)
+{
+    QImageReader leser(pfad);
+    // Ein GIF kann bewegt sein, muss es aber nicht; 0 heißt: Der Leser weiß es erst am Ende
+    return leser.canRead() && leser.supportsAnimation() && leser.imageCount() != 1;
+}
+
 QStringList nex_bild_schreibformate()
 {
     QStringList formate;

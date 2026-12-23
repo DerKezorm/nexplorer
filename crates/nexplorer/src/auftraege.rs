@@ -100,6 +100,8 @@ pub mod qobject {
         #[qproperty(bool, frage_mehr)]
         /// So viele Dateien hat das Foto, für das die Antwort gilt; 1 bei einer gewöhnlichen Datei
         #[qproperty(i32, frage_dateien)]
+        /// Größer als 0: So viele Einträge verlören beim Verschieben Schlagworte, Sterne oder Kommentare
+        #[qproperty(i32, frage_schlagworte)]
         /// Größe in Bytes (-1 bei Ordnern) und Änderungszeit in ms seit 1970
         #[qproperty(f64, frage_quelle_groesse)]
         #[qproperty(f64, frage_quelle_zeit)]
@@ -846,6 +848,7 @@ struct Frage {
     verschieden: bool,
     mehr: bool,
     dateien: usize,
+    schlagworte: usize,
     antwort: Option<(Entscheidung, bool)>,
 }
 
@@ -1119,7 +1122,8 @@ fn erledigen(w: Wartend) {
             nex_core::zuletzt::ziel_merken(&ziel);
         }
         if !zur_ablage {
-            if let Some(e) = nex_core::protokoll::aus_bericht(&titel, &b, &geloescht) {
+            let kopiert = b.nur_kopiert.then(|| tf!("{titel} (nur kopiert)", titel));
+            if let Some(e) = nex_core::protokoll::aus_bericht(kopiert.as_deref().unwrap_or(&titel), &b, &geloescht) {
                 nex_core::protokoll::schreiben(&e);
             }
         }
@@ -1137,7 +1141,7 @@ fn erledigen(w: Wartend) {
                 titel: titel.clone(),
                 fehler: bericht.fehler.clone(),
                 posten: if art.is_some() { posten } else { Vec::new() },
-                art: art.unwrap_or(Art::Kopieren),
+                art: art.filter(|_| !bericht.nur_kopiert).unwrap_or(Art::Kopieren),
                 fenster: fenster.clone(),
             });
         }
@@ -1212,6 +1216,7 @@ fn fragen_und_warten(kennung: i32, fenster: i32, titel: &str, steuerung: &Steuer
         verschieden: k.verschieden,
         mehr: k.noch_mehr,
         dateien: k.dateien,
+        schlagworte: k.schlagworte,
         antwort: None,
     });
     anzeigen(&z);
@@ -1326,6 +1331,7 @@ impl Probe {
         match self {
             Probe::Zahl(quelle) => {
                 let n = b.erledigt as u64;
+                let quelle = if b.nur_kopiert { merk!("1 Element kopiert.|{n} Elemente kopiert.") } else { *quelle };
                 let satz = match n {
                     0 => String::new(),
                     n => sprache::fuellen(sprache::tn(quelle, n), &[("n", &sprache::zahl(n))]),
@@ -1410,6 +1416,7 @@ struct Fragebild {
     verschieden: bool,
     mehr: bool,
     dateien: usize,
+    schlagworte: usize,
 }
 
 #[derive(Clone, Default)]
@@ -1508,6 +1515,7 @@ fn anzeigen(z: &Zustand) {
             verschieden: f.verschieden,
             mehr: f.mehr,
             dateien: f.dateien,
+            schlagworte: f.schlagworte,
         }),
     };
     let _ = anzeige.queue(move |liste| liste.uebernehmen(bild));
@@ -1565,6 +1573,7 @@ pub struct AuftragslisteRust {
     frage_verschieden: bool,
     frage_mehr: bool,
     frage_dateien: i32,
+    frage_schlagworte: i32,
     frage_quelle_groesse: f64,
     frage_quelle_zeit: f64,
     frage_ziel_groesse: f64,
@@ -1777,6 +1786,7 @@ impl qobject::Auftragsliste {
         self.as_mut().set_frage_verschieden(f.verschieden);
         self.as_mut().set_frage_mehr(f.mehr);
         self.as_mut().set_frage_dateien(f.dateien as i32);
+        self.as_mut().set_frage_schlagworte(f.schlagworte as i32);
         self.as_mut().set_frage_quelle_groesse(qg);
         self.as_mut().set_frage_quelle_zeit(qz);
         self.as_mut().set_frage_ziel_groesse(zg);
