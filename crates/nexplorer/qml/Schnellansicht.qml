@@ -406,7 +406,7 @@ QQC2.Popup {
                     text: qsTr("1 Datei|%Ln Dateien", "", blick.fotodateien)
                 }
                 Fotozeichen {
-                    visible: !blick.sehrSchmal
+                    visible: zeichen !== "" && !blick.sehrSchmal
                     zeichen: blick.fotozeichen
                     Layout.rightMargin: Kirigami.Units.largeSpacing
                 }

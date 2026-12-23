@@ -16,7 +16,9 @@ Rectangle {
     signal breiteGezogen(int px)
 
     readonly property int ueblich: Kirigami.Units.gridUnit * 18
-    implicitWidth: breite > 0 ? breite : ueblich
+    // Schmaler passen Bewertung und Knöpfe nicht mehr hinein
+    readonly property int schmalste: Kirigami.Units.gridUnit * 14
+    implicitWidth: breite > 0 ? Math.max(schmalste, breite) : ueblich
     color: Kirigami.Theme.backgroundColor
 
     Kirigami.Separator {
@@ -40,7 +42,7 @@ Rectangle {
                 return
             const weg = start - mapToItem(null, maus.x, 0).x
             const hoechstens = leiste.parent ? leiste.parent.width * 0.6 : 2000
-            leiste.breiteGezogen(Math.round(Math.max(Kirigami.Units.gridUnit * 12, Math.min(hoechstens, anfang + weg))))
+            leiste.breiteGezogen(Math.round(Math.max(leiste.schmalste, Math.min(hoechstens, anfang + weg))))
         }
         onDoubleClicked: leiste.breiteGezogen(0)
     }

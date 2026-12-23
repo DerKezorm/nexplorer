@@ -626,11 +626,11 @@ QQC2.ApplicationWindow {
             }
 
             // Zurück und Vor auf der Maus
-            MouseArea {
+            Maustasten {
                 anchors.fill: parent
                 z: 100
-                acceptedButtons: Qt.BackButton | Qt.ForwardButton
-                onPressed: maus => maus.button === Qt.BackButton ? seiteItem.modell.zurueck() : seiteItem.modell.vor()
+                onZurueck: seiteItem.modell.zurueck()
+                onVor: seiteItem.modell.vor()
             }
         }
     }

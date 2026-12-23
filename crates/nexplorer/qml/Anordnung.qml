@@ -806,11 +806,11 @@ Item {
         onGeraetOeffnen: g => anordnung.fenster.geraetOeffnen(g)
 
         // Zurück und Vor auf der Maus gelten dem Bereich unter dem Zeiger, auch wenn ein anderer aktiv ist
-        MouseArea {
+        Maustasten {
             anchors.fill: parent
             z: 100
-            acceptedButtons: Qt.BackButton | Qt.ForwardButton
-            onPressed: maus => maus.button === Qt.BackButton ? s.modell.zurueck() : s.modell.vor()
+            onZurueck: s.modell.zurueck()
+            onVor: s.modell.vor()
         }
 
         // Ändert sich, was eine Seite zeigt (etwa nach „Symbol ändern“), schauen die Favoriten nach ihren
