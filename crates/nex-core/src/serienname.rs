@@ -337,8 +337,7 @@ pub fn ausfuehren(paare: &[(PathBuf, PathBuf)]) -> Bericht {
     for i in 0..posten.len() {
         let (vorher, nachher) = (posten[i].vorher, posten[i].nachher);
         let jetzt = posten[i].zwischen.as_deref().unwrap_or(vorher);
-        let ergebnis = if dateiop::nur_schreibweise(jetzt, nachher) { fs::rename(jetzt, nachher) } else { dateiop::umbenennen_sicher(jetzt, nachher) };
-        let Err(e) = ergebnis else {
+        let Err(e) = dateiop::umbenennen_genau(jetzt, nachher) else {
             posten[i].fertig = true;
             sitzt.insert(nachher, i);
             continue;

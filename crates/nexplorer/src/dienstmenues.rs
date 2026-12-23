@@ -66,7 +66,7 @@ impl qobject::Dienstmenues {
         };
         match dienstmenues::ausfuehren(&a, &pfade) {
             Ok(()) => QString::default(),
-            Err(e) => QString::from(tf!("„{}“ ließ sich nicht starten: {e}", a.name, e).as_str()),
+            Err(e) => QString::from(tf!("„{}“ ließ sich nicht starten: {e}", a.name, nex_core::dateiop::fehlertext(&e)).as_str()),
         }
     }
 

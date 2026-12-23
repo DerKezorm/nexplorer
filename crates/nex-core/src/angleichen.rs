@@ -12,7 +12,7 @@ use crate::vergleich::{self, Eintrag};
 use crate::tf;
 
 /// FAT und manche Netzlaufwerke merken sich die Zeit nur auf zwei Sekunden genau
-const UNGENAU: Duration = Duration::from_secs(2);
+pub(crate) const UNGENAU: Duration = Duration::from_secs(2);
 
 /// Was es am Ziel beim Vergleich gab: Größe (nur Dateien) und Zeit
 pub type Vorher = Option<(Option<u64>, Option<SystemTime>)>;
@@ -30,6 +30,8 @@ pub fn vorschlag(e: &Eintrag, nach_rechts: bool) -> Option<bool> {
     let nur_hier = if nach_rechts { vergleich::Stand::NurLinks } else { vergleich::Stand::NurRechts };
     match e.stand {
         s if s == nur_hier => Some(true),
+        // Verknüpfung gegen Datei: Welche davon die richtige ist, sagt keine Zeit
+        vergleich::Stand::Anders if e.verknuepft.0 != e.verknuepft.1 => (!e.ordner).then_some(false),
         // Bei Ordnern steht der Inhalt einzeln da; ein Ordner ersetzt nie eine Datei und umgekehrt
         vergleich::Stand::Anders if !e.ordner => {
             let (hier, dort) = if nach_rechts { e.geaendert } else { (e.geaendert.1, e.geaendert.0) };

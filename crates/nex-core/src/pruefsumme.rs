@@ -32,7 +32,7 @@ pub fn berechnen(pfad: &Path, art: &str, abbruch: &AtomicBool) -> Result<String,
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| tf!("{werkzeug} ließ sich nicht starten: {e}", werkzeug, e))?;
+        .map_err(|e| tf!("{werkzeug} ließ sich nicht starten: {e}", werkzeug, crate::dateiop::fehlertext(&e)))?;
     loop {
         if abbruch.load(Ordering::Relaxed) {
             let _ = kind.kill();
@@ -42,7 +42,7 @@ pub fn berechnen(pfad: &Path, art: &str, abbruch: &AtomicBool) -> Result<String,
         match kind.try_wait() {
             Ok(Some(_)) => break,
             Ok(None) => std::thread::sleep(Duration::from_millis(30)),
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(crate::dateiop::fehlertext(&e)),
         }
     }
     let mut aus = String::new();

@@ -154,7 +154,7 @@ fn aufhoeren(id: &str) {
 pub fn ausschalten(id: &str) {
     aufhoeren(id);
     if let Some(Err(e)) = Ablage::meine().map(|a| a.ausschalten(id)) {
-        melden(Some((tf!("Die gemerkten Namen ließen sich nicht löschen: {e}", e), true)));
+        melden(Some((tf!("Die gemerkten Namen ließen sich nicht löschen: {e}", nex_core::dateiop::fehlertext(&e)), true)));
     }
     melden(None);
 }
@@ -252,7 +252,7 @@ impl qobject::Namen {
         let pfad = Some(pfad.to_string()).filter(|p| !p.is_empty()).map(|p| aus_kennung(&p));
         let Some(ablage) = Ablage::meine() else { return };
         if let Err(e) = ablage.einschalten(&id, &name.to_string(), pfad.as_deref()) {
-            melden(Some((tf!("Dateinamen merken geht hier nicht: {e}", e), true)));
+            melden(Some((tf!("Dateinamen merken geht hier nicht: {e}", nex_core::dateiop::fehlertext(&e)), true)));
             return;
         }
         if pfad.is_some() {

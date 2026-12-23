@@ -56,7 +56,7 @@ msgstr "There is not enough space on the drive."
 
 #: archiv.rs
 msgid "Es will Dateien außerhalb des Zielordners schreiben; nexplorer packt es deshalb nicht aus."
-msgstr "It tries to write files outside the target folder, so nexplorer does not extract it."
+msgstr "It tries to write files outside the destination folder, so nexplorer does not extract it."
 
 #: archiv.rs
 msgid "bsdtar ist mit einem Fehler beendet."
@@ -319,6 +319,14 @@ msgid "„{}“ liegt in dem, was es ersetzen soll."
 msgstr "“{}” is inside what it should replace."
 
 #: dateiop.rs
+msgid "„{}“ ist eine Verknüpfung auf das, was sie ersetzen soll."
+msgstr "“{}” is a link to the very item it would replace."
+
+#: dateiop.rs serienname.rs
+msgid "„{}“ liegt noch als „{}“ da."
+msgstr "“{}” is still there as “{}”."
+
+#: dateiop.rs
 msgid "„{}“ ließ sich nicht in den Papierkorb legen: {}"
 msgstr "“{}” could not be moved to the trash: {}"
 
@@ -386,6 +394,34 @@ msgstr "no space left"
 msgid "Laufwerk ist schreibgeschützt"
 msgstr "drive is read-only"
 
+#: dateiop.rs
+msgid "Lese- oder Schreibfehler"
+msgstr "read or write error"
+
+#: dateiop.rs
+msgid "das Gerät ist nicht mehr da"
+msgstr "the device is no longer there"
+
+#: dateiop.rs
+msgid "zu groß für dieses Laufwerk"
+msgstr "too large for this drive"
+
+#: dateiop.rs
+msgid "wird gerade benutzt"
+msgstr "currently in use"
+
+#: dateiop.rs
+msgid "der Name ist zu lang"
+msgstr "the name is too long"
+
+#: dateiop.rs
+msgid "die Verknüpfung führt im Kreis"
+msgstr "the link leads in a circle"
+
+#: dateiop.rs
+msgid "keine Verbindung"
+msgstr "no connection"
+
 #: dateiverwaltung.rs
 msgid "nexplorer findet sich selbst nicht: {e}"
 msgstr "nexplorer cannot find itself: {e}"
@@ -429,6 +465,10 @@ msgstr "--wahl needs at least “{form}”, not “{text}”"
 #: dateiwahl.rs Suchdialog.qml schlagwortliste.rs suchliste.rs
 msgid "Bitte einen Namen eingeben."
 msgstr "Please enter a name."
+
+#: dateiwahl.rs
+msgid "„{name}“ ist schon ein Ordner."
+msgstr "“{name}” is already a folder."
 
 #: dateiwahl.rs
 msgid "Den Ordner „{}“ gibt es nicht, und dort lässt sich keiner anlegen."
@@ -658,11 +698,11 @@ msgstr "There is no “DCIM” folder with photos there."
 
 #: fotoimport.rs
 msgid "Der Zielordner liegt auf dem Gerät selbst. Bitte einen anderen wählen."
-msgstr "The target folder is on the device itself. Please choose another one."
+msgstr "The destination folder is on the device itself. Please choose another one."
 
 #: fotoimport.rs
 msgid "Der Zielordner lässt sich nicht anlegen: {}"
-msgstr "The target folder cannot be created: {}"
+msgstr "The destination folder cannot be created: {}"
 
 #: fotoimport.rs
 msgid "Am Ziel ist zu wenig Platz: Gebraucht werden {}, frei sind {}."
@@ -885,6 +925,10 @@ msgstr "{} could not be started: {e}"
 msgid "Das Hintergrundbild ließ sich nicht setzen: {}"
 msgstr "The wallpaper could not be set: {}"
 
+#: konfigdatei.rs
+msgid "„{}“ enthält unlesbare Zeichen und bleibt deshalb, wie es ist."
+msgstr "“{}” contains unreadable characters and is therefore left as it is."
+
 #: kopieren.rs
 msgid "am Ziel liegt dort jetzt etwas anderes"
 msgstr "something else is at the destination now"
@@ -1067,11 +1111,11 @@ msgstr "Say what should happen to the files."
 
 #: ordnerregeln.rs
 msgid "„.“ und „..“ gehen im Zielordner nicht."
-msgstr "“.” and “..” cannot be used in the target folder."
+msgstr "“.” and “..” cannot be used in the destination folder."
 
 #: ordnerregeln.rs
 msgid "Der Zielordner beginnt mit ~/, mit / oder mit dem Namen eines Unterordners."
-msgstr "The target folder starts with ~/, with / or with the name of a subfolder."
+msgstr "The destination folder starts with ~/, with / or with the name of a subfolder."
 
 #: ordnerregeln.rs
 msgid "„{}“ geht nicht als Schlagwort."
@@ -1132,7 +1176,7 @@ msgstr "“{}” is being written and stays where it is."
 
 #: ordnerregeln.rs
 msgid "„{}“: Der Zielordner geht nicht."
-msgstr "“{}”: The target folder does not work."
+msgstr "“{}”: The destination folder does not work."
 
 #: ordnersymbol.rs
 msgid "{DATEI} ist keine gewöhnliche Datei"
@@ -1431,7 +1475,7 @@ msgstr "expired"
 
 #: schublade.rs
 msgid "läuft gleich ab"
-msgstr "expires shortly"
+msgstr "expires soon"
 
 #: schublade.rs
 msgid "läuft in {n} Minuten ab"
@@ -1472,10 +1516,6 @@ msgstr "The files no longer share the same name."
 #: serienname.rs
 msgid "„{}“ entstünde mehrmals."
 msgstr "“{}” would be created more than once."
-
-#: serienname.rs
-msgid "„{}“ liegt noch als „{}“ da."
-msgstr "“{}” is still there as “{}”."
 
 #: siebenzip.rs
 msgid "Für 7z- und RAR-Archive mit Passwort fehlt das Programm 7z (Paket „7zip“)."
@@ -1685,8 +1725,8 @@ msgstr "Name, such as “Taxes”"
 msgid "Ersetzen"
 msgstr "Replace"
 
-#: Arbeitsbereichdialog.qml Regelfenster.qml Suchdialog.qml
-msgid "Sichern"
+#: Arbeitsbereichdialog.qml Dateidialog.qml Netzlaufwerkdialog.qml PdfFenster.qml Regelfenster.qml Suchdialog.qml
+msgid "Speichern"
 msgstr "Save"
 
 #: Arbeitsbereichdialog.qml
@@ -2103,7 +2143,7 @@ msgstr "Stop searching this folder"
 
 #: Aufraeumenfenster.qml
 msgid "Dateien ab %1 mit genau gleichem Inhalt (verglichen wird erst die Größe, dann der Anfang, dann die ganze Datei). Harte Verknüpfungen zählen nicht: sie brauchen nur einmal Platz. Ausgewählt ist alles außer einer Datei je Gruppe."
-msgstr "Files of %1 and larger with exactly the same content (first the size is compared, then the beginning, then the whole file). Hard links don't count: they take up space only once. Everything except one file per group is selected."
+msgstr "Files of %1 and larger with exactly the same content (first the size is compared, then the beginning, then the whole file). Hard links don’t count: they take up space only once. Everything except one file per group is selected."
 
 #: Aufraeumenfenster.qml
 msgid "Vergleiche Inhalte …"
@@ -2496,7 +2536,7 @@ msgstr "Add condition"
 
 #: Befehlspalette.qml
 msgid "Befehl, Ort oder Pfad …"
-msgstr "Command, place, or path…"
+msgstr "Command, place or path…"
 
 #: Befehlspalette.qml
 msgid "Öffnen: %1"
@@ -2682,10 +2722,6 @@ msgstr "Save files"
 msgid "Auswählen"
 msgstr "Select"
 
-#: Dateidialog.qml Netzlaufwerkdialog.qml PdfFenster.qml
-msgid "Speichern"
-msgstr "Save"
-
 #: Dateidialog.qml
 msgid "Wird aus dem Archiv geholt …"
 msgstr "Extracting from the archive…"
@@ -2693,6 +2729,10 @@ msgstr "Extracting from the archive…"
 #: Dateidialog.qml
 msgid "Das liegt nicht auf diesem Rechner."
 msgstr "That is not on this computer."
+
+#: Dateidialog.qml
+msgid "Der Ordner antwortet noch nicht …"
+msgstr "The folder is not responding yet…"
 
 #: Dateidialog.qml
 msgid "Erst einen Ordner öffnen."
@@ -3453,6 +3493,10 @@ msgid "Kein Zugriff auf diesen Ordner"
 msgstr "No access to this folder"
 
 #: Dateiliste.qml
+msgid "Nichts passt zum Filter"
+msgstr "Nothing matches the filter"
+
+#: Dateiliste.qml
 msgid "Hier sind keine Ordner"
 msgstr "No folders here"
 
@@ -3483,6 +3527,10 @@ msgstr "This drawer is empty"
 #: Dateiliste.qml
 msgid "Dieser Ordner ist leer"
 msgstr "This folder is empty"
+
+#: Dateiliste.qml
+msgid "Filter aufheben"
+msgstr "Clear filter"
 
 #: Dateiliste.qml
 msgid "Als Administrator öffnen …"
@@ -3518,7 +3566,7 @@ msgstr "Hidden files aren’t shown."
 
 #: Dateiliste.qml
 msgid "Gesucht wird im Text von Textdateien, PDFs, Office-Dokumenten und erkannten Scans, %1 und allen Ordnern darin."
-msgstr "Searches the text of text files, PDFs, Office documents, and recognized scans %1 and all folders inside it."
+msgstr "Searches the text of text files, PDFs, Office documents and recognized scans %1 and all folders inside it."
 
 #: Dateiliste.qml
 msgid "Gesucht wird im Namen, %1 und allen Ordnern darin."
@@ -3589,7 +3637,7 @@ msgstr "Name, permissions, rating and comment apply to all files of the photo."
 
 #: Eigenschaftsdialog.qml
 msgid "kein Programm"
-msgstr "no application"
+msgstr "no app"
 
 #: Eigenschaftsdialog.qml Importfenster.qml Vorschauspalte.qml
 msgid "Ändern …"
@@ -3609,7 +3657,7 @@ msgctxt "Eigenschaften"
 msgid "Inhalt"
 msgstr "Contents"
 
-#: Eigenschaftsdialog.qml
+#: Eigenschaftsdialog.qml Vergleichsfenster.qml
 msgid "1 nicht lesbar"
 msgid_plural "%Ln nicht lesbar"
 msgstr[0] "1 unreadable"
@@ -3838,7 +3886,7 @@ msgstr "Records what was copied, moved, renamed or deleted, when and where to. S
 
 #: Einstellungsfenster.qml
 msgid "Andere Programme"
-msgstr "Other applications"
+msgstr "Other apps"
 
 #: Einstellungsfenster.qml
 msgid "nexplorer als Dateiverwaltung"
@@ -3846,7 +3894,7 @@ msgstr "nexplorer as file manager"
 
 #: Einstellungsfenster.qml
 msgid "Ordner öffnen sich in nexplorer, auch „Im Ordner anzeigen“ aus Firefox und anderen Programmen. Ausgeschaltet gilt wieder die Dateiverwaltung von vorher; ohne Oberfläche mit „nexplorer --standard-an“ und „--standard-aus“."
-msgstr "Folders open in nexplorer, including “Show in Folder” from Firefox and other applications. Turned off, the previous file manager is used again; on the command line with “nexplorer --standard-an” and “--standard-aus”."
+msgstr "Folders open in nexplorer, including “Show in Folder” from Firefox and other apps. Turned off, the previous file manager is used again; on the command line with “nexplorer --standard-an” and “--standard-aus”."
 
 #: Einstellungsfenster.qml
 msgid "Öffnen und Speichern mit nexplorer"
@@ -3858,11 +3906,11 @@ msgstr "This needs nexplorer.portal, which comes with the nexplorer package."
 
 #: Einstellungsfenster.qml
 msgid "Programme von KDE (Kate, KWrite …) folgen ab dem nächsten Anmelden."
-msgstr "KDE applications (Kate, KWrite…) follow after the next sign-in."
+msgstr "KDE apps (Kate, KWrite…) follow after the next sign-in."
 
 #: Einstellungsfenster.qml
 msgid "Programme wie Firefox, Chrome, Flatpaks, die mit GTK 4 und die von KDE zeigen zum Öffnen und Speichern den Dialog von nexplorer. Reagiert er nicht, kommt nach 5 Sekunden der des Desktops. Zurück geht es auch ohne Oberfläche mit „nexplorer --portal-aus“."
-msgstr "Applications such as Firefox, Chrome, Flatpaks, GTK 4 and KDE apps show nexplorer’s dialog for opening and saving. If it does not respond, the desktop’s own appears after 5 seconds. You can also go back on the command line with “nexplorer --portal-aus”."
+msgstr "Apps such as Firefox, Chrome, Flatpaks, GTK 4 and KDE apps show nexplorer’s dialog for opening and saving. If it does not respond, the desktop’s own appears after 5 seconds. You can also go back on the command line with “nexplorer --portal-aus”."
 
 #: Einstellungsfenster.qml
 msgid "Ordner vor den Dateien"
@@ -4170,7 +4218,7 @@ msgstr "View"
 
 #: Fassungenfenster.qml
 msgid "Mit der heutigen vergleichen"
-msgstr "Compare with today's version"
+msgstr "Compare with today’s version"
 
 #: Fassungenfenster.qml
 msgid "Fehlendes zurückholen"
@@ -4194,7 +4242,7 @@ msgstr "The system takes no snapshots of this location, or you are not allowed t
 
 #: Fassungenfenster.qml
 msgid "Aus den Schnappschüssen des Systems. Sie liegen auf derselben Festplatte und ersetzen keine Sicherung."
-msgstr "From the system's snapshots. They are on the same disk and don't replace a backup."
+msgstr "From the system’s snapshots. They are on the same disk and don’t replace a backup."
 
 #: Favoritdialog.qml
 msgid "Favorit bearbeiten"
@@ -5835,7 +5883,7 @@ msgstr "Shared with me"
 #: Nextransdialog.qml
 msgctxt "Besitzer"
 msgid "von %1"
-msgstr "from %1"
+msgstr "shared by %1"
 
 #: Nextransdialog.qml
 msgid "Noch keine Schublade. Leg oben eine an."
@@ -6071,7 +6119,7 @@ msgstr "Hide the file names too"
 
 #: Packdialog.qml
 msgid "Die Namen der Dateien bleiben sichtbar. Der Explorer von Windows kann so ein ZIP nicht öffnen, 7-Zip schon."
-msgstr "The file names stay visible. Windows Explorer can't open such a ZIP, 7-Zip can."
+msgstr "The file names stay visible. Windows Explorer can’t open such a ZIP, 7-Zip can."
 
 #: Packdialog.qml
 msgid "Vergisst du das Passwort, kommt niemand mehr an den Inhalt."
@@ -6094,12 +6142,16 @@ msgid "Zusammengefügt"
 msgstr "Merged"
 
 #: PdfFenster.qml
+msgid "Erst muss „%1“ selbst offen sein, dann lassen sich Seiten einfügen."
+msgstr "“%1” itself has to be open before pages can be inserted."
+
+#: PdfFenster.qml
 msgid "„%1“: %2"
 msgstr "“%1”: %2"
 
 #: PdfFenster.qml
 msgid "„%1“ ist beschädigt oder ungewöhnlich aufgebaut und lässt sich hier nicht bearbeiten."
-msgstr "“%1” is damaged or has an unusual structure and can't be edited here."
+msgstr "“%1” is damaged or has an unusual structure and can’t be edited here."
 
 #: PdfFenster.qml
 msgid "Wird gespeichert …"
@@ -6210,7 +6262,7 @@ msgstr "Drag: rearrange, or out of the window as a separate PDF. Space: view lar
 
 #: PdfFenster.qml
 msgid "Größe der Seiten"
-msgstr "Page size"
+msgstr "Thumbnail size"
 
 #: Pfadleiste.qml Ueberfenster.qml
 msgid "Kopiert"
@@ -6300,7 +6352,7 @@ msgstr "When a file here matches a rule, nexplorer shows a suggestion above the 
 
 #: Regelfenster.qml
 msgid "Ein Teil der gespeicherten Regeln lässt sich nicht lesen. Sobald du hier etwas änderst, legt nexplorer die alte Datei als „ordnerregeln.json.kaputt“ daneben."
-msgstr "Some of the saved rules can't be read. As soon as you change something here, nexplorer keeps the old file next to it as “ordnerregeln.json.kaputt”."
+msgstr "Some of the saved rules can’t be read. As soon as you change something here, nexplorer keeps the old file next to it as “ordnerregeln.json.kaputt”."
 
 #: Regelfenster.qml
 msgctxt "Reihenfolge"
@@ -6388,7 +6440,7 @@ msgstr "Number"
 
 #: Regelfenster.qml
 msgid "Jahr, Monat und Datum sind die, an denen die Datei zuletzt geändert wurde. Fehlende Ordner legt nexplorer an, die Dateiendung bleibt. Überschrieben wird nie: Gibt es den Namen schon, kommt eine Nummer dahinter."
-msgstr "Year, month and date are those of the file's last modification. nexplorer creates missing folders, the extension stays. Nothing is ever overwritten: if the name already exists, a number is added."
+msgstr "Year, month and date are those of the file’s last modification. nexplorer creates missing folders, the extension stays. Nothing is ever overwritten: if the name already exists, a number is added."
 
 #: Regelfenster.qml
 msgid "%1 einsetzen"
@@ -6853,7 +6905,7 @@ msgstr "Connect…"
 
 #: Seitenleiste.qml
 msgid "von %1, nur lesen · %2"
-msgstr "from %1, read only · %2"
+msgstr "shared by %1, read-only · %2"
 
 #: Seitenleiste.qml
 msgid "von %1 · %2"
@@ -6885,7 +6937,7 @@ msgstr "My drawer"
 
 #: Seitenleiste.qml
 msgid "Von %1, nur zum Lesen"
-msgstr "From %1, read only"
+msgstr "Shared by %1, read-only"
 
 #: Seitenleiste.qml
 msgid "Von %1, zum Bearbeiten"
@@ -7303,8 +7355,8 @@ msgstr[1] "%Ln stay as they are"
 #: Seriendialog.qml
 msgid "1 geht nicht und wird ausgelassen"
 msgid_plural "%Ln gehen nicht und werden ausgelassen"
-msgstr[0] "1 can't be renamed and is skipped"
-msgstr[1] "%Ln can't be renamed and are skipped"
+msgstr[0] "1 can’t be renamed and is skipped"
+msgstr[1] "%Ln can’t be renamed and are skipped"
 
 #: Seriendialog.qml
 msgid "Strg+Z nimmt alles in einem Schritt zurück."
@@ -7352,11 +7404,11 @@ msgstr "Fixed folders for opening and saving"
 
 #: Startordnerliste.qml
 msgid "Hier beginnt der Dialog dieser Programme immer. Speichern sie eine schon offene Datei, beginnt er neben ihr."
-msgstr "The dialog of these applications always starts here. When they save a file that is already open, it starts next to that file."
+msgstr "The dialog of these apps always starts here. When they save a file that is already open, it starts next to that file."
 
 #: Startordnerliste.qml
 msgid "Noch keine. Die Nadel oben im Öffnen- und Speichern-Dialog legt für das Programm, das ihn zeigt, einen Ordner fest."
-msgstr "None yet. The pin at the top of the open and save dialog sets a folder for the application that shows it."
+msgstr "None yet. The pin at the top of the open and save dialog sets a folder for the app that shows it."
 
 #: Startordnerliste.qml
 msgid "%1 · Speichern"
@@ -7501,7 +7553,7 @@ msgstr "Search contents…"
 
 #: Suchregeln.qml
 msgid "Name: die Wörter im Namen. Inhalt: im Text von Dokumenten, PDFs und erkannten Scans."
-msgstr "Name: words in the name. Contents: in the text of documents, PDFs, and recognized scans."
+msgstr "Name: words in the name. Contents: in the text of documents, PDFs and recognized scans."
 
 #: Suchregeln.qml
 msgid "in:"
@@ -7520,11 +7572,11 @@ msgid "Wörter ins Suchfeld oder mit + eine Regel, etwa „Art: Bilder“"
 msgstr "Type words in the search field or add a rule with +, such as “Type: Images”"
 
 #: Suchregeln.qml
-msgid "Änderungen sichern"
+msgid "Änderungen speichern"
 msgstr "Save changes"
 
 #: Suchregeln.qml
-msgid "Sichern …"
+msgid "Speichern …"
 msgstr "Save…"
 
 #: Suchregeln.qml
@@ -7828,6 +7880,10 @@ msgid "Nur rechts"
 msgstr "Right only"
 
 #: Vergleichsfenster.qml
+msgid "Nicht lesbar"
+msgstr "Not readable"
+
+#: Vergleichsfenster.qml
 msgid "Von links nach rechts"
 msgstr "Left to right"
 
@@ -7852,6 +7908,14 @@ msgid "Rechts"
 msgstr "Right"
 
 #: Vergleichsfenster.qml
+msgid "Ließ sich nicht lesen und ist deshalb nicht verglichen"
+msgstr "Could not be read and was therefore not compared"
+
+#: Vergleichsfenster.qml
+msgid "Auf einer Seite eine Verknüpfung, auf der anderen eine Datei. Nur anhaken, wenn du das eine durch das andere ersetzen willst"
+msgstr "A link on one side, a file on the other. Check this only if you want to replace one with the other"
+
+#: Vergleichsfenster.qml
 msgid "Verschieden, aber drüben neuer oder gleich alt. Doppelklick zeigt die Unterschiede"
 msgstr "Different, but newer or the same age on the other side. Double-click shows the differences"
 
@@ -7867,6 +7931,10 @@ msgstr "Newer"
 msgctxt "Abgleichen"
 msgid "Prüfen"
 msgstr "Check"
+
+#: Vergleichsfenster.qml
+msgid "Verknüpfung"
+msgstr "Link"
 
 #: Vergleichsfenster.qml
 msgid "Nichts zu kopieren"
@@ -7982,7 +8050,7 @@ msgstr "Copying, moving, renaming, moving to the trash and everything else that 
 
 #: Verlaufsfenster.qml
 msgid "Die letzten 100 Schritte dieser Sitzung. Endgültig Gelöschtes kommt nicht wieder und steht nur im Protokoll."
-msgstr "The last 100 steps of this session. Permanently deleted items don't come back and appear only in the log."
+msgstr "The last 100 steps of this session. Permanently deleted items don’t come back and appear only in the log."
 
 #: Vorschauspalte.qml
 msgid "Öffnet mit"
@@ -8357,8 +8425,8 @@ msgstr "{} moved to the new folder “{name}”."
 #: auftraege.rs
 msgid "1 Element in den Papierkorb gelegt."
 msgid_plural "{n} Elemente in den Papierkorb gelegt."
-msgstr[0] "1 item moved to trash."
-msgstr[1] "{n} items moved to trash."
+msgstr[0] "1 item moved to the trash."
+msgstr[1] "{n} items moved to the trash."
 
 #: auftraege.rs
 msgid "1 Element endgültig gelöscht."
@@ -8455,10 +8523,6 @@ msgstr "no --dialog"
 #: dateiwahl.rs
 msgid "Der Persönliche Ordner fehlt."
 msgstr "The home folder is missing."
-
-#: dateiwahl.rs
-msgid "„{name}“ ist schon ein Ordner."
-msgstr "“{name}” is already a folder."
 
 #: dateiwahl.rs
 msgid "Der Ordner ließ sich nicht anlegen: {e}"
@@ -8606,7 +8670,7 @@ msgstr "The saved password no longer works."
 
 #: netzwerk.rs
 msgid "Das hat nicht geklappt ({grund}). Stimmen Benutzer, Passwort und Ordner?"
-msgstr "That didn’t work ({grund}). Are the user, password, and folder correct?"
+msgstr "That didn’t work ({grund}). Are the user, password and folder correct?"
 
 #: netzwerk.rs
 msgid "„{adresse}“ ließ sich nicht öffnen."
@@ -8630,7 +8694,7 @@ msgstr "No nexpaper responds at this address."
 
 #: nexpaper.rs
 msgid "nexpaper nimmt nur PDF, Bilder und E-Rechnungen (XML)."
-msgstr "nexpaper only takes PDFs, images, and e-invoices (XML)."
+msgstr "nexpaper only takes PDFs, images and e-invoices (XML)."
 
 #: nexpaper.rs
 msgid "zu groß für nexpaper."
@@ -9072,7 +9136,7 @@ msgstr "There is nothing to search for."
 
 #: ueber.rs
 msgid "Fenster, Bedienung, Videos und PDFs"
-msgstr "Windows, controls, videos, and PDFs"
+msgstr "Windows, controls, videos and PDFs"
 
 #: ueber.rs
 msgid "Bausteine im Stil von KDE"
@@ -9156,7 +9220,7 @@ msgstr "Password-protected archives"
 
 #: ueber.rs
 msgid "Netzlaufwerke, iPhone und iPad"
-msgstr "Network drives, iPhone, and iPad"
+msgstr "Network drives, iPhone and iPad"
 
 #: ueber.rs
 msgid "iPhone und iPad am Kabel"

@@ -25,12 +25,17 @@ QtObject {
         }
     }
 
-    // Der Öffnen- und Speichern-Dialog (ein eigener Prozess) legt auch Schlagworte an: nachlesen, wenn man zurückkommt
+    // Der Öffnen- und Speichern-Dialog (ein eigener Prozess) ändert dieselben Listen: nachlesen, wenn man zurückkommt
     readonly property Connections schlagworte: Connections {
         target: Qt.application
         function onStateChanged() {
-            if (Qt.application.state === Qt.ApplicationActive)
-                Schlagworte.auffrischen()
+            if (Qt.application.state !== Qt.ApplicationActive)
+                return
+            Schlagworte.auffrischen()
+            Favoriten.neuLesen()
+            Suchen.neuLesen()
+            Ansichten.neuLesen()
+            Netzwerk.neuLesen()
         }
     }
 

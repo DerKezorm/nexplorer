@@ -151,7 +151,7 @@ Rectangle {
                 enabled: leiste.gesucht
                 mitText: !leiste.eng
                 icon.source: "image://symbol/bookmark-plus"
-                beschriftung: leiste.gespeichert ? qsTr("Änderungen sichern") : qsTr("Sichern …")
+                beschriftung: leiste.gespeichert ? qsTr("Änderungen speichern") : qsTr("Speichern …")
                 onClicked: {
                     const g = leiste.gespeichert
                     if (g)

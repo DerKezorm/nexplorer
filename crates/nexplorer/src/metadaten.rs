@@ -38,7 +38,7 @@ pub mod qobject {
 pub struct MetadatenRust;
 
 fn fehler(r: std::io::Result<()>) -> QString {
-    r.err().map_or_else(QString::default, |e| QString::from(e.to_string().as_str()))
+    r.err().map_or_else(QString::default, |e| QString::from(nex_core::dateiop::fehlertext(&e).as_str()))
 }
 
 impl qobject::Metadaten {

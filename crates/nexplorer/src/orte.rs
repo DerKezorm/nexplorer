@@ -62,6 +62,9 @@ pub mod qobject {
         /// Liest die Ordnersymbole neu (nach „Symbol ändern“); meldet sich nur, wenn sich eines geändert hat
         #[qinvokable]
         fn auffrischen(self: Pin<&mut Favoriten>);
+        /// Liest die Reihe neu, falls der Öffnen- und Speichern-Dialog oder ein anderes nexplorer sie geändert hat
+        #[qinvokable]
+        fn neu_lesen(self: Pin<&mut Favoriten>);
     }
 }
 
@@ -121,7 +124,16 @@ fn speicherort() -> Option<PathBuf> {
 
 /// Die Reihe aus der Datei; fehlt sie oder ist sie kaputt, ist sie leer (dann gelten die Standardorte)
 fn laden(datei: &Path) -> Vec<Gemerkt> {
-    let Some(liste) = einstellungen::liste(datei) else { return Vec::new() };
+    gelesen(datei).unwrap_or_default()
+}
+
+/// `None`: Sie ist beschädigt. Fehlt sie, gilt die übliche Reihe (leer), denn so setzt [`qobject::Favoriten::zuruecksetzen`]
+/// sie zurück.
+fn gelesen(datei: &Path) -> Option<Vec<Gemerkt>> {
+    if !datei.exists() {
+        return Some(Vec::new());
+    }
+    let liste = einstellungen::liste(datei)?;
     let mut reihe: Vec<Gemerkt> = Vec::new();
     for w in &liste {
         let Some(pfad) = w.get("pfad").and_then(Value::as_str).filter(|p| p.starts_with('/') || *p == "trash:/") else {
@@ -139,7 +151,7 @@ fn laden(datei: &Path) -> Vec<Gemerkt> {
             farbe: text("farbe"),
         });
     }
-    reihe
+    Some(reihe)
 }
 
 fn sichern(datei: &Path, reihe: &[Gemerkt]) {
@@ -242,8 +254,16 @@ impl qobject::Favoriten {
         self.json(false)
     }
 
-    /// Ändert die vollständige Reihe und speichert sie
+    pub fn neu_lesen(mut self: Pin<&mut Self>) {
+        let Some(neu) = speicherort().and_then(|d| gelesen(&d)).filter(|n| *n != self.reihe) else { return };
+        self.as_mut().rust_mut().reihe = neu;
+        let stand = self.stand + 1;
+        self.as_mut().set_stand(stand);
+    }
+
+    /// Ändert die vollständige Reihe, wie sie jetzt in der Datei steht, und speichert sie
     fn aendern(mut self: Pin<&mut Self>, tun: impl FnOnce(&mut Vec<Gemerkt>)) {
+        self.as_mut().neu_lesen();
         let mut reihe = favoriten::vervollstaendigen(&self.reihe, &nex_core::orte::standard());
         tun(&mut reihe);
         if let Some(datei) = speicherort() {

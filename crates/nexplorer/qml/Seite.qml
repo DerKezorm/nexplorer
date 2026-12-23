@@ -793,6 +793,15 @@ FocusScope {
                 onMeldung: text => seite.meldung(text)
                 onGescheitert: text => seite.gescheitert(text)
                 onWechseln: seite.wechseln()
+                onSucheVerlassen: if (seite.regelnZeigen) seite.regelnBeenden()
+                onFilterAufheben: {
+                    if (seite.filterOffen) {
+                        seite.filterUmschalten()
+                    } else {
+                        ordnermodell.filtern("")
+                        liste.forceActiveFocus()
+                    }
+                }
                 onNeuerTab: pfad => seite.neuerTab(pfad)
                 onVergleichen: seite.vergleichen()
                 onStatistikZeigen: pfad => seite.statistikZeigen(pfad)

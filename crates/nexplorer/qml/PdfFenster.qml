@@ -39,8 +39,12 @@ QQC2.ApplicationWindow {
 
     readonly property bool geaendert: stand.length > 0 && kurz(stand) !== gesichert
     readonly property var gewaehlte: stand.filter(s => auswahl[s.id])
-    readonly property bool bereit: stand.length > 0 && !speichert
-    readonly property bool signiert: original !== "" && quellen.length > 0 && quellen[0].signiert
+    // Welche Quelle das Original ist: nicht immer die erste, wenn es ein Passwort braucht. -1: (noch) nicht offen, dann
+    // stehen seine Seiten nicht hier, und Speichern überschriebe es ohne sie.
+    readonly property int originalquelle: original === "" ? -1 : quellen.findIndex(q => q.pfad === original)
+    readonly property bool ohneOriginal: original !== "" && originalquelle < 0
+    readonly property bool bereit: stand.length > 0 && !speichert && !ohneOriginal
+    readonly property bool signiert: originalquelle >= 0 && quellen[originalquelle].signiert
 
     width: Kirigami.Units.gridUnit * 54
     height: Kirigami.Units.gridUnit * 42
@@ -82,6 +86,10 @@ QQC2.ApplicationWindow {
     property var auftraege: ({})
     property int auftragsnummer: 0
     function einfuegen(dateien, stelle, passwort) {
+        if (ohneOriginal && dateien.indexOf(original) < 0) {
+            sagen(qsTr("Erst muss „%1“ selbst offen sein, dann lassen sich Seiten einfügen.").arg(name(original)), true)
+            return
+        }
         auftragsnummer++
         auftraege[auftragsnummer] = stelle
         laden++
@@ -285,8 +293,8 @@ QQC2.ApplicationWindow {
             }
             return nummern[i]
         }
-        if (erbt)
-            dazu(0)
+        if (erbt && originalquelle >= 0)
+            dazu(originalquelle)
         return JSON.stringify({ quellen: q, seiten: seiten.map(e => [dazu(e.q), e.s + 1, e.d]), erbt: erbt })
     }
     function dateiname(text) {
@@ -344,7 +352,7 @@ QQC2.ApplicationWindow {
             return
         }
         // Weiter mit der Datei, wie sie jetzt auf der Platte steht
-        const passwort = original && quellen.length ? quellen[0].passwort : ""
+        const passwort = originalquelle >= 0 ? quellen[originalquelle].passwort : ""
         gesichert = kurz(stand)
         if (danachSchliessen) {
             close()

@@ -144,7 +144,7 @@ Dialogfenster {
 
     customFooterActions: [
         Kirigami.Action {
-            text: qsTr("Sichern")
+            text: qsTr("Speichern")
             icon.source: "image://symbol/check"
             enabled: dialog.text !== "" && dialog.fehler === ""
             onTriggered: dialog.fertig()

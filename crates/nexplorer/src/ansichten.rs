@@ -42,6 +42,9 @@ pub mod qobject {
         /// Kein Ordner hat mehr eine eigene
         #[qinvokable]
         fn alle_vergessen(self: Pin<&mut Ansichten>);
+        /// Liest, was der Öffnen- und Speichern-Dialog oder ein anderes nexplorer inzwischen gemerkt hat
+        #[qinvokable]
+        fn neu_lesen(self: Pin<&mut Ansichten>);
     }
 }
 
@@ -52,8 +55,13 @@ fn speicherort() -> Option<PathBuf> {
     nex_core::netz::speicherort().and_then(|p| p.parent().map(|o| o.join("ansichten.json")))
 }
 
+/// `None`: Es gibt sie nicht, oder sie ist beschädigt
+fn gelesen(datei: &Path) -> Option<BTreeMap<String, Value>> {
+    Some(einstellungen::objekt(datei)?.into_iter().filter(|(_, v)| v.is_object()).collect())
+}
+
 fn laden(datei: &Path) -> BTreeMap<String, Value> {
-    einstellungen::objekt(datei).unwrap_or_default().into_iter().filter(|(_, v)| v.is_object()).collect()
+    gelesen(datei).unwrap_or_default()
 }
 
 fn sichern(datei: &Path, alle: &BTreeMap<String, Value>) {
@@ -98,7 +106,16 @@ impl Default for AnsichtenRust {
 }
 
 impl qobject::Ansichten {
+    pub fn neu_lesen(mut self: Pin<&mut Self>) {
+        let Some(neu) = speicherort().and_then(|d| gelesen(&d)).filter(|n| *n != self.alle) else { return };
+        let n = neu.len() as i32;
+        self.as_mut().rust_mut().alle = neu;
+        self.set_anzahl(n);
+    }
+
+    /// Ändert nur, was `tun` ändert: Der Dialog und das Hauptprogramm sind zwei Prozesse mit derselben Datei
     fn aendern(mut self: Pin<&mut Self>, tun: impl FnOnce(&mut BTreeMap<String, Value>)) {
+        self.as_mut().neu_lesen();
         tun(&mut self.as_mut().rust_mut().alle);
         kuerzen(&mut self.as_mut().rust_mut().alle);
         if let Some(datei) = speicherort() {
@@ -123,8 +140,9 @@ impl qobject::Ansichten {
         });
     }
 
-    pub fn vergessen(self: Pin<&mut Self>, ordner: &QString) {
+    pub fn vergessen(mut self: Pin<&mut Self>, ordner: &QString) {
         let ordner = ordner.to_string();
+        self.as_mut().neu_lesen();
         if !self.alle.contains_key(&ordner) {
             return;
         }
@@ -151,6 +169,7 @@ mod tests {
         alle.insert("trash:/".to_string(), serde_json::json!({ "spalte": 2, "absteigend": true }));
         sichern(&datei, &alle);
         assert_eq!(laden(&datei), alle);
+        assert!(gelesen(&t.path().join("fehlt.json")).is_none());
         // Kaputtes und Unbrauchbares fallen weg
         std::fs::write(&datei, r#"{"/a":{"symbole":false},"/b":3}"#).unwrap();
         assert_eq!(laden(&datei).len(), 1);

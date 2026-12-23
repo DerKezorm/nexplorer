@@ -96,7 +96,7 @@ impl Umgebung {
             zuordnungen,
             mime: daten.iter().map(|d| d.join("mime")).collect(),
             desktop,
-            sprache: std::env::var("LC_MESSAGES").or_else(|_| std::env::var("LANG")).unwrap_or_default(),
+            sprache: crate::sprache::locale(),
         }
     }
 }
@@ -373,14 +373,9 @@ pub fn fuer_alle(mimes: &[String], u: &Umgebung) -> Vec<(Programm, bool)> {
 /// Macht `kennung` zum Standard für `mime` in der ersten `mimeapps.list` (~/.config), ohne den Rest anzufassen
 pub fn als_standard(mime: &str, kennung: &str, u: &Umgebung) -> io::Result<()> {
     let datei = u.zuordnungen.first().ok_or_else(|| io::Error::other(t!("kein Ort für mimeapps.list")))?;
-    let alt = fs::read_to_string(datei).unwrap_or_default();
+    let alt = crate::konfigdatei::text_lesen(datei)?.unwrap_or_default();
     let neu = setzen(&setzen(&alt, "Default Applications", mime, kennung, false), "Added Associations", mime, kennung, true);
-    if let Some(o) = datei.parent() {
-        fs::create_dir_all(o)?;
-    }
-    let tmp = datei.with_extension("list.nexplorer");
-    fs::write(&tmp, neu)?;
-    fs::rename(&tmp, datei)
+    crate::konfigdatei::text_schreiben(datei, &neu)
 }
 
 /// Setzt in `abschnitt_name` den Eintrag `mime=`: nur `kennung` oder (`vorn`) `kennung` vor den bisherigen
@@ -692,6 +687,14 @@ mod tests {
         assert_eq!(namen("text/x-rust"), ["Okular*", "Zett", "Hex"]);
 
         // Als Standard setzen schreibt nur diesen einen Eintrag um und lässt den Rest stehen
+        // Ein Byte, das kein Text ist: Die Datei bleibt, wie sie ist, statt bis auf den neuen Eintrag leer zu werden
+        let datei = u.zuordnungen.first().unwrap().clone();
+        let vorher = fs::read(&datei).ok();
+        fs::create_dir_all(datei.parent().unwrap()).unwrap();
+        fs::write(&datei, b"[Default Applications]\ntext/plain=\xe4.desktop\n").unwrap();
+        assert!(als_standard("text/x-rust", "hex.desktop", &u).is_err());
+        assert!(fs::read(&datei).unwrap().ends_with(b"\xe4.desktop\n"));
+        fs::write(&datei, vorher.unwrap_or_default()).unwrap();
         als_standard("text/x-rust", "hex.desktop", &u).unwrap();
         assert_eq!(namen("text/x-rust")[0], "Hex*");
         let text = fs::read_to_string(d.join("konfig/mimeapps.list")).unwrap();

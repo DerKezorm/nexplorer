@@ -214,6 +214,10 @@ QQC2.Popup {
 
     readonly property string art: fehlschlag && (inhalt.art === "bild" || inhalt.art === "pdf") ? "sonst" : inhalt.art
 
+    // In kleinen Fenstern bleiben von den Knöpfen nur die Symbole; der Name und das × gehen vor
+    readonly property bool schmal: width < Kirigami.Units.gridUnit * 47
+    readonly property bool sehrSchmal: width < Kirigami.Units.gridUnit * 37
+
     parent: QQC2.Overlay.overlay
     anchors.centerIn: parent
     width: parent ? Math.round(parent.width * 0.86) : 0
@@ -279,6 +283,15 @@ QQC2.Popup {
             case Qt.Key_Down:
                 blick.blaettern(1)
                 break
+            // Rollen, wo es etwas zu rollen gibt (Text, Tabelle, PDF)
+            case Qt.Key_PageUp:
+            case Qt.Key_PageDown:
+            case Qt.Key_Home:
+            case Qt.Key_End:
+                if (!ansichtLader.item || !ansichtLader.item.rollen)
+                    return
+                ansichtLader.item.rollen(ereignis.key)
+                break
             case Qt.Key_Return:
             case Qt.Key_Enter:
                 oeffnen.trigger()
@@ -324,6 +337,14 @@ QQC2.Popup {
             }
         }
 
+        // Neue Stelle einer rollenden Fläche nach Bild auf/ab, Pos1 oder Ende
+        function rollstelle(flaeche, taste) {
+            const oben = flaeche.originY, unten = Math.max(oben, oben + flaeche.contentHeight - flaeche.height)
+            const seite = flaeche.height * 0.9
+            flaeche.contentY = taste === Qt.Key_Home ? oben : taste === Qt.Key_End ? unten
+                : Math.max(oben, Math.min(unten, flaeche.contentY + (taste === Qt.Key_PageUp ? -seite : seite)))
+        }
+
         // Kopfzeile: Name, Stelle im Ordner, Öffnen, Schließen
         QQC2.ToolBar {
             Layout.fillWidth: true
@@ -340,6 +361,7 @@ QQC2.Popup {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: Kirigami.Units.gridUnit * 4
                     text: blick.name
                     textFormat: Text.PlainText
                     font.bold: true
@@ -347,21 +369,23 @@ QQC2.Popup {
                 }
                 QQC2.Label {
                     opacity: 0.7
-                    visible: blick.fotozeichen !== ""
+                    visible: blick.fotozeichen !== "" && !blick.schmal
                     text: qsTr("1 Datei|%Ln Dateien", "", blick.fotodateien)
                 }
                 Fotozeichen {
+                    visible: !blick.sehrSchmal
                     zeichen: blick.fotozeichen
                     Layout.rightMargin: Kirigami.Units.largeSpacing
                 }
                 QQC2.Label {
                     opacity: 0.7
+                    visible: !blick.sehrSchmal
                     text: qsTr("%1 von %2").arg(blick.zeile + 1).arg(blick.liste.ansicht.count)
                 }
                 Sterne {
                     Layout.leftMargin: Kirigami.Units.largeSpacing
                     Layout.rightMargin: Kirigami.Units.smallSpacing
-                    visible: blick.sortierbar
+                    visible: blick.sortierbar && !blick.sehrSchmal
                     wert: blick.sterne
                     groesse: Kirigami.Units.iconSizes.small
                     onGewaehlt: wert => blick.bewerten(wert)
@@ -375,7 +399,7 @@ QQC2.Popup {
                     icon.source: blick.markiert ? "image://symbol/bookmark-check" : "image://symbol/bookmark"
                     beschriftung: blick.markiert ? qsTr("Vorgemerkt") : qsTr("Vormerken")
                     kuerzel: "M"
-                    mitText: true
+                    mitText: !blick.schmal
                     checked: blick.markiert
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.vormerken()
@@ -416,7 +440,7 @@ QQC2.Popup {
                 }
                 Symbolknopf {
                     action: oeffnen
-                    mitText: true
+                    mitText: !blick.schmal
                     focusPolicy: Qt.NoFocus
                 }
                 Symbolknopf {
@@ -430,6 +454,7 @@ QQC2.Popup {
         }
 
         Loader {
+            id: ansichtLader
             clip: true
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -476,6 +501,7 @@ QQC2.Popup {
                 QQC2.Label {
                     Layout.leftMargin: Kirigami.Units.smallSpacing
                     Layout.fillWidth: true
+                    elide: Text.ElideRight
                     readonly property string fotos: blick.fotozahl(blick.vorgemerkt)
                     text: fotos === "" ? qsTr("1 vorgemerkt|%Ln vorgemerkt", "", blick.vorgemerkt.length)
                         : qsTr("1 vorgemerkt (%1)|%Ln vorgemerkt (%1)", "", blick.vorgemerkt.length).arg(fotos)
@@ -484,14 +510,14 @@ QQC2.Popup {
                 Symbolknopf {
                     icon.source: "image://symbol/folder-output"
                     beschriftung: qsTr("Kopieren nach …")
-                    mitText: true
+                    mitText: !blick.schmal
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.mitVorgemerkten(() => blick.liste.nachOrt(false))
                 }
                 Symbolknopf {
                     icon.source: "image://symbol/folder-symlink"
                     beschriftung: qsTr("Verschieben nach …")
-                    mitText: true
+                    mitText: !blick.schmal
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.mitVorgemerkten(() => blick.liste.nachOrt(true))
                 }
@@ -499,7 +525,7 @@ QQC2.Popup {
                     icon.source: "image://symbol/trash-2"
                     beschriftung: blick.liste.modell.netz === true ? qsTr("Endgültig löschen …")
                                                                          : qsTr("In den Papierkorb")
-                    mitText: true
+                    mitText: !blick.schmal
                     focusPolicy: Qt.NoFocus
                     onClicked: blick.mitVorgemerkten(() => blick.liste.wegwerfen())
                 }
@@ -584,6 +610,13 @@ QQC2.Popup {
         PdfMultiPageView {
             id: pdf
             clip: true
+            function rollen(taste) {
+                const letzte = dokument.pageCount - 1
+                const z = taste === Qt.Key_Home ? 0 : taste === Qt.Key_End ? letzte
+                        : Math.max(0, Math.min(letzte, currentPage + (taste === Qt.Key_PageUp ? -1 : 1)))
+                if (letzte >= 0 && z !== currentPage)
+                    goToPage(z)
+            }
             document: PdfDocument {
                 id: dokument
                 // Der Anhang, weil Qt sich Seitenbilder unter der Adresse merkt: Sonst sähe man eine geänderte PDF noch alt
@@ -706,7 +739,9 @@ QQC2.Popup {
         id: textAnsicht
         ColumnLayout {
             spacing: 0
+            function rollen(taste) { blick.contentItem.rollstelle(textRahmen.contentItem, taste) }
             QQC2.ScrollView {
+                id: textRahmen
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 QQC2.TextArea {
@@ -771,6 +806,7 @@ QQC2.Popup {
         id: tabellenAnsicht
         ColumnLayout {
             id: tabelle
+            function rollen(taste) { blick.contentItem.rollstelle(zeilenListe, taste) }
             readonly property var daten: {
                 try {
                     return JSON.parse(inhalt.inhalt)

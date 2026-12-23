@@ -16,7 +16,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -645,7 +645,11 @@ fn alles_senden(
 }
 
 /// Schlüssel in den Schlüsselbund, Adresse und Konto in die Datei. `recht`: write, upload (API-Schlüssel) oder geraet
+/// Trennen und gleich wieder verbinden: Das Vergessen des alten Schlüssels darf den neuen nicht treffen
+static SCHLUESSELBUND: Mutex<()> = Mutex::new(());
+
 fn merken(adresse: &str, konto: &str, recht: &str, schluessel_text: &str) -> Result<(), String> {
+    let _bund = SCHLUESSELBUND.lock().unwrap_or_else(|e| e.into_inner());
     // Erst den alten Schlüssel weg, falls die Adresse wechselt
     if let Some(alt) = zugang_lesen()["adresse"].as_str() {
         schluessel::vergessen(&schluessel_name(alt));
@@ -760,21 +764,28 @@ impl qobject::Nextrans {
     }
 
     pub fn trennen(mut self: Pin<&mut Self>) {
-        let adresse = self.adresse().to_string();
-        // Ein Geräteschlüssel meldet sich in nextrans selbst ab, damit er nicht in der Geräteliste stehen bleibt
-        if zugang_lesen()["recht"].as_str() == Some("geraet") {
-            if let Some((server, schluessel)) = zugang() {
-                thread::spawn(move || {
+        let zugang = zugang_lesen();
+        let server = zugang["adresse"].as_str().map_or_else(|| self.adresse().to_string(), str::to_string);
+        let geraet = zugang["recht"].as_str() == Some("geraet");
+        if !server.is_empty() {
+            // Der Schlüsselbund kann lange auf sein Passwort warten
+            thread::spawn(move || {
+                let schluessel = {
+                    let _bund = SCHLUESSELBUND.lock().unwrap_or_else(|e| e.into_inner());
+                    let name = schluessel_name(&server);
+                    let alt = if geraet { schluessel::holen(&name) } else { None };
+                    schluessel::vergessen(&name);
+                    alt
+                };
+                // Ein Geräteschlüssel meldet sich in nextrans selbst ab, damit er nicht in der Geräteliste stehen bleibt
+                if let Some(schluessel) = schluessel {
                     let _ = agent()
                         .delete(format!("{server}/api/app/1/device"))
-                        .header("Authorization", format!("Bearer {schluessel}"))
+                        .header("Authorization", format!("Bearer {}", schluessel.trim()))
                         .header("X-Nex-App", nex_app())
                         .call();
-                    schluessel::vergessen(&schluessel_name(&server));
-                });
-            }
-        } else if !adresse.is_empty() {
-            schluessel::vergessen(&schluessel_name(&adresse));
+                }
+            });
         }
         if let Some(d) = speicherort() {
             let _ = std::fs::remove_file(d);

@@ -40,7 +40,7 @@ QQC2.ApplicationWindow {
     function zeit(ms) {
         const tag = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
         const d = new Date(ms), her = Math.round((tag(new Date()) - tag(d)) / 86400000)
-        const uhr = Qt.locale().toString(d, "HH:mm")
+        const uhr = d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
         return her === 0 ? qsTr("Heute, %1").arg(uhr) : her === 1 ? qsTr("Gestern, %1").arg(uhr)
             : Qt.locale().toString(d, qsTr("ddd, d. MMMM yyyy")) + ", " + uhr
     }

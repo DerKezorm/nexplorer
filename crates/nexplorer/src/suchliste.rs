@@ -75,6 +75,9 @@ pub mod qobject {
         /// Verschiebt eine Suche an eine andere Stelle der Liste
         #[qinvokable]
         fn verschieben(self: Pin<&mut Suchen>, name: &QString, stelle: i32);
+        /// Liest die Liste neu, falls der Öffnen- und Speichern-Dialog oder ein anderes nexplorer sie geändert hat
+        #[qinvokable]
+        fn neu_lesen(self: Pin<&mut Suchen>);
         /// Die Ordner für die Texterkennung (JSON-Liste von Pfaden); leer hält sie an
         #[qinvokable]
         fn texterkennung_einstellen(self: &Suchen, ordner: &QString);
@@ -113,9 +116,14 @@ fn speicherort() -> Option<PathBuf> {
 }
 
 fn laden(datei: &Path) -> Vec<Suche> {
-    let Some(liste) = einstellungen::liste(datei) else { return Vec::new() };
+    gelesen(datei).unwrap_or_default()
+}
+
+/// `None`: Es gibt sie nicht, oder sie ist beschädigt
+fn gelesen(datei: &Path) -> Option<Vec<Suche>> {
+    let liste = einstellungen::liste(datei)?;
     let feld = |w: &Value, k: &str| w.get(k).and_then(Value::as_str).map(|s| s.trim().to_string());
-    liste
+    let suchen = liste
         .iter()
         .filter_map(|w| {
             let name = feld(w, "name").filter(|n| !n.is_empty())?;
@@ -125,7 +133,8 @@ fn laden(datei: &Path) -> Vec<Suche> {
             let farbe = feld(w, "farbe").filter(|f| farbe_gueltig(f)).unwrap_or_else(|| FARBE.into());
             Some(Suche { name, text, ordner, symbol, farbe })
         })
-        .collect()
+        .collect();
+    Some(suchen)
 }
 
 fn sichern(datei: &Path, liste: &[Suche]) {
@@ -170,6 +179,13 @@ impl qobject::Suchen {
     pub fn liste(&self) -> QString {
         let werte: Vec<Value> = self.liste.iter().map(Suche::json).collect();
         QString::from(Value::Array(werte).to_string().as_str())
+    }
+
+    pub fn neu_lesen(mut self: Pin<&mut Self>) {
+        let Some(neu) = speicherort().and_then(|d| gelesen(&d)).filter(|n| *n != self.liste) else { return };
+        self.as_mut().rust_mut().liste = neu;
+        let stand = self.stand + 1;
+        self.as_mut().set_stand(stand);
     }
 
     pub fn anzeige(&self, text: &QString) -> QString {
@@ -226,6 +242,7 @@ impl qobject::Suchen {
         symbol: &QString,
         farbe: &QString,
     ) -> QString {
+        self.as_mut().neu_lesen();
         let name = name.to_string().trim().to_string();
         if let Some(f) = pruefen(&self.liste, &name, "") {
             return QString::from(f);
@@ -250,6 +267,7 @@ impl qobject::Suchen {
         symbol: &QString,
         farbe: &QString,
     ) -> QString {
+        self.as_mut().neu_lesen();
         let alt = alt.to_string();
         let Some(i) = self.stelle(&alt) else { return QString::default() };
         let name = name.to_string().trim().to_string();
@@ -274,12 +292,14 @@ impl qobject::Suchen {
     }
 
     pub fn entfernen(mut self: Pin<&mut Self>, name: &QString) {
+        self.as_mut().neu_lesen();
         let Some(i) = self.stelle(&name.to_string()) else { return };
         self.as_mut().rust_mut().liste.remove(i);
         self.geaendert();
     }
 
     pub fn verschieben(mut self: Pin<&mut Self>, name: &QString, stelle: i32) {
+        self.as_mut().neu_lesen();
         let Some(i) = self.stelle(&name.to_string()) else { return };
         let mut r = self.as_mut().rust_mut();
         let s = r.liste.remove(i);

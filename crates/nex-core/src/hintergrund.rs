@@ -81,7 +81,7 @@ pub fn setzen(bild: &Path, wo: Wo) -> Result<(), String> {
             .args(&b[1..])
             .stdin(Stdio::null())
             .output()
-            .map_err(|e| tf!("{} ließ sich nicht starten: {e}", b[0], e))?;
+            .map_err(|e| tf!("{} ließ sich nicht starten: {e}", b[0], crate::dateiop::fehlertext(&e)))?;
         if !aus.status.success() {
             let text = String::from_utf8_lossy(&aus.stderr);
             return Err(tf!("Das Hintergrundbild ließ sich nicht setzen: {}", text.trim()));

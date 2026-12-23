@@ -12,6 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::konfigdatei::{text_lesen, text_schreiben};
 use crate::{t, tf};
 
 /// Der Schlüssel für den Dialog in `[preferred]`
@@ -195,15 +196,10 @@ pub fn kde_wartet() -> bool {
 /// Legt die Datei für Programme von KDE an oder nimmt sie weg. Eine Datei, in der mehr steht, bleibt.
 fn umgebung_setzen(ein: bool) -> Result<(), String> {
     let datei = umgebung_datei();
-    let fehler = |e: std::io::Error| tf!("{} ließ sich nicht schreiben: {e}", datei.display(), e);
-    let text = std::fs::read_to_string(&datei).ok();
+    let fehler = |e: std::io::Error| tf!("{} ließ sich nicht schreiben: {e}", datei.display(), crate::dateiop::fehlertext(&e));
+    let text = text_lesen(&datei).map_err(fehler)?;
     match (ein, text) {
-        (true, None) => {
-            if let Some(o) = datei.parent() {
-                std::fs::create_dir_all(o).map_err(fehler)?;
-            }
-            std::fs::write(&datei, UMGEBUNG_TEXT).map_err(fehler)
-        }
+        (true, None) => text_schreiben(&datei, UMGEBUNG_TEXT).map_err(fehler),
         (false, Some(t)) if umgebung_nur_unsere(&t) => std::fs::remove_file(&datei).map_err(fehler),
         _ => Ok(()),
     }
@@ -235,17 +231,14 @@ pub fn umschalten(ein: bool) -> Result<(), String> {
         return Err(t!("nexplorer.portal fehlt; es kommt mit dem Paket von nexplorer.").into());
     }
     let ziel = datei(&eigener_ordner(), &desktops());
-    let text = std::fs::read_to_string(&ziel).ok();
-    let fehler = |e: std::io::Error| tf!("{} ließ sich nicht schreiben: {e}", ziel.display(), e);
+    let fehler = |e: std::io::Error| tf!("{} ließ sich nicht schreiben: {e}", ziel.display(), crate::dateiop::fehlertext(&e));
+    let text = text_lesen(&ziel).map_err(fehler)?;
     if ein {
         let vorlage = grundlage(&systemordner(), &desktops()).and_then(|p| std::fs::read_to_string(p).ok());
-        if let Some(o) = ziel.parent() {
-            std::fs::create_dir_all(o).map_err(fehler)?;
-        }
-        std::fs::write(&ziel, einschalten(text.as_deref(), vorlage.as_deref())).map_err(fehler)?;
+        text_schreiben(&ziel, &einschalten(text.as_deref(), vorlage.as_deref())).map_err(fehler)?;
     } else if let Some(t) = text {
         match ausschalten(&t) {
-            Some(neu) if neu != t => std::fs::write(&ziel, neu).map_err(fehler)?,
+            Some(neu) if neu != t => text_schreiben(&ziel, &neu).map_err(fehler)?,
             Some(_) => {}
             None => std::fs::remove_file(&ziel).map_err(fehler)?,
         }

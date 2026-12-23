@@ -203,7 +203,7 @@ Rectangle {
     function geraetPlatz(g) {
         if (g.apfel)
             return g.ort ? qsTr("Verbunden") : g.apfel === g.name ? qsTr("Zum Verbinden anklicken") : g.apfel
-        const groesse = x => Qt.locale().formattedDataSize(x, x >= 1e11 ? 0 : 1)
+        const groesse = x => Qt.locale().formattedDataSize(x, x >= 1e11 && x < 1099511627776 ? 0 : 1)
         if (g.ort && g.gesamt > 0)
             return qsTr("%1 frei von %2").arg(groesse(g.frei)).arg(groesse(g.gesamt))
         return (g.ort ? "%1" : g.verschlossen ? qsTr("%1, gesperrt") : qsTr("%1, nicht eingehängt"))
@@ -268,6 +268,45 @@ Rectangle {
 
         ListView {
             id: ortListe
+            // Mit der Tabulatortaste: Pfeile wählen, Eingabe öffnet, Esc führt zur Liste zurück
+            activeFocusOnTab: true
+            keyNavigationEnabled: false
+            Accessible.role: Accessible.List
+            Accessible.name: qsTr("Orte")
+            property int gemerkt: 0
+            // Eingeklappte Bereiche haben Zeilen ohne Höhe
+            function gehe(von, schritt) {
+                for (let i = von; i >= 0 && i < count; i += schritt) {
+                    const z = model[i]
+                    if (z.platzhalter !== true && fenster.einstellungen.zugeklappt.indexOf(z.gruppe) < 0) {
+                        currentIndex = gemerkt = i
+                        positionViewAtIndex(i, ListView.Contain)
+                        return true
+                    }
+                }
+                return false
+            }
+            onActiveFocusChanged: if (activeFocus && !gehe(Math.min(gemerkt, count - 1), 1)) gehe(count - 1, -1)
+            onModelChanged: if (activeFocus) Qt.callLater(() => gehe(Math.min(gemerkt, count - 1), -1))
+            // Esc gilt erst der Leiste, nicht dem Dialog drumherum (Dateidialog.qml, Tastenkürzel gehen sonst vor)
+            Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape
+            Keys.onPressed: e => {
+                switch (e.key) {
+                case Qt.Key_Down: gehe(currentIndex + 1, 1); break
+                case Qt.Key_Up: gehe(currentIndex - 1, -1); break
+                case Qt.Key_Home: gehe(0, 1); break
+                case Qt.Key_End: gehe(count - 1, -1); break
+                case Qt.Key_Escape: fenster.seite.fokus(); break
+                case Qt.Key_Return:
+                case Qt.Key_Enter:
+                case Qt.Key_Space:
+                    if (currentItem)
+                        currentItem.clicked()
+                    break
+                default: return
+                }
+                e.accepted = true
+            }
             // Favoriten, Zuletzt verwendet, Geräte und Wechselmedien, dann die Netzlaufwerke samt „hinzufügen“, die
             // gespeicherten Suchen und die Schlagworte
             model: {
@@ -484,6 +523,8 @@ Rectangle {
                 bottomPadding: Kirigami.Units.smallSpacing + 2
                 background: Rectangle {
                     radius: Kirigami.Units.cornerRadius * 2
+                    border.width: ort.ListView.isCurrentItem && ortListe.activeFocus ? 2 : 0
+                    border.color: Kirigami.Theme.highlightColor
                     color: favAblage.hinein || markenAblage.containsDrag || schubladenAblage.containsDrag
                            ? Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
                          : ort.drin ? Qt.alpha(Kirigami.Theme.highlightColor, ort.down ? 0.45 : 0.32)

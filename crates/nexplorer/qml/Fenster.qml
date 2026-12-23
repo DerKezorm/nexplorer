@@ -2998,7 +2998,7 @@ QQC2.ApplicationWindow {
                                     Layout.fillWidth: true
                                     wrapMode: Text.Wrap
                                     textFormat: TextEdit.PlainText
-                                    text: Qt.locale().toString(modelData.zeit, "HH:mm") + "  " + modelData.text
+                                    text: modelData.zeit.toLocaleTimeString(Qt.locale(), Locale.ShortFormat) + "  " + modelData.text
                                 }
                             }
                         }

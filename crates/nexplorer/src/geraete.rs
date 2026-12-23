@@ -261,7 +261,7 @@ impl qobject::Geraete {
     pub fn partitionieren(&self, platte: &QString) -> QString {
         match geraete::partitionen_bearbeiten(&platte.to_string()) {
             Ok(()) => QString::default(),
-            Err(e) => QString::from(e.to_string().as_str()),
+            Err(e) => QString::from(nex_core::dateiop::fehlertext(&e).as_str()),
         }
     }
 

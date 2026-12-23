@@ -68,7 +68,7 @@ fn fehlertext(pfad: &Path, e: &std::io::Error) -> String {
     match e.kind() {
         std::io::ErrorKind::PermissionDenied => tf!("Keine Berechtigung, „{}“ zu lesen.", name(pfad)),
         std::io::ErrorKind::NotFound => tf!("„{}“ gibt es nicht mehr.", name(pfad)),
-        _ => tf!("„{}“ ließ sich nicht lesen: {e}", name(pfad), e),
+        _ => tf!("„{}“ ließ sich nicht lesen: {e}", name(pfad), crate::dateiop::fehlertext(e)),
     }
 }
 
@@ -282,6 +282,8 @@ pub enum Stand {
     Anders,
     NurLinks,
     NurRechts,
+    /// Auf einer Seite nicht zu lesen (keine Berechtigung, defekt)
+    Unlesbar,
 }
 
 /// Ein Eintrag des Ordnervergleichs, `pfad` relativ zu beiden Ordnern
@@ -292,11 +294,13 @@ pub struct Eintrag {
     pub stand: Stand,
     pub groesse: (Option<u64>, Option<u64>),
     pub geaendert: (Option<SystemTime>, Option<SystemTime>),
+    /// Links, rechts: eine Verknüpfung
+    pub verknuepft: (bool, bool),
 }
 
 /// Zwei Ordner samt allem darin. `melden` bekommt die Zahl der bisher verglichenen Einträge. Ein Ordner, den es auf
 /// beiden Seiten gibt, ist gleich, wenn alles darin gleich ist; was nur auf einer Seite liegt, steht als ein Eintrag da
-/// (sein Inhalt nicht einzeln).
+/// (sein Inhalt nicht einzeln). Was sich nicht lesen lässt, ist [`Stand::Unlesbar`] und hält den Rest nicht auf.
 pub fn ordner(
     links: &Path,
     rechts: &Path,
@@ -343,6 +347,7 @@ fn ordner_rein(
         let zeit = |m: &Option<fs::Metadata>| m.as_ref().and_then(|m| m.modified().ok());
         let groesse = |m: &Option<fs::Metadata>| m.as_ref().filter(|m| m.is_file()).map(|m| m.len());
         let ist_ordner = |m: &Option<fs::Metadata>| m.as_ref().is_some_and(|m| m.is_dir());
+        let verknuepft = |m: &Option<fs::Metadata>| m.as_ref().is_some_and(|m| m.file_type().is_symlink());
         *gezaehlt += 1;
         if (*gezaehlt).is_multiple_of(64) {
             melden(*gezaehlt);
@@ -360,19 +365,32 @@ fn ordner_rein(
                     stand: Stand::Gleich,
                     groesse: (None, None),
                     geaendert: (zeit(&ml), zeit(&mr)),
+                    verknuepft: (false, false),
                 });
-                let gleich = ordner_rein(&pl, &pr, &r, abbruch, aus, gezaehlt, melden)?;
-                if !gleich {
-                    aus[stelle].stand = Stand::Anders;
-                    alles_gleich = false;
+                match ordner_rein(&pl, &pr, &r, abbruch, aus, gezaehlt, melden) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        aus[stelle].stand = Stand::Anders;
+                        alles_gleich = false;
+                    }
+                    Err(e) if abbruch.load(Ordering::Relaxed) => return Err(e),
+                    Err(_) => {
+                        aus[stelle].stand = Stand::Unlesbar;
+                        alles_gleich = false;
+                    }
                 }
                 continue;
             }
             (Some(a), Some(b)) if a.is_file() && b.is_file() => {
-                if a.len() != b.len() || !bytes_gleich(&pl, &pr, abbruch)?.0 {
+                if a.len() != b.len() {
                     Stand::Anders
                 } else {
-                    Stand::Gleich
+                    match bytes_gleich(&pl, &pr, abbruch) {
+                        Ok((true, _)) => Stand::Gleich,
+                        Ok((false, _)) => Stand::Anders,
+                        Err(e) if abbruch.load(Ordering::Relaxed) => return Err(e),
+                        Err(_) => Stand::Unlesbar,
+                    }
                 }
             }
             (Some(a), Some(b)) if a.file_type().is_symlink() && b.file_type().is_symlink() => {
@@ -394,6 +412,7 @@ fn ordner_rein(
             stand,
             groesse: (groesse(&ml), groesse(&mr)),
             geaendert: (zeit(&ml), zeit(&mr)),
+            verknuepft: (verknuepft(&ml), verknuepft(&mr)),
         });
     }
     Ok(alles_gleich)
@@ -500,5 +519,41 @@ mod tests {
         assert!(v[2].ordner);
         assert!(ordner(&l, &l.join("gleich.txt"), &AtomicBool::new(false), &mut |_| {}).is_err());
         assert!(ordner(&l, &r, &AtomicBool::new(true), &mut |_| {}).is_err());
+    }
+
+    #[test]
+    fn unlesbares_haelt_den_rest_nicht_auf() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let t = tempfile::tempdir().unwrap();
+        let (l, r) = (t.path().join("l"), t.path().join("r"));
+        for s in [&l, &r] {
+            fs::create_dir_all(s.join("zu")).unwrap();
+            for n in ["a", "geheim", "z", "zu/x"] {
+                fs::write(s.join(n), "gleich").unwrap();
+            }
+        }
+        fs::write(l.join("verweis"), "Datei").unwrap();
+        // Die Verknüpfung ist die neuere: Nach der Zeit allein ersetzte sie die Datei
+        let alt = SystemTime::now() - std::time::Duration::from_secs(3600);
+        File::options().write(true).open(l.join("verweis")).unwrap().set_modified(alt).unwrap();
+        symlink("a", r.join("verweis")).unwrap();
+        let sperren = |rechte: (u32, u32)| {
+            fs::set_permissions(l.join("geheim"), fs::Permissions::from_mode(rechte.0)).unwrap();
+            fs::set_permissions(r.join("zu"), fs::Permissions::from_mode(rechte.1)).unwrap();
+        };
+        sperren((0, 0));
+        if File::open(l.join("geheim")).is_ok() {
+            return; // als root ist alles lesbar
+        }
+        let v = ordner(&l, &r, &AtomicBool::new(false), &mut |_| {});
+        sperren((0o644, 0o755));
+        let v = v.unwrap();
+        let kurz: Vec<_> = v.iter().map(|e| (e.pfad.to_str().unwrap(), e.stand, e.verknuepft)).collect();
+        let nein = (false, false);
+        assert_eq!(kurz, [("a", Stand::Gleich, nein), ("geheim", Stand::Unlesbar, nein), ("verweis", Stand::Anders, (false, true)),
+            ("z", Stand::Gleich, nein), ("zu", Stand::Unlesbar, nein)]);
+        use crate::angleichen::vorschlag;
+        assert_eq!([1, 2, 4].map(|i| (vorschlag(&v[i], true), vorschlag(&v[i], false))),
+            [(None, None), (Some(false), Some(false)), (None, None)], "eine Verknüpfung nie von selbst gegen eine Datei tauschen");
     }
 }

@@ -260,6 +260,7 @@ QQC2.ApplicationWindow {
                     if (z.anders) teile.push(qsTr("1 anders|%Ln anders", "", z.anders))
                     if (z.links) teile.push(qsTr("1 nur links|%Ln nur links", "", z.links))
                     if (z.rechts) teile.push(qsTr("1 nur rechts|%Ln nur rechts", "", z.rechts))
+                    if (z.unlesbar) teile.push(qsTr("1 nicht lesbar|%Ln nicht lesbar", "", z.unlesbar))
                     teile.push(qsTr("1 gleich|%Ln gleich", "", z.gleich))
                     return teile.join(" · ")
                 }
@@ -495,9 +496,11 @@ QQC2.ApplicationWindow {
         QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         model: fenster.art !== "ordner" ? [] : fenster.gleicht ? fenster.moeglich : fenster.nurUnterschiede
             ? fenster.daten.eintraege.filter(e => e.stand !== 0) : fenster.daten.eintraege
-        readonly property var standText: [qsTr("Gleich"), qsTr("Anders"), qsTr("Nur links"), qsTr("Nur rechts")]
+        readonly property var standText: [qsTr("Gleich"), qsTr("Anders"), qsTr("Nur links"), qsTr("Nur rechts"),
+                                         qsTr("Nicht lesbar")]
         readonly property var standFarbe: [Kirigami.Theme.disabledTextColor, Kirigami.Theme.neutralTextColor,
-                                           Kirigami.Theme.negativeTextColor, Kirigami.Theme.positiveTextColor]
+                                           Kirigami.Theme.negativeTextColor, Kirigami.Theme.positiveTextColor,
+                                           Kirigami.Theme.negativeTextColor]
 
         header: Rectangle {
             width: ordnerListe.width
@@ -550,7 +553,11 @@ QQC2.ApplicationWindow {
             highlighted: ordnerListe.markiert === index
             onClicked: ordnerListe.markiert = index
             onDoubleClicked: if (oeffenbar) fenster.hinein(vergleich.links + "/" + modelData.pfad, vergleich.rechts + "/" + modelData.pfad)
-            QQC2.ToolTip.text: fenster.gleicht && modelData.stand === 1 && fenster.hin(modelData) === 0
+            QQC2.ToolTip.text: modelData.stand === 4 ? qsTr("Ließ sich nicht lesen und ist deshalb nicht verglichen")
+                               : fenster.gleicht && modelData.vl !== modelData.vr && modelData.stand === 1
+                               ? qsTr("Auf einer Seite eine Verknüpfung, auf der anderen eine Datei. Nur anhaken, wenn du "
+                                   + "das eine durch das andere ersetzen willst")
+                               : fenster.gleicht && modelData.stand === 1 && fenster.hin(modelData) === 0
                                ? qsTr("Verschieden, aber drüben neuer oder gleich alt. Doppelklick zeigt die "
                                    + "Unterschiede")
                                : oeffenbar ? qsTr("Doppelklick zeigt die Unterschiede") : modelData.pfad
@@ -592,14 +599,14 @@ QQC2.ApplicationWindow {
                     font.weight: eintrag.modelData.stand === 0 ? Font.Normal : Font.DemiBold
                 }
                 Repeater {
-                    model: [[eintrag.modelData.gl, eintrag.modelData.zl, eintrag.modelData.stand !== 3],
-                            [eintrag.modelData.gr, eintrag.modelData.zr, eintrag.modelData.stand !== 2]]
+                    model: [[eintrag.modelData.gl, eintrag.modelData.zl, eintrag.modelData.stand !== 3, eintrag.modelData.vl],
+                            [eintrag.modelData.gr, eintrag.modelData.zr, eintrag.modelData.stand !== 2, eintrag.modelData.vr]]
                     delegate: QQC2.Label {
                         required property var modelData
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 13
                         elide: Text.ElideRight
                         opacity: 0.7
-                        text: !modelData[2] ? "—" : [fenster.groesse(modelData[0]), fenster.zeit(modelData[1])].filter(t => t).join(" · ")
+                        text: !modelData[2] ? "—" : [modelData[3] ? qsTr("Verknüpfung") : fenster.groesse(modelData[0]), fenster.zeit(modelData[1])].filter(t => t).join(" · ")
                     }
                 }
             }

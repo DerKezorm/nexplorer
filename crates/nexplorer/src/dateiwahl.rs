@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, UNIX_EPOCH};
@@ -15,10 +16,11 @@ use cxx_qt::Threading;
 use cxx_qt_lib::{QString, QStringList};
 use nex_core::adresse;
 use nex_core::dateiwahl::{self, Art, Auftrag, Eingabe, Ergebnis, Typfilter};
+use nex_core::dateiop::fehlertext;
 use nex_core::dialogordner;
 use nex_core::programme::{self, Umgebung};
 use nex_core::{t, tf};
-use serde_json::json;
+use serde_json::{json, Value};
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -71,21 +73,26 @@ pub mod qobject {
         /// Wie viele Zeichen vorn markiert werden (der Name ohne Endung)
         #[qinvokable]
         fn stamm_laenge(self: &Dateiwahl, name: &QString) -> i32;
-        /// Das Namensfeld: `{"ordner": …}` (dorthin wechseln), `{"datei": …, "gibts": bool}`, `{"fehlt": …}` (den Ordner
-        /// gibt es noch nicht) oder `{"fehler": …}`. Fehlt die Endung des Typs (`filter`), kommt sie dazu; der Name der
-        /// Datei, die schon offen ist (`offen`), bleibt.
+        /// Prüft das Namensfeld in einem Faden, denn ein Ordner im Netz kann hängen. Gibt eine Nummer; `geprueft` bringt mit
+        /// ihr `{"ordner": …}` (dorthin wechseln), `{"datei": …}`, `{"fehlt": …}` (den Ordner gibt es noch nicht) oder
+        /// `{"fehler": …}`. Zur Datei: `schreibbar` und, wenn es sie schon gibt, `angaben` für die Frage vor dem Ersetzen
+        /// (`{"groesse": …, "zeit": ms, "symbol": "Name\nErsatz", "frei": Pfad mit freiem Namen daneben}`). Fehlt die Endung
+        /// des Typs (`filter`), kommt sie dazu; der Name der Datei, die schon offen ist (`offen`), bleibt.
         #[qinvokable]
-        fn eingabe(self: &Dateiwahl, text: &QString, ordner: &QString, filter: &QString, offen: &QString) -> QString;
+        fn pruefen(self: Pin<&mut Dateiwahl>, text: &QString, ordner: &QString, filter: &QString, offen: &QString) -> i32;
+        /// Mehrere speichern (`namen`: JSON-Liste), auch in einem Faden: `{"schreibbar": bool, "da": Namen, die es dort schon
+        /// gibt, "ersetzen": Pfade, "daneben": Pfade mit freien Namen}`
+        #[qinvokable]
+        fn mehrere_pruefen(self: Pin<&mut Dateiwahl>, ordner: &QString, namen: &QString) -> i32;
+        /// Die Antwort zu einer Nummer, als JSON
+        #[qsignal]
+        fn geprueft(self: Pin<&mut Dateiwahl>, nummer: i32, antwort: QString);
         /// Unter welchem Namen gespeichert wird: `name`, notfalls mit der Endung des Typs
         #[qinvokable]
         fn mit_endung(self: &Dateiwahl, name: &QString, filter: &QString, offen: &QString) -> QString;
-        /// Legt einen Ordner an, auch die darüber; leer, sonst was nicht ging
+        /// Legt in einem Faden einen Ordner an, auch die darüber; `geprueft` bringt `{"fehler": …}`, leer: angelegt
         #[qinvokable]
-        fn anlegen(self: &Dateiwahl, ordner: &QString) -> QString;
-        /// Für die Frage vor dem Ersetzen: `{"groesse": …, "zeit": ms, "symbol": "Name\nErsatz", "frei": Pfad mit freiem
-        /// Namen daneben}`
-        #[qinvokable]
-        fn angaben(self: &Dateiwahl, pfad: &QString) -> QString;
+        fn anlegen(self: Pin<&mut Dateiwahl>, ordner: &QString) -> i32;
         /// Von außen in den Dialog gezogen: wohin es geht, `{"ordner": …, "dateien": […]}`; leer: nichts von diesem Rechner
         #[qinvokable]
         fn sprungziel(self: &Dateiwahl, uris: &QStringList) -> QString;
@@ -101,18 +108,9 @@ pub mod qobject {
         /// JSON-Liste mit name, pfad
         #[qsignal]
         fn offene_ordner(self: Pin<&mut Dateiwahl>, liste: QString);
-        /// Darf man in diesen Ordner schreiben?
-        #[qinvokable]
-        fn schreibbar(self: &Dateiwahl, ordner: &QString) -> bool;
         /// Kann eine Datei in diesem Ordner Schlagworte tragen? Im Netz und auf FAT nicht.
         #[qinvokable]
         fn schlagworte_moeglich(self: &Dateiwahl, ordner: &QString) -> bool;
-        /// Mehrere speichern: welche Namen (JSON-Liste) es im Ordner schon gibt, als JSON-Liste
-        #[qinvokable]
-        fn schon_da(self: &Dateiwahl, ordner: &QString, namen: &QString) -> QString;
-        /// Mehrere speichern: wohin jede Datei kommt, als JSON-Liste von Pfaden
-        #[qinvokable]
-        fn ziele(self: &Dateiwahl, ordner: &QString, namen: &QString, ersetzen: bool) -> QString;
         /// Ist nexplorer der Dialog für andere Programme (übers Portal)?
         #[qinvokable]
         fn portal_an(self: &Dateiwahl) -> bool;
@@ -150,6 +148,36 @@ fn filter_aus(json: &QString) -> Option<Typfilter> {
 
 fn erbt(typ: &str, eltern: &str) -> bool {
     crate::ordnermodell::qobject::nex_mime_erbt(&QString::from(typ), &QString::from(eltern))
+}
+
+fn schreibbar(ordner: &Path) -> bool {
+    !nex_core::apfel::geschuetzt(ordner) && dateiwahl::schreibbar(ordner)
+}
+
+fn mit_endung(name: &str, filter: Option<&Typfilter>, offen: &str) -> String {
+    // Nur Ziffern hinter dem Punkt sind ein Datum oder eine Version, auch wenn das System Handbuchseiten so nennt
+    let bekannt = |n: &str| {
+        let endung = n.rsplit('.').next().unwrap_or_default();
+        !endung.chars().all(|c| c.is_ascii_digit()) && qobject::nex_endung_bekannt(&QString::from(n))
+    };
+    match filter {
+        Some(t) if name != offen => dateiwahl::endung_ergaenzen(name.trim(), t, &erbt, &bekannt),
+        _ => name.to_string(),
+    }
+}
+
+/// Für die Frage vor dem Ersetzen
+fn angaben(pfad: &Path) -> Value {
+    let m = pfad.metadata().or_else(|_| pfad.symlink_metadata()).ok();
+    let zeit = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+    let name = pfad.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let frei = pfad.parent().and_then(|o| dateiwahl::ziele_fuer(o, &[name], false).pop());
+    json!({
+        "groesse": m.map_or(0, |m| m.len()),
+        "zeit": zeit.map_or(0, |z| z.as_millis() as u64),
+        "symbol": crate::ordnermodell::qobject::nex_mime(&QString::from(&*pfad.to_string_lossy()), false).to_string(),
+        "frei": frei,
+    })
 }
 
 fn heim() -> std::path::PathBuf {
@@ -313,56 +341,54 @@ impl qobject::Dateiwahl {
         dateiwahl::stamm_laenge(&name.to_string()) as i32
     }
 
-    pub fn eingabe(&self, text: &QString, ordner: &QString, filter: &QString, offen: &QString) -> QString {
-        let antwort = match dateiwahl::eingabe_lesen(&text.to_string(), Path::new(&ordner.to_string()), &heim()) {
-            Eingabe::Ordner(p) => json!({ "ordner": p }),
-            Eingabe::Datei(p) => {
-                let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let p = p.with_file_name(self.mit_endung(&QString::from(&name), filter, offen).to_string());
-                if p.is_dir() {
-                    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    json!({ "fehler": tf!("„{name}“ ist schon ein Ordner.", name) })
-                } else {
-                    json!({ "datei": p, "gibts": p.symlink_metadata().is_ok() })
+    /// Antwortet aus einem eigenen Faden mit `geprueft`; die Nummern gelten für alle Dialoge dieses Prozesses
+    fn im_faden(self: Pin<&mut Self>, tun: impl FnOnce() -> Value + Send + 'static) -> i32 {
+        static ZAEHLER: AtomicI32 = AtomicI32::new(0);
+        let nummer = ZAEHLER.fetch_add(1, Ordering::Relaxed) + 1;
+        let faden = self.qt_thread();
+        thread::spawn(move || {
+            let antwort = tun().to_string();
+            let _ = faden.queue(move |d: Pin<&mut qobject::Dateiwahl>| d.geprueft(nummer, QString::from(&antwort)));
+        });
+        nummer
+    }
+
+    pub fn pruefen(self: Pin<&mut Self>, text: &QString, ordner: &QString, filter: &QString, offen: &QString) -> i32 {
+        let (text, ordner, filter, offen) = (text.to_string(), ordner.to_string(), filter_aus(filter), offen.to_string());
+        self.im_faden(move || {
+            let endung = |n: &str| mit_endung(n, filter.as_ref(), &offen);
+            match dateiwahl::eingabe_mit_endung(&text, Path::new(&ordner), &heim(), endung) {
+                Eingabe::Ordner(p) => json!({ "ordner": p }),
+                Eingabe::Datei(p) => {
+                    let gibts = p.symlink_metadata().is_ok();
+                    json!({ "datei": p, "schreibbar": p.parent().is_some_and(schreibbar), "angaben": gibts.then(|| angaben(&p)) })
                 }
+                Eingabe::Fehlt(p) => json!({ "fehlt": p }),
+                Eingabe::Fehler(f) => json!({ "fehler": f }),
             }
-            Eingabe::Fehlt(p) => json!({ "fehlt": p }),
-            Eingabe::Fehler(f) => json!({ "fehler": f }),
-        };
-        QString::from(&antwort.to_string())
+        })
+    }
+
+    pub fn mehrere_pruefen(self: Pin<&mut Self>, ordner: &QString, namen: &QString) -> i32 {
+        let (ordner, namen) = (PathBuf::from(ordner.to_string()), namen_aus(namen));
+        self.im_faden(move || {
+            json!({ "schreibbar": schreibbar(&ordner), "da": dateiwahl::schon_da(&ordner, &namen),
+                    "ersetzen": dateiwahl::ziele_fuer(&ordner, &namen, true),
+                    "daneben": dateiwahl::ziele_fuer(&ordner, &namen, false) })
+        })
+    }
+
+    pub fn anlegen(self: Pin<&mut Self>, ordner: &QString) -> i32 {
+        let ordner = ordner.to_string();
+        self.im_faden(move || {
+            let fehler = std::fs::create_dir_all(ordner).err();
+            let text = fehler.map(|e| tf!("Der Ordner ließ sich nicht anlegen: {e}", fehlertext(&e)));
+            json!({ "fehler": text.unwrap_or_default() })
+        })
     }
 
     pub fn mit_endung(&self, name: &QString, filter: &QString, offen: &QString) -> QString {
-        // Nur Ziffern hinter dem Punkt sind ein Datum oder eine Version, auch wenn das System Handbuchseiten so nennt
-        let bekannt = |n: &str| {
-            let endung = n.rsplit('.').next().unwrap_or_default();
-            !endung.chars().all(|c| c.is_ascii_digit()) && qobject::nex_endung_bekannt(&QString::from(n))
-        };
-        match filter_aus(filter) {
-            Some(t) if name != offen => QString::from(&dateiwahl::endung_ergaenzen(name.to_string().trim(), &t, &erbt, &bekannt)),
-            _ => name.clone(),
-        }
-    }
-
-    pub fn anlegen(&self, ordner: &QString) -> QString {
-        let fehler = std::fs::create_dir_all(ordner.to_string()).err();
-        let text = fehler.map(|e| tf!("Der Ordner ließ sich nicht anlegen: {e}", e));
-        QString::from(&text.unwrap_or_default())
-    }
-
-    pub fn angaben(&self, pfad: &QString) -> QString {
-        let pfad = PathBuf::from(pfad.to_string());
-        let m = pfad.metadata().or_else(|_| pfad.symlink_metadata()).ok();
-        let zeit = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-        let name = pfad.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let frei = pfad.parent().and_then(|o| dateiwahl::ziele_fuer(o, &[name], false).pop());
-        let antwort = json!({
-            "groesse": m.map_or(0, |m| m.len()),
-            "zeit": zeit.map_or(0, |z| z.as_millis() as u64),
-            "symbol": crate::ordnermodell::qobject::nex_mime(&QString::from(&*pfad.to_string_lossy()), false).to_string(),
-            "frei": frei,
-        });
-        QString::from(&antwort.to_string())
+        QString::from(&mit_endung(&name.to_string(), filter_aus(filter).as_ref(), &offen.to_string()))
     }
 
     pub fn sprungziel(&self, uris: &QStringList) -> QString {
@@ -388,24 +414,9 @@ impl qobject::Dateiwahl {
         });
     }
 
-    pub fn schreibbar(&self, ordner: &QString) -> bool {
-        let ordner = ordner.to_string();
-        !nex_core::apfel::geschuetzt(Path::new(&ordner)) && dateiwahl::schreibbar(Path::new(&ordner))
-    }
-
     pub fn schlagworte_moeglich(&self, ordner: &QString) -> bool {
         let ordner = PathBuf::from(ordner.to_string());
         ordner.is_absolute() && !nex_core::netz::ist_netz(&ordner) && nex_core::schlagworte::moeglich(&ordner)
-    }
-
-    pub fn schon_da(&self, ordner: &QString, namen: &QString) -> QString {
-        let da = dateiwahl::schon_da(Path::new(&ordner.to_string()), &namen_aus(namen));
-        QString::from(&serde_json::to_string(&da).unwrap_or_default())
-    }
-
-    pub fn ziele(&self, ordner: &QString, namen: &QString, ersetzen: bool) -> QString {
-        let ziele = dateiwahl::ziele_fuer(Path::new(&ordner.to_string()), &namen_aus(namen), ersetzen);
-        QString::from(&serde_json::to_string(&ziele).unwrap_or_default())
     }
 
     pub fn fertig(&self, ergebnis: &QString) {

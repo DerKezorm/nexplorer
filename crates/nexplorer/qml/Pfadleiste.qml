@@ -109,6 +109,7 @@ Item {
         readOnly: true
         visible: !eingabe.visible
         focusPolicy: Qt.NoFocus
+        activeFocusOnTab: false
     }
 
     // Klick neben die Abschnitte: Pfad eintippen

@@ -451,7 +451,7 @@ impl Begriff {
         let woerter = wert
             .split_whitespace()
             .map(|w| {
-                let mut formen = vec![falten(w)];
+                let mut formen = crate::suche::schreibweisen(&falten(w));
                 let lang: String = w
                     .chars()
                     .flat_map(char::to_lowercase)
@@ -462,11 +462,9 @@ impl Begriff {
                         c => c.to_string(),
                     })
                     .collect();
-                let kurz = formen[0].replace("ae", "a").replace("oe", "o").replace("ue", "u");
-                for f in [falten(&lang), kurz] {
-                    if !formen.contains(&f) {
-                        formen.push(f);
-                    }
+                let lang = falten(&lang);
+                if !formen.contains(&lang) {
+                    formen.push(lang);
                 }
                 formen
             })
@@ -805,6 +803,7 @@ mod tests {
         assert!(b.passt(&falten("Die RECHNUNG für Herrn Mueller")));
         assert!(Begriff::neu("mueller").passt("herr muller"));
         assert!(Begriff::neu("Müller").passt("herr mueller") && Begriff::neu("Müller").passt("herr muller"));
+        assert!(Begriff::neu("steuererklaerung").passt(&falten("Ihre Steuererklärung")));
         assert!(!b.passt("nur eine rechnung"));
         assert!(!Begriff::neu("").passt("alles"));
         let text = "Kopf\n\nSehr geehrter Herr Müller,   anbei die Rechnung Nr. 42.\nGruß";

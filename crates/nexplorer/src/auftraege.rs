@@ -1060,6 +1060,11 @@ fn vorziehen(z: &mut Zustand, kennung: i32) {
 fn erledigen(w: Wartend) {
     let Wartend { kennung, arbeit, steuerung, fenster, ablage_leeren } = w;
     let titel = arbeit.titel();
+    // Was danach nicht mehr ausgeschnitten sein soll
+    let ausgeschnitten = match &arbeit {
+        Arbeit::Uebertragen { quellen, .. } if ablage_leeren => quellen.clone(),
+        _ => Vec::new(),
+    };
     // Aus dem Archiv für die Zwischenablage: was herauskam, kommt dorthin
     let zur_ablage = matches!(arbeit, Arbeit::Herausholen { ziel: None, .. });
     let am_korb = matches!(arbeit, Arbeit::Korb { .. } | Arbeit::KorbLeeren);
@@ -1182,7 +1187,7 @@ fn erledigen(w: Wartend) {
     if let Some((fenster, _, beruehrt)) = fenster {
         let text = berichtstext(&bericht, erfolg);
         let heil = bericht.fehler.is_empty();
-        let leeren = ablage_leeren && heil && !bericht.abgebrochen;
+        let leeren = if heil && !bericht.abgebrochen { ausgeschnitten } else { Vec::new() };
         let mut ziele = bericht.ziele;
         ziele.extend(bericht.geblieben);
         let _ = fenster.queue(move |mut m| {

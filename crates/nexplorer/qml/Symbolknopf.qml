@@ -38,6 +38,9 @@ QQC2.ToolButton {
         implicitWidth: Math.round(Kirigami.Units.gridUnit * 1.75)
         implicitHeight: implicitWidth
         radius: Kirigami.Units.cornerRadius
+        // Mit der Tabulatortaste angesprungen
+        border.width: knopf.visualFocus ? 2 : 0
+        border.color: Kirigami.Theme.highlightColor
         color: Qt.alpha(Kirigami.Theme.textColor,
                         knopf.down ? 0.16 : knopf.checked ? 0.12 : knopf.hovered && knopf.enabled ? 0.07 : 0)
         Behavior on color {

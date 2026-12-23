@@ -186,6 +186,17 @@ pub fn kuerzel() -> &'static str {
     SPRACHEN[jetzt()].0
 }
 
+/// Für Namen aus fremden Dateien (Programme, Vorlagen): die Sprache der Oberfläche, mit dem Land des Systems, wenn es
+/// dieselbe spricht („de_AT“)
+pub fn locale() -> String {
+    locale_aus(kuerzel(), |k| std::env::var(k).ok())
+}
+
+fn locale_aus(kuerzel: &str, umgebung: impl Fn(&str) -> Option<String>) -> String {
+    let system = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| umgebung(k).filter(|v| !v.is_empty()));
+    system.filter(|l| l.split(['_', '.', '@']).next() == Some(kuerzel)).unwrap_or_else(|| kuerzel.to_string())
+}
+
 /// Alle Sprachen: Kürzel und eigener Name
 pub fn alle() -> impl Iterator<Item = (&'static str, &'static str)> {
     SPRACHEN.iter().map(|s| (s.0, s.1))
@@ -417,6 +428,8 @@ mod tests {
         assert_eq!(system(&[("LANG", "de_AT.UTF-8")]), "de");
         assert_eq!(system(&[("LANG", "en_US.UTF-8")]), "en");
         assert_eq!(system(&[("LANG", "de_DE.UTF-8"), ("LANGUAGE", "en_GB:de")]), "en");
+        let l = |k: &str, lang: &str| locale_aus(k, |n| (n == "LANG").then(|| lang.to_string()));
+        assert_eq!([l("de", "de_AT.UTF-8"), l("en", "de_DE.UTF-8"), l("de", "en_US.UTF-8"), l("en", "")], ["de_AT.UTF-8", "en", "de", "en"]);
         assert_eq!(system(&[("LANG", "de_DE.UTF-8"), ("LANGUAGE", "fr:de")]), "de");
         assert_eq!(system(&[("LANG", "de_DE.UTF-8"), ("LC_ALL", "en_US.UTF-8")]), "en");
         assert_eq!(system(&[("LANG", "fr_FR.UTF-8")]), "en");

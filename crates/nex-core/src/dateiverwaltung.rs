@@ -10,6 +10,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::konfigdatei::{text_lesen, text_schreiben};
 use crate::programme::{self, Umgebung};
 use crate::{t, tf};
 
@@ -147,20 +148,10 @@ pub fn ist_an(o: &Orte) -> bool {
     programme::fuer(ORDNER, &o.umgebung).iter().any(|(p, standard)| *standard && p.kennung == KENNUNG)
 }
 
-/// Schreibt eine Datei über eine Zwischendatei, damit sie nie halb dasteht
-fn schreiben(datei: &Path, text: &str) -> io::Result<()> {
-    if let Some(o) = datei.parent() {
-        fs::create_dir_all(o)?;
-    }
-    let tmp = datei.with_extension("nexplorer-neu");
-    fs::write(&tmp, text)?;
-    fs::rename(&tmp, datei)
-}
-
 /// Schaltet ein oder aus. `programm`: der Pfad, den der D-Bus-Dienst startet.
 pub fn setzen(o: &Orte, ein: bool, programm: &Path) -> io::Result<()> {
     for (n, datei) in o.eigene.iter().enumerate() {
-        let alt = fs::read_to_string(datei).ok();
+        let alt = text_lesen(datei)?;
         let neu = match (&alt, ein) {
             (None, false) => continue,
             (None, true) if n > 0 => continue,
@@ -168,11 +159,11 @@ pub fn setzen(o: &Orte, ein: bool, programm: &Path) -> io::Result<()> {
             (Some(a), false) => ausschalten(a),
         };
         if alt.as_deref() != Some(neu.as_str()) {
-            schreiben(datei, &neu)?;
+            text_schreiben(datei, &neu)?;
         }
     }
     if ein {
-        schreiben(&o.dienst, &dienst(programm, ersatz(&o.systemdienste).as_deref()))
+        text_schreiben(&o.dienst, &dienst(programm, ersatz(&o.systemdienste).as_deref()))
     } else {
         match fs::remove_file(&o.dienst) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
@@ -309,8 +300,8 @@ impl Kurzwahl for Kglobalaccel {
 /// Ein- oder ausschalten, für Oberfläche und Befehlszeile; Fehler als Satz
 pub fn umschalten(ein: bool) -> Result<(), String> {
     let o = Orte::system();
-    let programm = std::env::current_exe().map_err(|e| tf!("nexplorer findet sich selbst nicht: {e}", e))?;
-    setzen(&o, ein, &programm).map_err(|e| tf!("Die Einstellung ließ sich nicht schreiben: {e}", e))?;
+    let programm = std::env::current_exe().map_err(|e| tf!("nexplorer findet sich selbst nicht: {e}", crate::dateiop::fehlertext(&e)))?;
+    setzen(&o, ein, &programm).map_err(|e| tf!("Die Einstellung ließ sich nicht schreiben: {e}", crate::dateiop::fehlertext(&e)))?;
     if std::env::var_os("NEXPLORER_OHNE_NEUSTART").is_none() {
         // D-Bus soll den neuen (oder fehlenden) Dienst gleich kennen
         let _ = std::process::Command::new("busctl")

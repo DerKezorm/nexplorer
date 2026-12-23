@@ -27,8 +27,7 @@ pub fn alle() -> Vec<Vorlage> {
     let kde: Vec<PathBuf> = daten.iter().flat_map(|d| [d.join("templates"), d.join("kf6/templates")]).collect();
     // Ohne eingerichteten Vorlagenordner nimmt dirs nichts; ~ selbst wäre falsch
     let xdg = dirs::template_dir().filter(|t| Some(t) != dirs::home_dir().as_ref());
-    let sprache = std::env::var("LC_MESSAGES").or_else(|_| std::env::var("LANG")).unwrap_or_default();
-    aus(&kde, xdg.as_deref(), &sprache)
+    aus(&kde, xdg.as_deref(), &crate::sprache::locale())
 }
 
 /// Wie [`alle`], mit vorgegebenen Orten

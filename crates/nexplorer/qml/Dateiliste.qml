@@ -20,6 +20,9 @@ FocusScope {
     // Sein Name, für „Kopieren nach …“
     readonly property string gegenueberName: gegenueber === "/" ? "/" : gegenueber.split("/").pop()
     property bool wechselbar: false
+    // Esc ohne Auswahl: zurück aus den Treffern in den Ordner
+    signal sucheVerlassen()
+    signal filterAufheben()
     signal wechseln()
     // Ein Ordner soll in einem neuen Tab aufgehen
     signal neuerTab(string pfad)
@@ -669,7 +672,13 @@ FocusScope {
             else
                 auswahlOeffnen()
             break
-        case Qt.Key_Escape: leeren(); break
+        // Erst die Auswahl, dann die Suche
+        case Qt.Key_Escape:
+            if (auswahlAnzahl > 0)
+                leeren()
+            else
+                sucheVerlassen()
+            break
         case Qt.Key_F2: umbenennen(); break
         case Qt.Key_Tab:
             if (!wechselbar || ereignis.modifiers !== Qt.NoModifier)
@@ -1816,6 +1825,7 @@ FocusScope {
 
     QQC2.ScrollView {
         id: listenRahmen
+        activeFocusOnTab: false
         anchors { top: kopf.bottom; bottom: parent.bottom }
         x: wurzel.spaltenZeigen ? wurzel.kettenBreite : 0
         width: wurzel.spaltenZeigen ? Math.min(wurzel.spaltenweite, wurzel.width - wurzel.kettenBreite) : wurzel.width
@@ -1827,6 +1837,7 @@ FocusScope {
             id: liste
             model: wurzel.modell
             focus: true
+            activeFocusOnTab: true
             clip: true
             currentIndex: -1
             keyNavigationEnabled: false
@@ -2213,6 +2224,7 @@ FocusScope {
     // Symbole mit Vorschaubildern
     QQC2.ScrollView {
         id: rasterRahmen
+        activeFocusOnTab: false
         anchors { left: parent.left; right: parent.right; top: kopf.bottom; bottom: parent.bottom }
         visible: wurzel.symbole
         focus: wurzel.symbole
@@ -2223,6 +2235,7 @@ FocusScope {
             id: raster
             model: wurzel.symbole ? wurzel.modell : null
             focus: true
+            activeFocusOnTab: true
             clip: true
             currentIndex: -1
             keyNavigationEnabled: false
@@ -3966,12 +3979,14 @@ FocusScope {
         visible: ansicht.count === 0 && !wurzel.modell.laedt && !wurzel.modell.sucht
         icon.source: wurzel.modell.kein_zugriff ? "image://symbol/shield-alert"
             : wurzel.modell.fehler ? "image://symbol/circle-alert"
+            : wurzel.modell.filter !== "" ? "image://symbol/search"
             : wurzel.zuletzt ? "image://symbol/rotate-ccw-clock"
             : wurzel.flach ? "image://symbol/layers"
             : wurzel.modell.suche ? "image://symbol/search"
             : wurzel.modell.papierkorb ? "image://symbol/trash-2" : "image://symbol/folder-open"
         text: Darstellung.klartext(wurzel.modell.kein_zugriff ? qsTr("Kein Zugriff auf diesen Ordner")
             : wurzel.modell.fehler
+            || (wurzel.modell.filter !== "" ? qsTr("Nichts passt zum Filter") : "")
             || (wurzel.modell.verborgen > 0 ? (wurzel.modell.waehlen === 2 ? qsTr("Hier sind keine Ordner")
                                                                           : qsTr("Hier ist nichts Passendes")) : "")
             || (wurzel.zuletzt ? qsTr("Noch nichts verwendet")
@@ -3981,7 +3996,14 @@ FocusScope {
                 : wurzel.inSchublade && wurzel.modell.ordner.split("/").length <= 2 ? qsTr("Diese Schublade ist leer")
                 : qsTr("Dieser Ordner ist leer")))
         // Wie Dolphin: Systemordner wie /boot lassen sich als Administrator ansehen; das Passwort fragt das System ab
-        helpfulAction: wurzel.modell.kein_zugriff ? alsAdminAktion : null
+        helpfulAction: wurzel.modell.kein_zugriff ? alsAdminAktion
+            : !wurzel.modell.fehler && wurzel.modell.filter !== "" ? filterAktion : null
+        Kirigami.Action {
+            id: filterAktion
+            text: qsTr("Filter aufheben")
+            icon.source: "image://symbol/x"
+            onTriggered: wurzel.filterAufheben()
+        }
         Kirigami.Action {
             id: alsAdminAktion
             text: qsTr("Als Administrator öffnen …")

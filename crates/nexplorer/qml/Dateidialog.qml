@@ -212,8 +212,49 @@ QQC2.ApplicationWindow {
         function onHineingezogen(uris) { dateidialog.springen(uris) }
     }
 
+    // Geprüft wird im Hintergrund (Dateiwahl.pruefen), denn ein Ordner im Netz kann hängen. Bis die Antwort da ist, tut
+    // „Speichern“ nichts; ein anderer Name oder Ort gibt das Warten auf.
+    property int pruefung: 0
+    property var danach: null
+    function abwarten(nummer, tun) {
+        pruefung = nummer
+        danach = tun
+        pruefUhr.restart()
+    }
+    function pruefungAufgeben() {
+        if (pruefung === 0)
+            return
+        pruefung = 0
+        danach = null
+        pruefUhr.stop()
+        if (meldung.text === pruefUhr.text)
+            meldung.text = ""
+    }
+    onSpeicherOrtChanged: pruefungAufgeben()
+    Timer {
+        id: pruefUhr
+        readonly property string text: qsTr("Der Ordner antwortet noch nicht …")
+        interval: 500
+        onTriggered: {
+            dateidialog.melden(text, true)
+            meldungsUhr.stop()
+        }
+    }
+    Connections {
+        target: Dateiwahl
+        function onGeprueft(nummer, antwort) {
+            if (dateidialog.erledigt || nummer !== dateidialog.pruefung)
+                return
+            const tun = dateidialog.danach
+            dateidialog.pruefungAufgeben()
+            tun(JSON.parse(antwort))
+        }
+    }
+
     // „Öffnen“, „Speichern“ …, Enter im Namensfeld, Doppelklick auf eine Datei (`gewaehlt`: deren Pfad)
     function annehmen(gewaehlt) {
+        if (pruefung !== 0)
+            return
         const m = seite.modell
         if (seite.netzwerkOffen) {
             melden(qsTr("Erst einen Ordner öffnen."))
@@ -254,33 +295,33 @@ QQC2.ApplicationWindow {
             beenden(ergebnis(ordner))
             return
         }
-        if (!Dateiwahl.schreibbar(ordner[0])) {
-            melden(qsTr("In diesen Ordner darfst du nicht schreiben."))
-            return
-        }
-        const namen = JSON.stringify(auftrag.dateien || [])
-        const da = JSON.parse(Dateiwahl.schonDa(ordner[0], namen))
-        if (da.length > 0) {
-            mehrereFrage.ordner = ordner[0]
-            mehrereFrage.da = da
-            mehrereFrage.open()
-            return
-        }
-        beenden(ergebnis(JSON.parse(Dateiwahl.ziele(ordner[0], namen, false))))
+        abwarten(Dateiwahl.mehrerePruefen(ordner[0], JSON.stringify(auftrag.dateien || [])), a => {
+            if (!a.schreibbar) {
+                melden(qsTr("In diesen Ordner darfst du nicht schreiben."))
+            } else if (a.da.length > 0) {
+                mehrereFrage.ziele = a
+                mehrereFrage.open()
+            } else {
+                beenden(ergebnis(a.daneben))
+            }
+        })
     }
 
     // Speichern: Was im Namensfeld steht, ist ein Name, ein Pfad zu einem Ordner (dorthin wechseln) oder zu einer Datei.
     // `neben`: der Ordner einer Datei, die per Doppelklick gewählt wurde; sonst gilt der Speicherort.
     function namenAnnehmen(neben) {
+        if (pruefung !== 0)
+            return
         if (markenOffen && !markenwahl.uebernehmen())
             return
-        const m = seite.modell
         const ort = neben || speicherOrt
         if (!ort.startsWith("/") || !seite.liste.schreibbar) {
             melden(qsTr("Hier lässt sich nichts speichern."))
             return
         }
-        const e = JSON.parse(Dateiwahl.eingabe(namensFeld.text, ort, typText, offenerName))
+        abwarten(Dateiwahl.pruefen(namensFeld.text, ort, typText, offenerName), nameGeprueft)
+    }
+    function nameGeprueft(e) {
         if (e.fehlt) {
             anlegenFrage.ordner = e.fehlt
             anlegenFrage.open()
@@ -292,19 +333,18 @@ QQC2.ApplicationWindow {
             return
         }
         if (e.ordner) {
-            m.oeffnen(e.ordner)
+            seite.modell.oeffnen(e.ordner)
             namensFeld.text = dateidialog.vorschlag
             namensFeld.forceActiveFocus()
             namensFeld.select(0, Dateiwahl.stammLaenge(namensFeld.text))
             return
         }
-        const ordner = e.datei.slice(0, e.datei.lastIndexOf("/")) || "/"
-        if (!Dateiwahl.schreibbar(ordner)) {
+        if (!e.schreibbar) {
             melden(qsTr("In diesen Ordner darfst du nicht schreiben."))
             return
         }
-        if (e.gibts) {
-            ersetzenFrage.angaben = JSON.parse(Dateiwahl.angaben(e.datei))
+        if (e.angaben) {
+            ersetzenFrage.angaben = e.angaben
             ersetzenFrage.pfad = e.datei
             ersetzenFrage.open()
             return
@@ -558,7 +598,7 @@ QQC2.ApplicationWindow {
             fenster: dateidialog
             dialog: true
             visible: dateidialog.einstellungen.seitenleiste
-            QQC2.SplitView.preferredWidth: Kirigami.Units.gridUnit * 11
+            QQC2.SplitView.preferredWidth: Kirigami.Units.gridUnit * 13
             QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 7
         }
 
@@ -644,6 +684,7 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true
                     placeholderText: qsTr("Name der Datei, oder ein Pfad")
                     onAccepted: dateidialog.namenAnnehmen()
+                    onTextChanged: dateidialog.pruefungAufgeben()
                     Keys.onDownPressed: dateidialog.seite.fokus()
                 }
 
@@ -835,7 +876,8 @@ QQC2.ApplicationWindow {
                 QQC2.Button {
                     text: dateidialog.knopfText
                     highlighted: true
-                    enabled: dateidialog.speichern ? namensFeld.text.trim() !== ""
+                    enabled: dateidialog.pruefung !== 0 ? false
+                           : dateidialog.speichern ? namensFeld.text.trim() !== ""
                            : dateidialog.art === "oeffnen" ? dateidialog.seite.liste.auswahlAnzahl > 0 : true
                     onClicked: dateidialog.annehmen("")
                 }
@@ -853,7 +895,7 @@ QQC2.ApplicationWindow {
         zeichen: "replace"
         gefahr: true
         property string pfad: ""
-        // Größe und Zeit der Datei, die schon da ist, und ein freier Pfad daneben (Dateiwahl.angaben)
+        // Größe und Zeit der Datei, die schon da ist, und ein freier Pfad daneben (Dateiwahl.pruefen)
         property var angaben: ({})
         titel: qsTr("Ersetzen?")
         text: qsTr("Diese Datei gibt es dort schon. „Ersetzen“ überschreibt sie, „Neuer Name“ speichert daneben als "
@@ -902,11 +944,12 @@ QQC2.ApplicationWindow {
                 icon.source: "image://symbol/folder-plus"
                 onTriggered: {
                     anlegenFrage.close()
-                    const f = Dateiwahl.anlegen(anlegenFrage.ordner)
-                    if (f)
-                        dateidialog.melden(f, false, true)
-                    else
-                        dateidialog.namenAnnehmen()
+                    dateidialog.abwarten(Dateiwahl.anlegen(anlegenFrage.ordner), a => {
+                        if (a.fehler)
+                            dateidialog.melden(a.fehler, false, true)
+                        else
+                            dateidialog.namenAnnehmen()
+                    })
                 }
             },
             Kirigami.Action {
@@ -924,8 +967,9 @@ QQC2.ApplicationWindow {
         id: mehrereFrage
         zeichen: "replace"
         gefahr: true
-        property string ordner: ""
-        property var da: []
+        // Dateiwahl.mehrerePruefen
+        property var ziele: ({})
+        readonly property var da: ziele.da || []
         titel: da.length === 1 ? qsTr("Ersetzen?") : qsTr("1 Datei ersetzen?|%Ln Dateien ersetzen?", "", da.length)
         text: (da.length === 1 ? qsTr("„%1“ gibt es dort schon.").arg(da[0])
                                : qsTr("Diese gibt es dort schon: %1.").arg(da.join(", ")))
@@ -951,8 +995,7 @@ QQC2.ApplicationWindow {
 
     function mehrereFertig(ersetzen) {
         mehrereFrage.close()
-        beenden(ergebnis(JSON.parse(Dateiwahl.ziele(mehrereFrage.ordner, JSON.stringify(auftrag.dateien || []),
-                                                     ersetzen))))
+        beenden(ergebnis(ersetzen ? mehrereFrage.ziele.ersetzen : mehrereFrage.ziele.daneben))
     }
 
     onClosing: {
@@ -969,6 +1012,10 @@ QQC2.ApplicationWindow {
         const start = Dateiwahl.startordner(JSON.stringify(auftrag), zuletzt)
         Dateiwahl.offeneFragen()
         Schlagworte.auffrischen()
+        Favoriten.neuLesen()
+        Suchen.neuLesen()
+        Ansichten.neuLesen()
+        Netzwerk.neuLesen()
         seite.modell.wahlEinstellen(ordnerWahl ? 2 : 1, filterJetzt ? JSON.stringify(filterJetzt) : "")
         if (speichern) {
             namensFeld.text = Dateiwahl.startname(JSON.stringify(auftrag))

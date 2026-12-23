@@ -74,6 +74,9 @@ pub mod qobject {
         /// Entfernt eine Verbindung samt gemerktem Passwort
         #[qinvokable]
         fn entfernen(self: Pin<&mut Netzwerk>, id: &QString);
+        /// Liest die Liste neu, falls der Öffnen- und Speichern-Dialog oder ein anderes nexplorer sie geändert hat
+        #[qinvokable]
+        fn neu_lesen(self: Pin<&mut Netzwerk>);
 
         /// Hängt eine Verbindung ein. Ohne Passwort zuerst mit dem aus dem Schlüsselbund. Antwort über verbunden,
         /// anmelden oder fehlgeschlagen.
@@ -177,7 +180,7 @@ fn laden() -> Vec<Verbindung> {
 
 fn sichern(verbindungen: &[Verbindung]) -> Result<(), String> {
     let datei = netz::speicherort().ok_or(t!("Kein Ordner für Einstellungen gefunden."))?;
-    konfigdatei::sichern(&datei, &verbindungen.iter().map(zu_json).collect()).map_err(|e| tf!("Konnte die Netzlaufwerke nicht speichern: {e}", e))
+    konfigdatei::sichern(&datei, &verbindungen.iter().map(zu_json).collect()).map_err(|e| tf!("Konnte die Netzlaufwerke nicht speichern: {e}", nex_core::dateiop::fehlertext(&e)))
 }
 
 // ---- Schlüsselbund (Secret Service über secret-tool; das Passwort geht nur über stdin und stdout) ----
@@ -452,6 +455,15 @@ impl qobject::Netzwerk {
         self.as_mut().set_stand(n);
     }
 
+    pub fn neu_lesen(mut self: Pin<&mut Self>) {
+        let Some(liste) = netz::speicherort().and_then(|d| einstellungen::liste(&d)) else { return };
+        let neu: Vec<Verbindung> = liste.iter().filter_map(aus_json).collect();
+        if neu != self.verbindungen {
+            self.as_mut().rust_mut().verbindungen = neu;
+            self.geaendert();
+        }
+    }
+
     fn zustand_setzen(mut self: Pin<&mut Self>, id: &str, z: Zustand, fehler: String) {
         self.as_mut().rust_mut().zustand.insert(id.to_string(), (z, fehler));
         self.geaendert();
@@ -544,6 +556,7 @@ impl qobject::Netzwerk {
             Ok(v) => v,
             Err(f) => return qs(&json!({ "fehler": f }).to_string()),
         };
+        self.as_mut().neu_lesen();
         let mut liste = self.verbindungen.clone();
         let mut woanders = false;
         if let Some(alt) = liste.iter_mut().find(|v| !neu.id.is_empty() && v.id == neu.id) {
@@ -574,6 +587,7 @@ impl qobject::Netzwerk {
 
     pub fn entfernen(mut self: Pin<&mut Self>, id: &QString) {
         let id = id.to_string();
+        self.as_mut().neu_lesen();
         let Some(v) = self.finden(&id).cloned() else { return };
         let liste: Vec<Verbindung> = self.verbindungen.iter().filter(|x| x.id != id).cloned().collect();
         if sichern(&liste).is_err() {

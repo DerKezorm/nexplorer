@@ -411,6 +411,23 @@ pub fn eingabe_lesen(text: &str, ordner: &Path, heim: &Path) -> Eingabe {
     }
 }
 
+/// Wie [`eingabe_lesen`], samt der Endung des Typs (`mit_endung`). Ein bloßer Name, der erst durch sie frei wird, ist eine
+/// Datei, auch wenn ein Ordner so heißt („Garten“ neben dem Ordner „Garten“ → „Garten.odt“).
+pub fn eingabe_mit_endung(text: &str, ordner: &Path, heim: &Path, mit_endung: impl Fn(&str) -> String) -> Eingabe {
+    let mut antwort = eingabe_lesen(text, ordner, heim);
+    let name = text.trim();
+    if matches!(antwort, Eingabe::Ordner(_)) && !name.contains('/') && !matches!(name, "~" | "." | "..") {
+        let voll = mit_endung(name);
+        if voll != name && !ordner.join(&voll).is_dir() {
+            antwort = Eingabe::Datei(ordner.join(name));
+        }
+    }
+    let Eingabe::Datei(p) = antwort else { return antwort };
+    let name = mit_endung(&p.file_name().unwrap_or_default().to_string_lossy());
+    let p = p.with_file_name(&name);
+    if p.is_dir() { Eingabe::Fehler(tf!("„{name}“ ist schon ein Ordner.", name)) } else { Eingabe::Datei(p) }
+}
+
 /// Anlegen geht nur, wo der nächste Ordner darüber es zulässt (und nicht unter einer Datei)
 fn ordner_fehlt(ordner: &Path) -> Eingabe {
     let darueber = ordner.ancestors().skip(1).find(|p| p.symlink_metadata().is_ok());
@@ -719,6 +736,18 @@ mod tests {
         assert_eq!(eingabe_lesen("../o/./c.txt", &o, heim), Eingabe::Datei(o.join("c.txt")));
         assert_eq!(eingabe_lesen("~/o", &o, heim), Eingabe::Ordner(o.clone()));
         assert_eq!(eingabe_lesen("~", &o, heim), Eingabe::Ordner(heim.to_path_buf()));
+        // Mit der Endung des Typs: Der Ordner „unter“ steht der Datei „unter.odt“ nicht im Weg
+        let odt = |n: &str| if n.contains('.') { n.to_string() } else { format!("{n}.odt") };
+        assert_eq!(eingabe_mit_endung(" unter ", &o, heim, odt), Eingabe::Datei(o.join("unter.odt")));
+        assert_eq!(eingabe_mit_endung("neu", &o, heim, odt), Eingabe::Datei(o.join("neu.odt")));
+        for hinein in ["unter/", "./unter", "~/o/unter"] {
+            assert_eq!(eingabe_mit_endung(hinein, &o, heim, odt), Eingabe::Ordner(o.join("unter")), "{hinein}");
+        }
+        assert_eq!(eingabe_mit_endung("..", &o, heim, odt), Eingabe::Ordner(heim.to_path_buf()));
+        assert_eq!(eingabe_mit_endung("unter", &o, heim, str::to_string), Eingabe::Ordner(o.join("unter")));
+        std::fs::create_dir(o.join("unter.odt")).unwrap();
+        assert_eq!(eingabe_mit_endung("unter", &o, heim, odt), Eingabe::Ordner(o.join("unter")));
+        std::fs::remove_dir(o.join("unter.odt")).unwrap();
         let abs = t.path().join("x.txt");
         assert_eq!(eingabe_lesen(abs.to_str().unwrap(), &o, heim), Eingabe::Datei(abs));
         assert!(matches!(eingabe_lesen("", &o, heim), Eingabe::Fehler(_)));

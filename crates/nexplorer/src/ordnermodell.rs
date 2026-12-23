@@ -3814,10 +3814,14 @@ impl qobject::Ordnermodell {
     }
 
     /// Ein Auftrag dieses Fensters ist fertig: melden, und was hier entstanden ist, auswählen; außer, jemand hat seit
-    /// seinem Beginn (`beruehrt`) selbst etwas ausgewählt. `heil`: nichts davon schlug fehl.
-    pub fn auftrag_fertig(mut self: Pin<&mut Self>, text: String, heil: bool, ziele: Vec<PathBuf>, ablage_leeren: bool, beruehrt: i32) {
-        if ablage_leeren {
-            qobject::nex_zwischenablage_leeren();
+    /// seinem Beginn (`beruehrt`) selbst etwas ausgewählt. `heil`: nichts davon schlug fehl. `ausgeschnitten`: was er aus
+    /// der Zwischenablage verschoben hat; sie leert sich nur, wenn es noch darin liegt, denn das Verschieben kann dauern.
+    pub fn auftrag_fertig(mut self: Pin<&mut Self>, text: String, heil: bool, ziele: Vec<PathBuf>, ausgeschnitten: Vec<PathBuf>, beruehrt: i32) {
+        if !ausgeschnitten.is_empty() {
+            let inhalt: Vec<String> = qobject::nex_einfuegen().iter().map(|t| t.to_string()).collect();
+            if noch_ausgeschnitten(&inhalt, &ausgeschnitten) {
+                qobject::nex_zwischenablage_leeren();
+            }
         }
         if heil {
             self.as_mut().meldung(qs(&text));
@@ -4134,6 +4138,13 @@ impl qobject::Ordnermodell {
     }
 }
 
+/// Liegt in der Zwischenablage (`nex_einfuegen`) noch genau das, ausgeschnitten?
+fn noch_ausgeschnitten(inhalt: &[String], quellen: &[PathBuf]) -> bool {
+    inhalt.split_first().is_some_and(|(art, uris)| {
+        art == "cut" && uris.len() == quellen.len() && uris.iter().zip(quellen).all(|(u, q)| adresse::aus_uri(u).as_ref() == Some(q))
+    })
+}
+
 const FEHLER_RECHTE: &str = merk!("Keine Berechtigung, diesen Ordner zu lesen.");
 const ADMIN_ABGEBROCHEN: &str = merk!("Ohne Anmeldung als Administrator bleibt dieser Ordner zu.");
 
@@ -4141,7 +4152,7 @@ fn fehlertext(e: &std::io::Error) -> String {
     match e.kind() {
         std::io::ErrorKind::PermissionDenied => sprache::t(FEHLER_RECHTE).into(),
         std::io::ErrorKind::NotFound => t!("Diesen Ordner gibt es nicht mehr.").into(),
-        _ => tf!("Ordner lässt sich nicht lesen: {e}", e),
+        _ => tf!("Ordner lässt sich nicht lesen: {e}", dateiop::fehlertext(e)),
     }
 }
 
@@ -4178,6 +4189,18 @@ mod tests {
         assert_eq!(super::mime_typ("nur-ein-symbol"), "");
     }
     use super::*;
+
+    #[test]
+    fn zwischenablage_nur_leeren_wenn_es_noch_dasselbe_ist() {
+        let v = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let quellen = [PathBuf::from("/a/x y"), PathBuf::from("/a/z")];
+        assert!(noch_ausgeschnitten(&v(&["cut", "file:///a/x%20y", "file:///a/z"]), &quellen));
+        // Inzwischen nur kopiert, etwas anderes, mehr, weniger oder gar nichts
+        for inhalt in [&["copy", "file:///a/x%20y", "file:///a/z"][..], &["cut", "file:///a/x%20y", "file:///b"],
+            &["cut", "file:///a/x%20y"], &["cut", "file:///a/x%20y", "file:///a/z", "file:///b"], &[]] {
+            assert!(!noch_ausgeschnitten(&v(inhalt), &quellen), "{inhalt:?}");
+        }
+    }
 
     #[test]
     fn zuletzt_oder_der_naechste_darueber() {

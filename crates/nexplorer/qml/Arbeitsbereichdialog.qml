@@ -87,7 +87,7 @@ Dialogfenster {
                 onAccepted: dialog.sichern()
             }
             QQC2.Button {
-                text: dialog.vorhanden ? qsTr("Ersetzen") : qsTr("Sichern")
+                text: dialog.vorhanden ? qsTr("Ersetzen") : qsTr("Speichern")
                 enabled: feld.text.trim() !== ""
                 onClicked: dialog.sichern()
             }

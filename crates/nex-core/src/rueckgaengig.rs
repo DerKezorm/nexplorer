@@ -503,7 +503,7 @@ impl Schritt {
             }
             Schritt::Umbenannt { vorher, nachher } => {
                 let mut bericht = Bericht::default();
-                match dateiop::umbenennen_sicher(nachher, vorher) {
+                match dateiop::umbenennen_genau(nachher, vorher) {
                     Ok(()) => {
                         bericht.ziele.push(vorher.clone());
                         bericht.quellen.push(nachher.clone());

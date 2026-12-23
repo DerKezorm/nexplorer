@@ -76,12 +76,34 @@ fn falten_zeichen(gross: char, aus: &mut String) {
     }
 }
 
+/// Ein gefaltetes Wort, wie es dasteht, und mit a/o/u für jedes ae/oe/ue, das ein Umlaut sein könnte: „steuererklaerung“
+/// → „steuererklarung“, denn das „ue“ in „steuer“ ist keiner. Ab dem sechsten gelten alle weiteren als Umlaut.
+pub(crate) fn schreibweisen(wort: &str) -> Vec<String> {
+    let mut formen = vec![String::new()];
+    let (mut rest, mut gefunden) = (wort, 0);
+    while let Some(i) = ["ae", "oe", "ue"].iter().filter_map(|u| rest.find(u)).min() {
+        gefunden += 1;
+        let mit: Vec<String> = formen.iter().map(|f| format!("{f}{}", &rest[..i + 1])).collect();
+        formen = if gefunden > 5 {
+            mit
+        } else {
+            formen.iter().map(|f| format!("{f}{}", &rest[..i + 2])).chain(mit).collect()
+        };
+        rest = &rest[i + 2..];
+    }
+    formen.iter_mut().for_each(|f| f.push_str(rest));
+    if gefunden > 5 {
+        formen.insert(0, wort.to_string());
+    }
+    formen
+}
+
 /// Eine Anfrage, in Wörter zerlegt und gefaltet. `#Arbeit` verlangt ein Schlagwort, `#"Projekt A"` eines mit
 /// Leerzeichen; Wörter in Anführungszeichen bleiben zusammen.
 #[derive(Clone, Debug)]
 pub struct Anfrage {
-    /// Je Wort die gefaltete Form und, falls ae/oe/ue darin steht, die Form mit a/o/u („groesse“ → „grosse“)
-    woerter: Vec<(String, Option<String>)>,
+    /// Je Wort alle Schreibweisen, gefaltet, zuerst so, wie es dasteht ([`schreibweisen`])
+    woerter: Vec<Vec<String>>,
     /// Verlangte Schlagworte, gefaltet
     pub schlagworte: Vec<String>,
     /// Schlagworte, die nicht da sein dürfen, gefaltet
@@ -628,10 +650,7 @@ impl Anfrage {
                 }
                 continue;
             }
-            for w in falten(&teil).split_whitespace() {
-                let alt = w.replace("ae", "a").replace("oe", "o").replace("ue", "u");
-                woerter.push((w.to_string(), (alt != w).then_some(alt)));
-            }
+            woerter.extend(falten(&teil).split_whitespace().map(schreibweisen));
         }
         (!woerter.is_empty() || !schlagworte.is_empty() || !ohne_schlagworte.is_empty() || !kriterien.leer())
             .then_some(Anfrage { woerter, schlagworte, ohne_schlagworte, kriterien, orte, irgendeine })
@@ -744,17 +763,17 @@ impl Anfrage {
     /// 0: der ganze Name (mit oder ohne Endung). Sonst je Wort 0 am Anfang, 1 an einem Wortanfang, 3 mittendrin.
     pub fn rang(&self, klein: &str) -> Option<u32> {
         let mut summe = 0;
-        for (wort, alt) in &self.woerter {
-            let stelle = klein.find(wort.as_str()).or_else(|| alt.as_ref().and_then(|a| klein.find(a.as_str())))?;
+        for formen in &self.woerter {
+            let stelle = formen.iter().find_map(|f| klein.find(f.as_str()))?;
             summe += match klein[..stelle].chars().next_back() {
                 None => 0,
                 Some(c) if !c.is_alphanumeric() => 1,
                 Some(_) => 3,
             };
         }
-        if let [(wort, alt)] = self.woerter.as_slice() {
+        if let [formen] = self.woerter.as_slice() {
             let stamm = klein.rsplit_once('.').map(|(s, _)| s).filter(|s| !s.is_empty()).unwrap_or(klein);
-            if [klein, stamm].iter().any(|n| n == wort || Some(*n) == alt.as_deref()) {
+            if [klein, stamm].iter().any(|n| formen.iter().any(|f| f == n)) {
                 return Some(0);
             }
         }
@@ -1383,6 +1402,21 @@ mod tests {
         let a = Anfrage::neu("groesse").unwrap();
         assert!(a.rang(&falten("Schriftgröße.txt")).is_some());
         assert!(Anfrage::neu("   ").is_none());
+    }
+
+    #[test]
+    fn umlaute_ausgeschrieben() {
+        for (gesucht, name) in [("steuererklaerung", "Steuererklärung 2026.pdf"), ("frauenaerzte", "Frauenärzte.txt"),
+            ("baeuerin", "Bäuerin.odt"), ("mueller", "Müller.txt"), ("mueller", "Mueller.txt"), ("neue", "Neue Liste"),
+            ("steuerueberpruefung", "Steuerüberprüfung")] {
+            assert!(Anfrage::neu(gesucht).unwrap().rang(&falten(name)).is_some(), "{gesucht} {name}");
+        }
+        assert_eq!(Anfrage::neu("steuererklaerung").unwrap().rang(&falten("Steuererklärung.pdf")), Some(0), "der ganze Name");
+        assert!(Anfrage::neu("steuererklaerung").unwrap().rang(&falten("Steuerbescheid")).is_none());
+        assert_eq!(schreibweisen("steuer"), ["steuer", "steur"]);
+        assert_eq!(schreibweisen("abc"), ["abc"]);
+        let viele = schreibweisen(&"ae".repeat(40));
+        assert!(viele.len() <= 33 && viele[0] == "ae".repeat(40), "bleibt überschaubar");
     }
 
     #[test]

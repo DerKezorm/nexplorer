@@ -51,6 +51,9 @@ QQC2.ToolBar {
 
     signal anpassen()
 
+    // Mit der Tabulatortaste hierher gekommen: Esc führt zurück
+    Keys.onEscapePressed: fenster.seite.fokus()
+
     // Das Menü unter seinem Knopf (Klick oder Alt)
     function menueZeigen() {
         fenster.hauptmenue.popup(menueKnopf, 0, menueKnopf.height)

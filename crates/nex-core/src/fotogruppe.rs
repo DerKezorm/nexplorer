@@ -211,8 +211,7 @@ pub fn umbenennen(gruppen: &[Vec<(PathBuf, PathBuf)>]) -> Bericht {
             continue;
         }
         for (vorher, nachher) in fertig {
-            let zurueck = if dateiop::nur_schreibweise(nachher, vorher) { fs::rename(nachher, vorher) } else { dateiop::umbenennen_sicher(nachher, vorher) };
-            if zurueck.is_err() {
+            if dateiop::umbenennen_genau(nachher, vorher).is_err() {
                 // Bleibt im Bericht (und damit in Rückgängig), was nicht zurückging
                 bericht.fehler.push(tf!("„{}“ heißt jetzt „{}“.", name(vorher), name(nachher)));
                 continue;

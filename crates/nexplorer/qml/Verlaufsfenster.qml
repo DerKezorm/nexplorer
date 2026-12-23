@@ -87,7 +87,7 @@ QQC2.ApplicationWindow {
             return qsTr("gerade eben")
         if (sekunden < 3600)
             return qsTr("vor 1 Min.|vor %Ln Min.", "", Math.round(sekunden / 60))
-        return Qt.locale().toString(new Date(ms), "HH:mm")
+        return new Date(ms).toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
     }
 
     // Der neueste Schritt geht ohne Frage; bei älteren erst sagen, was danach noch dieselben Dateien berührt hat
@@ -258,7 +258,7 @@ QQC2.ApplicationWindow {
                         contentItem: RowLayout {
                             spacing: Kirigami.Units.largeSpacing
                             QQC2.Label {
-                                text: Qt.locale().toString(new Date(eintrag.modelData.zeit), "HH:mm")
+                                text: new Date(eintrag.modelData.zeit).toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
                                 opacity: 0.7
                                 font.features: { "tnum": 1 }
                             }

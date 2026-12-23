@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::tf;
+
 /// Mehr hat keine dieser Dateien
 const GRENZE: u64 = 16 * 1024 * 1024;
 
@@ -68,6 +70,38 @@ pub fn sichern(datei: &Path, wert: &Value) -> io::Result<()> {
     })
 }
 
+/// Eine Textdatei, die auch andere Programme schreiben (mimeapps.list …); `None`: Es gibt sie nicht. Steht darin etwas,
+/// das kein Text ist, ist das ein Fehler, denn wer sie dann für leer hält, wirft beim Schreiben alles weg.
+pub fn text_lesen(datei: &Path) -> io::Result<Option<String>> {
+    match fs::read_to_string(datei) {
+        Ok(t) => Ok(Some(t)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) if e.kind() == io::ErrorKind::InvalidData => {
+            Err(io::Error::other(tf!("„{}“ enthält unlesbare Zeichen und bleibt deshalb, wie es ist.", datei.display())))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Schreibt sie über eine Zwischendatei; ist sie eine Verknüpfung (Einstellungen aus einem Repo), gilt ihr Ziel
+pub fn text_schreiben(datei: &Path, text: &str) -> io::Result<()> {
+    let datei = datei.canonicalize().unwrap_or_else(|_| datei.to_path_buf());
+    if let Some(ordner) = datei.parent() {
+        fs::create_dir_all(ordner)?;
+    }
+    let tmp = neben(&datei, &format!(".nexplorer-{}.neu", std::process::id()));
+    let schreiben = || {
+        fs::write(&tmp, text)?;
+        if let Ok(alt) = fs::metadata(&datei) {
+            fs::set_permissions(&tmp, alt.permissions())?;
+        }
+        fs::rename(&tmp, &datei)
+    };
+    schreiben().inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })
+}
+
 fn neben(datei: &Path, dazu: &str) -> PathBuf {
     let mut name = OsString::from(datei.file_name().unwrap_or_default());
     name.push(dazu);
@@ -98,6 +132,22 @@ mod tests {
         assert_eq!(lesen(&datei), Gelesen::Da(json!({ "x": 2 })));
         // Nichts Halbes bleibt daneben liegen
         assert_eq!(fs::read_dir(t.path().join("a")).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn fremde_textdateien() {
+        let t = tempfile::tempdir().unwrap();
+        let (echt, datei) = (t.path().join("repo.list"), t.path().join("mimeapps.list"));
+        assert_eq!(text_lesen(&datei).unwrap(), None);
+        // Eine Verknüpfung bleibt eine
+        fs::write(&echt, "alt").unwrap();
+        std::os::unix::fs::symlink(&echt, &datei).unwrap();
+        text_schreiben(&datei, "neu").unwrap();
+        assert!(datei.symlink_metadata().unwrap().is_symlink());
+        assert_eq!((fs::read_to_string(&echt).unwrap(), fs::read_dir(t.path()).unwrap().count()), ("neu".into(), 2));
+        // Ein Byte, das kein Text ist: ein Fehler, nicht „leer“
+        fs::write(&echt, b"[Default Applications]\ntext/plain=\xe4.desktop\n").unwrap();
+        assert!(text_lesen(&datei).unwrap_err().to_string().contains("unlesbare Zeichen"));
     }
 
     #[test]

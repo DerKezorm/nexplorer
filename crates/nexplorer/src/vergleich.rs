@@ -133,7 +133,7 @@ impl qobject::Vergleich {
                     });
                 };
                 vergleich::ordner(&l, &r, &abbruch, &mut melden).map(|eintraege| {
-                    let mut zahlen = [0usize; 4];
+                    let mut zahlen = [0usize; 5];
                     let liste: Vec<Value> = eintraege
                         .iter()
                         .enumerate()
@@ -144,6 +144,7 @@ impl qobject::Vergleich {
                                 Stand::Anders => 1,
                                 Stand::NurLinks => 2,
                                 Stand::NurRechts => 3,
+                                Stand::Unlesbar => 4,
                             };
                             // Gezählt werden Dateien; Ordner nur, wenn sie allein auf einer Seite stehen
                             if !e.ordner || stand >= 2 {
@@ -154,12 +155,14 @@ impl qobject::Vergleich {
                                 "pfad": nex_core::eintrag::kennung(&e.pfad), "ordner": e.ordner, "stand": stand,
                                 "gl": e.groesse.0.map(|g| g as f64), "gr": e.groesse.1.map(|g| g as f64),
                                 "zl": ms(e.geaendert.0), "zr": ms(e.geaendert.1),
+                                "vl": e.verknuepft.0, "vr": e.verknuepft.1,
                             })
                         })
                         .collect();
                     gemerkt = eintraege;
                     json!({ "art": "ordner", "eintraege": liste,
-                            "zahlen": { "gleich": zahlen[0], "anders": zahlen[1], "links": zahlen[2], "rechts": zahlen[3] } })
+                            "zahlen": { "gleich": zahlen[0], "anders": zahlen[1], "links": zahlen[2], "rechts": zahlen[3],
+                                        "unlesbar": zahlen[4] } })
                 })
             } else if l.is_dir() || r.is_dir() {
                 Err(t!(

@@ -80,7 +80,7 @@ impl qobject::Programme {
     pub fn terminal(&self, ordner: &QString) -> QString {
         match programme::terminal_oeffnen(&PathBuf::from(ordner.to_string())) {
             Ok(()) => QString::default(),
-            Err(e) => QString::from(tf!("Das Terminal ließ sich nicht öffnen: {e}", e).as_str()),
+            Err(e) => QString::from(tf!("Das Terminal ließ sich nicht öffnen: {e}", nex_core::dateiop::fehlertext(&e)).as_str()),
         }
     }
 
@@ -92,7 +92,7 @@ impl qobject::Programme {
         let pfade: Vec<PathBuf> = liste(pfade).into_iter().map(PathBuf::from).collect();
         match programme::starten(&p, &pfade) {
             Ok(()) => QString::default(),
-            Err(e) => QString::from(tf!("„{}“ ließ sich nicht starten: {e}", p.name, e).as_str()),
+            Err(e) => QString::from(tf!("„{}“ ließ sich nicht starten: {e}", p.name, nex_core::dateiop::fehlertext(&e)).as_str()),
         }
     }
 
@@ -101,7 +101,7 @@ impl qobject::Programme {
         let kennung = kennung.to_string();
         for art in liste(arten) {
             if let Err(e) = programme::als_standard(&art, &kennung, &u) {
-                return QString::from(tf!("Nicht gespeichert: {e}", e).as_str());
+                return QString::from(tf!("Nicht gespeichert: {e}", nex_core::dateiop::fehlertext(&e)).as_str());
             }
         }
         QString::default()

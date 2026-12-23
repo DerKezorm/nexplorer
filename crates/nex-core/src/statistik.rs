@@ -74,7 +74,7 @@ fn erheben_mit(
     jetzt: SystemTime,
     melden: &mut dyn FnMut(u64, usize),
 ) -> Result<Statistik, String> {
-    let oben = fs::metadata(ordner).map_err(|e| tf!("„{}“ ließ sich nicht lesen: {e}", ordner.display(), e))?;
+    let oben = fs::metadata(ordner).map_err(|e| tf!("„{}“ ließ sich nicht lesen: {e}", ordner.display(), crate::dateiop::fehlertext(&e)))?;
     if !oben.is_dir() {
         return Err(tf!("„{}“ ist kein Ordner.", ordner.display()));
     }

@@ -11,7 +11,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::fotogruppe;
 use crate::kopieren::{self, kopieren, lohnt_noch_einmal, nochmal, nummer, Entfernt, Festschreiber, Knoten, Kopie, Wie};
@@ -817,7 +817,10 @@ impl Lauf<'_, '_> {
         match e {
             Entscheidung::NeuereBehalten => {
                 let zeit = |p: &Path| fs::symlink_metadata(p).and_then(|d| d.modified()).ok();
-                behalten(zeit(quelle) > zeit(ziel))
+                behalten(match (zeit(quelle), zeit(ziel)) {
+                    (Some(q), Some(z)) => neuer(q, z),
+                    (q, z) => q > z,
+                })
             }
             Entscheidung::GroessereBehalten => {
                 let groesse = |p: &Path| fs::symlink_metadata(p).map(|d| d.len()).unwrap_or(0);
@@ -1137,8 +1140,14 @@ impl Lauf<'_, '_> {
             self.bericht.fehler.push(tf!("„{}“ liegt in dem, was es ersetzen soll.", name));
             return Ok(());
         }
+        if verweist_auf(quelle, ziel) {
+            let name = quelle.file_name().unwrap_or_default().to_string_lossy();
+            self.bericht.fehler.push(tf!("„{}“ ist eine Verknüpfung auf das, was sie ersetzen soll.", name));
+            return Ok(());
+        }
         let ordner = ziel.parent().unwrap_or(Path::new("/"));
-        // Auf demselben Laufwerk: Das ist kein halber Rest, sondern das Original selbst, deshalb der andere Name
+        // Auf demselben Laufwerk nur eine Probe, ob es geht: Bis das Alte im Papierkorb liegt (ohne eigenen Papierkorb
+        // dauert das), bleibt das Original unter seinem Namen, wo es ist
         let mut neuname = OsString::from(".");
         neuname.push(kuerzen(ziel.file_name().unwrap_or_default(), 120));
         neuname.push(".nexplorer-neu");
@@ -1149,7 +1158,15 @@ impl Lauf<'_, '_> {
             Art::Verschieben => self.an_platz(quelle, &neu),
         };
         let (teil, kopie) = match umbenannt {
-            Ok(neu) => (neu, None),
+            Ok(neu) => {
+                if let Err(e) = self.an_platz(&neu, quelle) {
+                    let name = quelle.file_name().unwrap_or_default().to_string_lossy();
+                    self.bericht.fehler.push(tf!("„{}“ liegt noch als „{}“ da.", quelle.display(), neu.display()));
+                    self.bericht.fehler.push(tf!("„{}“: {}", name, fehlertext(&e)));
+                    return Ok(());
+                }
+                (quelle.to_path_buf(), None)
+            }
             Err(e) if e.kind() == io::ErrorKind::CrossesDevices => match self.daneben(quelle, ziel) {
                 Ok((teil, kopie)) => (teil, Some(kopie)),
                 Err(e) => return self.gescheitert(quelle, ziel, e),
@@ -1157,7 +1174,7 @@ impl Lauf<'_, '_> {
             Err(e) => return self.gescheitert(quelle, ziel, e),
         };
         let zurueck = || match &kopie {
-            None => umbenennen_sicher(&teil, quelle),
+            None => Ok(()),
             Some(_) => entfernen(&teil),
         };
         // Wo es keinen Papierkorb gibt, wird das Alte in den im Heimverzeichnis kopiert; der Balken bleibt, wo er ist
@@ -1381,6 +1398,22 @@ fn umbenennen_roh(von: &Path, nach: &Path) -> io::Result<()> {
     }
 }
 
+/// Ist `quelle` eine Verknüpfung, die auf `ziel` (oder etwas darin) zeigt? An dessen Stelle zeigte sie auf sich selbst.
+fn verweist_auf(quelle: &Path, ziel: &Path) -> bool {
+    let verknuepfung = |p: &Path| fs::symlink_metadata(p).is_ok_and(|d| d.file_type().is_symlink());
+    verknuepfung(quelle)
+        && !verknuepfung(ziel)
+        && matches!((fs::canonicalize(quelle), fs::canonicalize(ziel)), (Ok(q), Ok(z)) if q.starts_with(&z))
+}
+
+/// Ist `a` neuer als `b`? FAT und manche Netzlaufwerke merken sich nur ganze Sekunden (FAT jede zweite), andere etwas
+/// gröber als Linux: So viel darf eine unveränderte Kopie abweichen.
+pub(crate) fn neuer(a: SystemTime, b: SystemTime) -> bool {
+    let ganze = |t: SystemTime| t.duration_since(SystemTime::UNIX_EPOCH).is_ok_and(|d| d.subsec_nanos() == 0);
+    let spielraum = if ganze(a) || ganze(b) { crate::angleichen::UNGENAU } else { Duration::from_millis(10) };
+    a.duration_since(b).is_ok_and(|v| v > spielraum)
+}
+
 fn schon_da(pfad: &Path) -> io::Error {
     let name = pfad.file_name().unwrap_or(pfad.as_os_str()).to_string_lossy();
     io::Error::new(io::ErrorKind::AlreadyExists, tf!("„{}“ gibt es dort schon", name))
@@ -1506,6 +1539,23 @@ pub(crate) fn nur_schreibweise(von: &Path, nach: &Path) -> bool {
         && !fs::read_dir(ordner).is_ok_and(|l| l.flatten().any(|e| Some(e.file_name().as_os_str()) == nach.file_name()))
 }
 
+/// Wie [`umbenennen_sicher`], auch wenn sich nur die Schreibweise ändert: Unterscheidet das Laufwerk Groß und klein
+/// nicht, täte rename dann nichts und meldete Erfolg, deshalb über einen Zwischennamen.
+pub(crate) fn umbenennen_genau(von: &Path, nach: &Path) -> io::Result<()> {
+    if !nur_schreibweise(von, nach) {
+        return umbenennen_sicher(von, nach);
+    }
+    let mut name = OsString::from(".");
+    name.push(kuerzen(nach.file_name().unwrap_or_default(), 120));
+    name.push(".nexplorer-neu");
+    let zwischen = freier_name(nach.parent().unwrap_or(Path::new("/")), &name);
+    umbenennen_sicher(von, &zwischen)?;
+    umbenennen_sicher(&zwischen, nach).or_else(|e| match umbenennen_sicher(&zwischen, von) {
+        Ok(()) => Err(e),
+        Err(_) => Err(io::Error::other(tf!("„{}“ liegt noch als „{}“ da.", von.display(), zwischen.display()))),
+    })
+}
+
 /// Benennt einen Eintrag um, im selben Ordner. Gibt es den neuen Namen schon, passiert nichts (Fehler).
 pub fn umbenennen(pfad: &Path, neuer_name: &str) -> Bericht {
     let mut bericht = Bericht::default();
@@ -1530,8 +1580,7 @@ pub fn umbenennen(pfad: &Path, neuer_name: &str) -> Bericht {
         bericht.fehler.push(tf!("„{}“ gibt es hier schon.", name));
         return bericht;
     }
-    let ergebnis = if gleicher { fs::rename(pfad, &ziel) } else { umbenennen_sicher(pfad, &ziel) };
-    match ergebnis {
+    match umbenennen_genau(pfad, &ziel) {
         Ok(()) => bericht.geschafft(pfad, ziel),
         Err(e) => bericht.fehler.push(tf!("„{}“: {}", pfad.display(), fehlertext(&e))),
     }
@@ -1683,7 +1732,20 @@ pub fn fehlertext(e: &io::Error) -> String {
         io::ErrorKind::NotFound => t!("nicht gefunden").into(),
         io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => t!("kein Platz mehr").into(),
         io::ErrorKind::ReadOnlyFilesystem => t!("Laufwerk ist schreibgeschützt").into(),
-        _ => e.to_string(),
+        _ => match e.raw_os_error() {
+            Some(libc::EIO) => t!("Lese- oder Schreibfehler").into(),
+            Some(libc::ENODEV | libc::ENXIO | libc::ENOMEDIUM) => t!("das Gerät ist nicht mehr da").into(),
+            Some(libc::EFBIG) => t!("zu groß für dieses Laufwerk").into(),
+            Some(libc::EBUSY | libc::ETXTBSY) => t!("wird gerade benutzt").into(),
+            Some(libc::ENAMETOOLONG) => t!("der Name ist zu lang").into(),
+            Some(libc::ELOOP) => t!("die Verknüpfung führt im Kreis").into(),
+            Some(libc::ETIMEDOUT | libc::ENOTCONN | libc::EHOSTDOWN | libc::EHOSTUNREACH | libc::ENETUNREACH | libc::ECONNRESET) => {
+                t!("keine Verbindung").into()
+            }
+            // Die Nummer sagt niemandem etwas
+            Some(n) => e.to_string().replace(&format!(" (os error {n})"), ""),
+            None => e.to_string(),
+        },
     }
 }
 
@@ -1714,6 +1776,72 @@ pub(crate) mod tests {
             *rest.next().expect("mehr Fragen als Antworten")
         }, Some(heim));
         (b, gefragt)
+    }
+
+    #[test]
+    fn beim_ersetzen_bleibt_das_original_bis_das_alte_weg_ist() {
+        // Das Alte muss auf ein anderes Laufwerk: Das dauert, und so lange heißt das Original, wie es heißt
+        let Some((korb, speicher)) = zwei_laufwerke() else { return };
+        let (q, z) = (speicher.path().join("q"), speicher.path().join("z"));
+        fs::create_dir_all(&q).unwrap();
+        fs::create_dir_all(&z).unwrap();
+        fs::write(q.join("a.bin"), "neu").unwrap();
+        fs::write(z.join("a.bin"), vec![7u8; 9 << 20]).unwrap();
+        let mut gesehen = Vec::new();
+        let b = uebertragen_voll(&[q.join("a.bin")], &z, Art::Verschieben, &Steuerung::default(), &mut |_| {
+            // Solange das Alte noch nicht im Papierkorb ist
+            if fs::metadata(z.join("a.bin")).is_ok_and(|d| d.len() == 9 << 20) {
+                let reste = fs::read_dir(&z).unwrap().flatten().filter(|e| e.file_name() != "a.bin").count();
+                gesehen.push((q.join("a.bin").exists(), reste));
+            }
+        }, &mut |_| (Entscheidung::Ersetzen, false), Some(&korb.path().join("Trash")));
+        assert!(b.fehler.is_empty(), "{:?}", b.fehler);
+        assert!(!gesehen.is_empty() && gesehen.iter().all(|g| *g == (true, 0)), "{gesehen:?}");
+        assert_eq!((fs::read(z.join("a.bin")).unwrap(), q.join("a.bin").exists()), (b"neu".to_vec(), false));
+    }
+
+    #[test]
+    fn verknuepfung_ersetzt_nicht_ihr_ziel() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (q, z, heim) = (tmp.path().join("q"), tmp.path().join("z"), tmp.path().join("korb"));
+        fs::create_dir_all(&q).unwrap();
+        fs::create_dir_all(&z).unwrap();
+        fs::write(z.join("foto.jpg"), "echt").unwrap();
+        symlink("../z/foto.jpg", q.join("foto.jpg")).unwrap();
+        for art in [Art::Kopieren, Art::Verschieben] {
+            let (b, _) = mit_antworten(&[q.join("foto.jpg")], &z, art, &heim, &[(Entscheidung::Ersetzen, false)]);
+            assert_eq!(b.fehler, ["„foto.jpg“ ist eine Verknüpfung auf das, was sie ersetzen soll."]);
+            assert_eq!(fs::read_to_string(z.join("foto.jpg")).unwrap(), "echt");
+            assert!(!fs::symlink_metadata(z.join("foto.jpg")).unwrap().is_symlink() && b.ersetzt.is_empty());
+            assert!(fs::symlink_metadata(q.join("foto.jpg")).is_ok());
+        }
+        // Eine Verknüpfung woandershin darf
+        fs::write(tmp.path().join("andere"), "x").unwrap();
+        fs::remove_file(q.join("foto.jpg")).unwrap();
+        symlink("../andere", q.join("foto.jpg")).unwrap();
+        let (b, _) = mit_antworten(&[q.join("foto.jpg")], &z, Art::Kopieren, &heim, &[(Entscheidung::Ersetzen, false)]);
+        assert_eq!((b.fehler.len(), b.ersetzt.len()), (0, 1));
+    }
+
+    #[test]
+    fn neuer_mit_spielraum() {
+        let t = |s: u64, n: u32| UNIX_EPOCH + Duration::new(1_800_000_000 + s, n);
+        // Die Kopie auf dem Stick hat nur (jede zweite) ganze Sekunde
+        assert!(!neuer(t(11, 700_000_000), t(10, 0)) && !neuer(t(12, 0), t(11, 200_000_000)));
+        assert!(neuer(t(13, 0), t(10, 0)));
+        // Beide genau: Eine Sekunde zählt, Rundung auf 100 ns nicht
+        assert!(neuer(t(11, 5), t(10, 5)));
+        assert!(!neuer(t(10, 123_456_789), t(10, 123_456_700)));
+        assert!(!neuer(t(9, 5), t(10, 5)));
+    }
+
+    #[test]
+    fn systemfehler_ohne_nummer() {
+        let text = |n: i32| fehlertext(&io::Error::from_raw_os_error(n));
+        assert_eq!([text(libc::EIO), text(libc::ENODEV), text(libc::EFBIG)],
+            ["Lese- oder Schreibfehler", "das Gerät ist nicht mehr da", "zu groß für dieses Laufwerk"]);
+        assert!(!text(libc::EMLINK).contains("os error") && !text(libc::EMLINK).is_empty());
+        assert_eq!(fehlertext(&io::Error::other("Satz")), "Satz");
     }
 
     #[test]
