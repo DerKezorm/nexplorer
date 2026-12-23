@@ -10,6 +10,8 @@ use cxx_qt_lib::QString;
 use nex_core::{suche, t};
 use serde_json::{json, Value};
 
+use crate::einstellungen;
+
 #[cxx_qt::bridge]
 pub mod qobject {
     unsafe extern "C++" {
@@ -111,8 +113,7 @@ fn speicherort() -> Option<PathBuf> {
 }
 
 fn laden(datei: &Path) -> Vec<Suche> {
-    let Ok(text) = std::fs::read_to_string(datei) else { return Vec::new() };
-    let Ok(Value::Array(liste)) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+    let Some(liste) = einstellungen::liste(datei) else { return Vec::new() };
     let feld = |w: &Value, k: &str| w.get(k).and_then(Value::as_str).map(|s| s.trim().to_string());
     liste
         .iter()
@@ -128,11 +129,7 @@ fn laden(datei: &Path) -> Vec<Suche> {
 }
 
 fn sichern(datei: &Path, liste: &[Suche]) {
-    if let Some(ordner) = datei.parent() {
-        let _ = std::fs::create_dir_all(ordner);
-    }
-    let werte: Vec<Value> = liste.iter().map(Suche::json).collect();
-    let _ = std::fs::write(datei, serde_json::to_string_pretty(&werte).unwrap_or_default() + "\n");
+    einstellungen::sichern(datei, liste.iter().map(Suche::json).collect());
 }
 
 /// Warum `name` nicht geht; `alt` darf er bleiben, auch in anderer Schreibweise

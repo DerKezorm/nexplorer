@@ -278,13 +278,33 @@ ColumnLayout {
                 onActivated: i => bedingungen.aendern(zeile.index, { e: bedingungen.groessen[i] })
             }
             QQC2.ComboBox {
+                id: marke
                 visible: zeile.mm.eingabe === "schlagwort"
                 Layout.fillWidth: true
                 editable: true
                 model: bedingungen.marken
-                Component.onCompleted: editText = zeile.w
+                // Mit jeder neuen Liste wählt die ComboBox selbst den ersten Eintrag und schreibt ihn ins Feld. Darum gilt
+                // nur, was jemand auswählt oder tippt, und das Feld folgt sonst der Regel.
+                function zeigen() {
+                    currentIndex = bedingungen.marken.indexOf(zeile.w)
+                    if (editText !== zeile.w)
+                        editText = zeile.w
+                }
+                function uebernehmen() {
+                    bedingungen.aendern(zeile.index, { w: editText })
+                }
+                Component.onCompleted: zeigen()
+                onModelChanged: zeigen()
                 onActivated: i => bedingungen.aendern(zeile.index, { w: bedingungen.marken[i] })
-                onEditTextChanged: if (visible && editText !== zeile.w) bedingungen.aendern(zeile.index, { w: editText })
+                Connections {
+                    target: marke.contentItem
+                    // Gleich danach: Erst dann hat die ComboBox das Getippte zu einem vorhandenen Schlagwort ergänzt
+                    function onTextEdited() { Qt.callLater(marke.uebernehmen) }
+                }
+                Connections {
+                    target: zeile
+                    function onWChanged() { if (marke.editText !== zeile.w) marke.zeigen() }
+                }
             }
 
             Symbolknopf {

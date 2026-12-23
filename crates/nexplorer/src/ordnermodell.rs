@@ -2123,6 +2123,8 @@ impl qobject::Ordnermodell {
         if text == self.suche || self.papierkorb {
             return;
         }
+        // Die alte Suche hört gleich auf, nicht erst nach dem Neuaufbau der Liste
+        self.suche_abbruch.store(true, Ordering::Relaxed);
         self.as_mut().set_nach_rang(!text.is_empty() && text.to_string() != FLACH);
         self.as_mut().set_suche(text);
         self.as_mut().set_abgeschnitten(false);
@@ -3832,22 +3834,27 @@ impl qobject::Ordnermodell {
         self.einlesen(false);
     }
 
-    pub fn rueckgaengig(self: Pin<&mut Self>) {
-        if !auftraege::umkehren(true, self.besitzer()) {
-            self.meldung(qs(t!("Es gibt nichts rückgängig zu machen.")));
+    fn umkehren_melden(self: Pin<&mut Self>, wie: auftraege::Umkehrbar, nichts: &str) {
+        match wie {
+            auftraege::Umkehrbar::Ja => {}
+            auftraege::Umkehrbar::Nichts => self.meldung(qs(nichts)),
+            auftraege::Umkehrbar::Gesperrt(satz) => self.meldung(qs(&satz)),
         }
+    }
+
+    pub fn rueckgaengig(self: Pin<&mut Self>) {
+        let wie = auftraege::umkehren(true, self.besitzer());
+        self.umkehren_melden(wie, t!("Es gibt nichts rückgängig zu machen."));
     }
 
     pub fn zuruecknehmen(self: Pin<&mut Self>, nummer: i32, rueckgaengig: bool) {
-        if !auftraege::umkehren_nummer(nummer as u64, rueckgaengig, self.besitzer()) {
-            self.meldung(qs(t!("Diesen Schritt gibt es nicht mehr.")));
-        }
+        let wie = auftraege::umkehren_nummer(nummer as u64, rueckgaengig, self.besitzer());
+        self.umkehren_melden(wie, t!("Diesen Schritt gibt es nicht mehr."));
     }
 
     pub fn wiederholen(self: Pin<&mut Self>) {
-        if !auftraege::umkehren(false, self.besitzer()) {
-            self.meldung(qs(t!("Es gibt nichts zu wiederholen.")));
-        }
+        let wie = auftraege::umkehren(false, self.besitzer());
+        self.umkehren_melden(wie, t!("Es gibt nichts zu wiederholen."));
     }
 
     pub fn zuruecklegen(self: Pin<&mut Self>, pfade: &QStringList) {

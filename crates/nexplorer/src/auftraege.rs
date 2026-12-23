@@ -253,6 +253,24 @@ pub enum Arbeit {
     Herausholen { quellen: Vec<PathBuf>, ziel: Option<PathBuf> },
 }
 
+/// Womit ein Auftrag beschäftigt ist ([`Arbeit::orte`])
+#[derive(Default)]
+struct Orte {
+    quellen: Vec<PathBuf>,
+    ziele: Vec<PathBuf>,
+}
+
+impl Orte {
+    /// Fehlte dem Auftrag etwas, wenn diese Pfade verschwinden? Ein Ziel darin (der neue Ordner, in den gerade
+    /// kopiert wird) oder etwas von dem, was er liest. Dass beide nur im selben Ordner arbeiten, stört nicht.
+    fn stoert(&self, pfade: &[PathBuf]) -> bool {
+        pfade.iter().any(|p| {
+            self.ziele.iter().any(|z| z.starts_with(p))
+                || self.quellen.iter().any(|q| q.starts_with(p) || p.starts_with(q))
+        })
+    }
+}
+
 /// Sagt dem Fenster, was aus dem Auftrag wurde; auch dann, wenn er abgebrochen wurde, bevor er drankam
 pub struct Fertig(Option<Box<dyn FnOnce(Result<PathBuf, String>) + Send>>);
 
@@ -425,6 +443,47 @@ impl Arbeit {
             Arbeit::InNeuenOrdner { .. } => Some(Art::Verschieben),
             _ => None,
         }
+    }
+
+    /// Woraus es nimmt und wohin es schreibt, damit ihm Strg+Z nicht dazwischenkommt. Das Umkehren selbst steht nicht dabei,
+    /// das wartet ohnehin aufeinander.
+    fn orte(&self) -> Orte {
+        let paare = |p: &[(PathBuf, PathBuf)]| p.iter().flat_map(|(v, n)| [v.clone(), n.clone()]).collect::<Vec<_>>();
+        let (quellen, ziele) = match self {
+            Arbeit::Uebertragen { quellen, ziel, .. }
+            | Arbeit::Verknuepfen { quellen, ziel }
+            | Arbeit::Packen { quellen, ordner: ziel, .. }
+            | Arbeit::Entpacken { archive: quellen, ordner: ziel }
+            | Arbeit::InNeuenOrdner { quellen, ordner: ziel, .. } => (quellen.clone(), vec![ziel.clone()]),
+            Arbeit::NochEinmal { posten, .. } => {
+                (posten.iter().map(|p| p.quelle.clone()).collect(), posten.iter().map(|p| p.ziel.clone()).collect())
+            }
+            Arbeit::Angleichen { von, nach, .. } => (vec![von.clone()], vec![nach.clone()]),
+            Arbeit::Importieren { ziel, .. } | Arbeit::Pdf { ziel, .. } => (Vec::new(), vec![ziel.clone()]),
+            Arbeit::Herausholen { ziel, .. } => (Vec::new(), ziel.iter().cloned().collect()),
+            Arbeit::NeuerOrdner { ordner, .. } | Arbeit::NeueDatei { ordner, .. } | Arbeit::AusAblage { ordner, .. } => {
+                (Vec::new(), vec![ordner.clone()])
+            }
+            Arbeit::Regeln { ordner, vorschlaege } => {
+                (vec![ordner.clone()], vorschlaege.iter().filter(|v| !v.ziel.is_empty()).map(|v| PathBuf::from(&v.ziel)).collect())
+            }
+            Arbeit::Bilder { quellen: p, .. }
+            | Arbeit::Drehen { quellen: p, .. }
+            | Arbeit::Wegwerfen(p)
+            | Arbeit::Loeschen(p)
+            | Arbeit::Ordnersymbol { ordner: p, .. }
+            | Arbeit::Schlagwort { pfade: p, .. }
+            | Arbeit::Rechte { pfade: p, .. } => (p.clone(), Vec::new()),
+            Arbeit::Umbenennen { pfad, .. } => (vec![pfad.clone()], Vec::new()),
+            Arbeit::Serie(p) => (paare(p), Vec::new()),
+            Arbeit::Fotonamen(g) => (g.iter().flat_map(|p| paare(p)).collect(), Vec::new()),
+            Arbeit::Korb { .. }
+            | Arbeit::KorbLeeren
+            | Arbeit::Netzkorb(_)
+            | Arbeit::Umkehren { .. }
+            | Arbeit::SchlagwortUeberall { .. } => Default::default(),
+        };
+        Orte { quellen, ziele }
     }
 
     /// Muss es kopieren? Dann wartet es, bis die Übertragungen davor fertig sind.
@@ -728,6 +787,7 @@ struct Auftrag {
     laeuft: bool,
     /// Übertragung: läuft nacheinander mit den anderen
     schwer: bool,
+    orte: Orte,
     /// Getan, nur noch nicht aus der Liste genommen
     fertig: bool,
     gestartet: Option<Instant>,
@@ -742,6 +802,33 @@ struct Wartend {
     steuerung: Arc<Steuerung>,
     fenster: Option<Besitzer>,
     ablage_leeren: bool,
+}
+
+/// Strg+Z, während noch ein Schritt umgekehrt wird. Erst wenn der ganz fertig ist, darf der nächste beginnen: Sonst
+/// verschwände etwa der neue Ordner, aus dem die Dateien gerade erst zurückwandern.
+struct Umkehrwunsch {
+    /// Welcher Schritt; ohne: der jüngste, der dann da ist
+    nummer: Option<u64>,
+    rueckgaengig: bool,
+    fenster: Option<Besitzer>,
+}
+
+/// Was aus Strg+Z oder Strg+Umschalt+Z wird
+#[derive(Debug, PartialEq, Eq)]
+pub enum Umkehrbar {
+    /// Läuft oder kommt gleich dran
+    Ja,
+    /// Es gibt keinen Schritt (mehr)
+    Nichts,
+    /// Ein laufender Auftrag braucht noch, was der Schritt wegnähme; der Satz sagt, welcher
+    Gesperrt(String),
+}
+
+/// Wie es nach dem Umkehren eines Schritts weitergeht
+enum Danach {
+    Nichts,
+    Umkehren(Eintrag, Umkehrwunsch),
+    Gesperrt(Option<Besitzer>, String),
 }
 
 /// Das Fenster, das einen Auftrag gab, seine Nummer und der Stand der Auswahl dabei (Ordnermodell::beruehrt)
@@ -779,6 +866,10 @@ struct Zustand {
     auftraege: Vec<Auftrag>,
     wartend: VecDeque<Wartend>,
     journal: Journal,
+    /// Ein Schritt wird gerade umgekehrt (`true`: rückgängig, `false`: wiederholt); was danach kommt, wartet in
+    /// `umkehrungen`
+    kehrt_um: Option<bool>,
+    umkehrungen: VecDeque<Umkehrwunsch>,
     naechste: i32,
     anzeige: Option<CxxQtThread<qobject::Auftragsliste>>,
     fragen: Vec<Frage>,
@@ -819,6 +910,7 @@ pub fn einreihen(arbeit: Arbeit, fenster: Option<Besitzer>, ablage_leeren: bool)
         stand: Stand::default(),
         laeuft: !schwer,
         schwer,
+        orte: arbeit.orte(),
         fertig: false,
         gestartet: (!schwer).then(Instant::now),
         messer: Tempomesser::default(),
@@ -834,19 +926,98 @@ pub fn einreihen(arbeit: Arbeit, fenster: Option<Besitzer>, ablage_leeren: bool)
 }
 
 /// Strg+Z (`rueckgaengig`) oder Strg+Umschalt+Z
-pub fn umkehren(rueckgaengig: bool, fenster: Besitzer) -> bool {
+pub fn umkehren(rueckgaengig: bool, fenster: Besitzer) -> Umkehrbar {
+    umkehren_wunsch(Umkehrwunsch { nummer: None, rueckgaengig, fenster: Some(fenster) })
+}
+
+/// Kehrt gleich um oder, solange noch ein anderer Schritt dabei ist, danach. Braucht ein laufender Auftrag noch, was der
+/// Schritt wegnähme, geschieht nichts.
+fn umkehren_wunsch(mut w: Umkehrwunsch) -> Umkehrbar {
     let eintrag = {
         let mut z = zustand();
-        let e = if rueckgaengig { z.journal.rueckgaengig_nehmen() } else { z.journal.wiederholen_nehmen() };
+        let danach = z.kehrt_um.is_some();
+        if danach {
+            let Some(nummer) = z.spaeter_umkehren(w.nummer, w.rueckgaengig) else { return Umkehrbar::Nichts };
+            w.nummer = nummer;
+        }
+        // Gibt es den Schritt erst nach dem Umkehren davor, wird dann geprüft
+        if let Some(satz) = z.gesperrt(&w).filter(|_| !danach || w.nummer.is_some()) {
+            return Umkehrbar::Gesperrt(satz);
+        }
+        if danach {
+            z.umkehrungen.push_back(w);
+            return Umkehrbar::Ja;
+        }
+        let Some(e) = z.umkehrung_nehmen(&w) else { return Umkehrbar::Nichts };
+        z.kehrt_um = Some(w.rueckgaengig);
         anzeigen(&z);
         e
     };
-    match eintrag {
-        Some(eintrag) => {
-            einreihen(Arbeit::Umkehren { eintrag, rueckgaengig }, Some(fenster), false);
-            true
+    einreihen(Arbeit::Umkehren { eintrag, rueckgaengig: w.rueckgaengig }, w.fenster, false);
+    Umkehrbar::Ja
+}
+
+impl Zustand {
+    fn umkehrung_nehmen(&mut self, w: &Umkehrwunsch) -> Option<Eintrag> {
+        match w.nummer {
+            Some(n) => self.journal.nehmen(n, w.rueckgaengig),
+            None if w.rueckgaengig => self.journal.rueckgaengig_nehmen(),
+            None => self.journal.wiederholen_nehmen(),
         }
-        None => false,
+    }
+
+    /// Kopiert etwa noch jemand in den Ordner, den dieser Schritt wegnähme? Dann der Satz dazu.
+    fn gesperrt(&self, w: &Umkehrwunsch) -> Option<String> {
+        let stapel = self.journal.stapel(w.rueckgaengig);
+        let eintrag = match w.nummer {
+            Some(n) => stapel.iter().find(|e| e.nummer == n),
+            None => stapel.last(),
+        }?;
+        let pfade = eintrag.schritt.nimmt_weg(w.rueckgaengig);
+        let a = self.auftraege.iter().find(|a| !a.fertig && a.orte.stoert(&pfade))?;
+        let titel = &a.titel;
+        Some(tf!("Das geht erst, wenn dieser Auftrag fertig ist: {titel}", titel))
+    }
+
+    /// Welcher Schritt dran ist, wenn alle Wünsche davor erfüllt sind. Schon jetzt festgelegt, damit nicht etwas
+    /// dazwischenkommt, das erst nach dem Tastendruck geschah. `Some(None)`: Es gibt ihn erst nach dem Umkehren davor
+    /// (Wiederholen gleich nach Rückgängig). `None`: Es gibt keinen.
+    fn spaeter_umkehren(&self, nummer: Option<u64>, rueckgaengig: bool) -> Option<Option<u64>> {
+        let vergeben = |n: u64| self.umkehrungen.iter().any(|u| u.nummer == Some(n));
+        let mut frei = self.journal.stapel(rueckgaengig).iter().rev().map(|e| e.nummer).filter(|n| !vergeben(*n));
+        if let Some(n) = nummer {
+            return frei.any(|f| f == n).then_some(nummer);
+        }
+        // Was gerade in die andere Richtung geht oder gehen soll, legt hier noch einen Schritt obenauf
+        let kommt = usize::from(self.kehrt_um == Some(!rueckgaengig))
+            + self.umkehrungen.iter().filter(|u| u.rueckgaengig != rueckgaengig).count();
+        let darauf = self.umkehrungen.iter().filter(|u| u.rueckgaengig == rueckgaengig && u.nummer.is_none()).count();
+        if kommt > darauf {
+            return Some(None);
+        }
+        frei.next().map(Some)
+    }
+
+    /// Ein Schritt ist umgekehrt: der nächste gewünschte. Ging es nicht `glatt`, verfallen die übrigen, denn sie zählten
+    /// darauf.
+    fn naechste_umkehrung(&mut self, glatt: bool) -> Danach {
+        if !glatt {
+            self.umkehrungen.clear();
+        }
+        while let Some(w) = self.umkehrungen.pop_front() {
+            // Seit dem Tastendruck kann ein Auftrag dazugekommen sein
+            if let Some(satz) = self.gesperrt(&w) {
+                self.umkehrungen.clear();
+                self.kehrt_um = None;
+                return Danach::Gesperrt(w.fenster, satz);
+            }
+            if let Some(e) = self.umkehrung_nehmen(&w) {
+                self.kehrt_um = Some(w.rueckgaengig);
+                return Danach::Umkehren(e, w);
+            }
+        }
+        self.kehrt_um = None;
+        Danach::Nichts
     }
 }
 
@@ -956,7 +1127,7 @@ fn erledigen(w: Wartend) {
         (b, erfolg, fuers)
     };
     bescheid_geben(kennung, &titel, &bericht);
-    {
+    let naechste = {
         let mut z = zustand();
         z.auftraege.retain(|a| a.kennung != kennung);
         if bericht.fehler.len() >= ab {
@@ -973,25 +1144,37 @@ fn erledigen(w: Wartend) {
         weiterreichen(&mut z);
         // Namen oder Schlagworte können sich geändert haben: die nächste Suche liest neu ein
         suche::vergessen();
+        let mut naechste = Danach::Nichts;
         match fuers {
             Fuers::Nichts => {}
             Fuers::Neu(s) => z.journal.eintragen(s),
             Fuers::NeuAls(text, s) => z.journal.eintragen_als(text, s),
             Fuers::Umgekehrt { eintrag, gegen, rest, rueckgaengig } => {
                 let ganz = gegen.is_none();
+                let glatt = rest.is_none() && bericht.fehler.is_empty() && !bericht.abgebrochen;
                 if let Some(gegen) = gegen {
                     z.journal.umgekehrt(eintrag.text.clone(), gegen, rueckgaengig);
                 }
                 if let Some(rest) = rest {
                     z.journal.zuruecklegen(eintrag, rest, ganz, rueckgaengig);
                 }
+                naechste = z.naechste_umkehrung(glatt);
             }
         }
         if am_korb {
             z.journal.geleertes_streichen();
         }
         anzeigen(&z);
-    }
+        naechste
+    };
+    let gesperrt = match naechste {
+        Danach::Umkehren(eintrag, w) => {
+            einreihen(Arbeit::Umkehren { eintrag, rueckgaengig: w.rueckgaengig }, w.fenster, false);
+            None
+        }
+        Danach::Gesperrt(fenster, satz) => fenster.map(|f| (f.0, satz)),
+        Danach::Nichts => None,
+    };
     if let Some((fenster, _, beruehrt)) = fenster {
         let text = berichtstext(&bericht, erfolg);
         let heil = bericht.fehler.is_empty();
@@ -1006,6 +1189,10 @@ fn erledigen(w: Wartend) {
                 m.auftrag_fertig(text, heil, ziele, leeren, beruehrt)
             }
         });
+    }
+    // Zuletzt, sonst stünde gleich wieder die Meldung des Auftrags da
+    if let Some((fenster, satz)) = gesperrt {
+        let _ = fenster.queue(move |m| m.meldung(QString::from(satz.as_str())));
     }
 }
 
@@ -1326,6 +1513,15 @@ fn anzeigen(z: &Zustand) {
     let _ = anzeige.queue(move |liste| liste.uebernehmen(bild));
 }
 
+/// Etwas, das außerhalb der Aufträge nicht ging, in dieselbe Liste
+pub fn fehler_melden(titel: String, satz: String) {
+    let mut z = zustand();
+    z.naechste += 1;
+    let kennung = z.naechste;
+    z.fehler.push(Misslungen { kennung, titel, fehler: vec![satz], posten: Vec::new(), art: Art::Kopieren, fenster: None });
+    anzeigen(&z);
+}
+
 /// Was nicht ging, als JSON für die Anzeige: `[{nummer, titel, fehler: [...], mehr, nochmal}]`, das Neueste zuerst; leer,
 /// wenn nichts da ist
 fn fehler_json(fehler: &[Misslungen]) -> String {
@@ -1396,20 +1592,8 @@ fn journal_json(j: &Journal) -> String {
 }
 
 /// Ein bestimmter Schritt aus dem Verlauf, auch ein älterer (Fenster „Verlauf“)
-pub fn umkehren_nummer(nummer: u64, rueckgaengig: bool, fenster: Besitzer) -> bool {
-    let eintrag = {
-        let mut z = zustand();
-        let e = z.journal.nehmen(nummer, rueckgaengig);
-        anzeigen(&z);
-        e
-    };
-    match eintrag {
-        Some(eintrag) => {
-            einreihen(Arbeit::Umkehren { eintrag, rueckgaengig }, Some(fenster), false);
-            true
-        }
-        None => false,
-    }
+pub fn umkehren_nummer(nummer: u64, rueckgaengig: bool, fenster: Besitzer) -> Umkehrbar {
+    umkehren_wunsch(Umkehrwunsch { nummer: Some(nummer), rueckgaengig, fenster: Some(fenster) })
 }
 
 /// Größe (-1 bei Ordnern) und Änderungszeit in ms
@@ -1716,6 +1900,151 @@ mod tests {
         assert_eq!((&j[1]["nummer"], &j[1]["nochmal"], &j[0]["nochmal"]), (&1.into(), &1.into(), &0.into()));
         assert_eq!((&j[0]["titel"], &j[0]["mehr"], &j[1]["titel"]), (&"neu".into(), &5.into(), &"alt".into()));
         assert_eq!(j[0]["fehler"].as_array().unwrap().len(), 200);
+    }
+
+    #[test]
+    fn was_dem_auftrag_in_die_quere_kommt() {
+        let schritt = Schritt::Folge(vec![
+            Schritt::Angelegt("/neu".into()),
+            Schritt::Umbenannt { vorher: "/v".into(), nachher: "/n".into() },
+            Schritt::Rechte(Vec::new()),
+        ]);
+        assert_eq!(schritt.nimmt_weg(true), [PathBuf::from("/neu"), "/n".into()]);
+        assert_eq!(schritt.nimmt_weg(false), [PathBuf::from("/v")]);
+        let pfade = |p: &[&str]| p.iter().map(PathBuf::from).collect::<Vec<_>>();
+        let orte = Arbeit::Uebertragen { quellen: pfade(&["/a/film", "/b"]), ziel: "/z/urlaub/1".into(), art: Art::Verschieben }.orte();
+        for stoert in ["/z/urlaub/1", "/z/urlaub", "/a/film", "/a", "/b/darin"] {
+            assert!(orte.stoert(&pfade(&["/ganz/woanders", stoert])), "{stoert}");
+        }
+        for egal in ["/z/urlaub/1/brief", "/z/urlaub 2", "/a/foto", "/c"] {
+            assert!(!orte.stoert(&pfade(&[egal])), "{egal}");
+        }
+    }
+
+    /// Alles über `ZUSTAND`, den alle Tests teilen: deshalb in einem
+    #[test]
+    fn umkehren_nacheinander() {
+        let t = tempfile::tempdir().unwrap();
+        let o = |n: &str| t.path().join(n);
+        let wunsch = |nummer, rueckgaengig| umkehren_wunsch(Umkehrwunsch { nummer, rueckgaengig, fenster: None });
+        let ruhe = || {
+            let seit = Instant::now();
+            loop {
+                let z = zustand();
+                if z.kehrt_um.is_none() && z.auftraege.is_empty() {
+                    return;
+                }
+                drop(z);
+                assert!(seit.elapsed() < Duration::from_secs(20), "dauert zu lang");
+                thread::sleep(Duration::from_millis(2));
+            }
+        };
+        let umbenannt = |vorher: &str, nachher: &str| Schritt::Umbenannt { vorher: o(vorher), nachher: o(nachher) };
+
+        // a → b → c → d; drei Mal Strg+Z, bevor das erste fertig ist: der Reihe nach, bis wieder a dasteht
+        std::fs::write(o("d"), "x").unwrap();
+        let laufend = {
+            let mut z = zustand();
+            for (v, n) in [("a", "b"), ("b", "c"), ("c", "d")] {
+                z.journal.eintragen(umbenannt(v, n));
+            }
+            z.kehrt_um = Some(true);
+            z.journal.rueckgaengig_nehmen().unwrap()
+        };
+        assert_eq!([wunsch(None, true), wunsch(None, true)], [Umkehrbar::Ja, Umkehrbar::Ja]);
+        assert_eq!(wunsch(None, true), Umkehrbar::Nichts);
+        assert!(o("d").exists() && !o("c").exists(), "wartet auf das erste");
+        // Was erst nach dem Tastendruck geschieht, ist nicht gemeint
+        std::fs::write(o("neu"), "").unwrap();
+        zustand().journal.eintragen(umbenannt("alt", "neu"));
+        einreihen(Arbeit::Umkehren { eintrag: laufend, rueckgaengig: true }, None, false);
+        ruhe();
+        assert!(o("a").exists() && o("neu").exists() && !o("alt").exists());
+        assert_eq!(zustand().journal.stapel(true).len(), 1);
+
+        // Rückgängig und gleich Wiederholen: Den Schritt dafür gibt es erst danach
+        let laufend = {
+            let mut z = zustand();
+            while z.journal.wiederholen_nehmen().is_some() {}
+            z.kehrt_um = Some(true);
+            z.journal.rueckgaengig_nehmen().unwrap()
+        };
+        assert_eq!(wunsch(None, false), Umkehrbar::Ja);
+        assert_eq!(wunsch(None, false), Umkehrbar::Nichts, "nur der eine kommt dazu");
+        einreihen(Arbeit::Umkehren { eintrag: laufend, rueckgaengig: true }, None, false);
+        ruhe();
+        assert!(o("neu").exists() && !o("alt").exists());
+
+        // Geht das erste nicht, bleibt der Ordner, in dem noch etwas liegt
+        std::fs::create_dir(o("ordner")).unwrap();
+        for p in ["ordner/film", "film"] {
+            std::fs::write(o(p), p).unwrap();
+        }
+        let laufend = {
+            let mut z = zustand();
+            z.journal.eintragen(Schritt::Angelegt(o("ordner")));
+            z.journal.eintragen(Schritt::Verschoben(vec![(o("film"), o("ordner/film"))]));
+            z.kehrt_um = Some(true);
+            z.journal.rueckgaengig_nehmen().unwrap()
+        };
+        assert_eq!(wunsch(None, true), Umkehrbar::Ja);
+        einreihen(Arbeit::Umkehren { eintrag: laufend, rueckgaengig: true }, None, false);
+        ruhe();
+        assert_eq!(std::fs::read_to_string(o("ordner/film")).unwrap(), "ordner/film");
+        assert_eq!(std::fs::read_to_string(o("film")).unwrap(), "film");
+        assert_eq!(zustand().journal.stapel(true).len(), 3, "beide Schritte sind noch da");
+
+        // Solange etwas in den neuen Ordner unterwegs ist, bleibt er; danach geht es
+        std::fs::create_dir(o("urlaub")).unwrap();
+        let unterwegs = |orte| Auftrag {
+            kennung: -1,
+            titel: "Film kopieren".into(),
+            steuerung: Default::default(),
+            stand: Stand::default(),
+            laeuft: true,
+            schwer: true,
+            orte,
+            fertig: false,
+            gestartet: None,
+            messer: Tempomesser::default(),
+        };
+        let kopie = |ziel: PathBuf| unterwegs(Arbeit::Uebertragen { quellen: vec!["/stick/film".into()], ziel, art: Art::Kopieren }.orte());
+        {
+            let mut z = zustand();
+            z.journal.eintragen(Schritt::Angelegt(o("urlaub")));
+            z.auftraege.push(kopie(o("urlaub/tag 1")));
+        }
+        let satz = "Das geht erst, wenn dieser Auftrag fertig ist: Film kopieren";
+        assert_eq!(wunsch(None, true), Umkehrbar::Gesperrt(satz.into()));
+        let nummer = zustand().journal.stapel(true).last().unwrap().nummer;
+        assert_eq!(wunsch(Some(nummer), true), Umkehrbar::Gesperrt(satz.into()));
+        assert!(o("urlaub").is_dir() && zustand().kehrt_um.is_none());
+        // Kam die Kopie erst nach dem zweiten Strg+Z dazu, hält sie den wartenden Schritt auf
+        std::fs::write(o("y"), "").unwrap();
+        let laufend = {
+            let mut z = zustand();
+            z.auftraege.clear();
+            z.journal.eintragen(umbenannt("x", "y"));
+            z.kehrt_um = Some(true);
+            z.journal.rueckgaengig_nehmen().unwrap()
+        };
+        assert_eq!(wunsch(None, true), Umkehrbar::Ja);
+        zustand().auftraege.push(kopie(o("urlaub")));
+        einreihen(Arbeit::Umkehren { eintrag: laufend, rueckgaengig: true }, None, false);
+        let seit = Instant::now();
+        while zustand().kehrt_um.is_some() {
+            assert!(seit.elapsed() < Duration::from_secs(20), "dauert zu lang");
+            thread::sleep(Duration::from_millis(2));
+        }
+        assert!(o("x").exists() && o("urlaub").is_dir());
+        // Eine Kopie nur nebenan stört nicht
+        {
+            let mut z = zustand();
+            z.auftraege.clear();
+            z.auftraege.push(kopie(t.path().to_path_buf()));
+            assert_eq!(z.gesperrt(&Umkehrwunsch { nummer: None, rueckgaengig: true, fenster: None }), None);
+            z.auftraege.clear();
+        }
     }
 
     /// Braucht nachgestellte Dienste am Sitzungsbus: `python3 werkzeuge/wach-probe.py <Testprogramm>` startet ihn

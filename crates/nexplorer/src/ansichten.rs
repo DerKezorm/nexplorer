@@ -8,7 +8,10 @@ use std::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
+use nex_core::konfigdatei;
 use serde_json::Value;
+
+use crate::einstellungen;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -50,21 +53,21 @@ fn speicherort() -> Option<PathBuf> {
 }
 
 fn laden(datei: &Path) -> BTreeMap<String, Value> {
-    let Ok(text) = std::fs::read_to_string(datei) else { return BTreeMap::new() };
-    match serde_json::from_str::<Value>(&text) {
-        Ok(Value::Object(m)) => m.into_iter().filter(|(_, v)| v.is_object()).collect(),
-        _ => BTreeMap::new(),
-    }
+    einstellungen::objekt(datei).unwrap_or_default().into_iter().filter(|(_, v)| v.is_object()).collect()
 }
 
 fn sichern(datei: &Path, alle: &BTreeMap<String, Value>) {
+    let wert = serde_json::json!(alle);
     if let Some(ordner) = datei.parent() {
         let _ = std::fs::create_dir_all(ordner);
     }
-    let text = serde_json::to_string(alle).unwrap_or_default() + "\n";
-    // Erst daneben schreiben, dann umbenennen: ein Absturz mittendrin lässt die alte Datei ganz
+    if konfigdatei::unlesbares_beiseite(datei, &wert).is_err() {
+        return;
+    }
+    // Erst daneben schreiben, dann umbenennen: ein Absturz mittendrin lässt die alte Datei ganz. Ohne auf die Platte zu
+    // warten, denn das hier geschieht bei jeder Änderung der Ansicht.
     let neu = datei.with_extension("json.neu");
-    if std::fs::write(&neu, text).is_ok() {
+    if std::fs::write(&neu, wert.to_string() + "\n").is_ok() {
         let _ = std::fs::rename(&neu, datei);
     }
 }
@@ -153,6 +156,9 @@ mod tests {
         assert_eq!(laden(&datei).len(), 1);
         std::fs::write(&datei, "kaputt").unwrap();
         assert!(laden(&datei).is_empty());
+        sichern(&datei, &alle);
+        assert_eq!(laden(&datei), alle);
+        assert_eq!(std::fs::read_to_string(datei.with_file_name("ansichten.json.kaputt")).unwrap(), "kaputt");
 
         // Zu viele: erst die verschwundenen Ordner, dann von vorn
         let echt = t.path().to_string_lossy().into_owned();

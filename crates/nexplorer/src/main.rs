@@ -11,6 +11,7 @@ mod darstellung;
 mod dateiwahl;
 mod dienstmenues;
 mod eigenschaften;
+mod einstellungen;
 mod lucide;
 mod ordnermodell;
 mod portal;

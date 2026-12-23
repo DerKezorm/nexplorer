@@ -5,14 +5,13 @@
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
-use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::t;
 
 /// So viel Arbeitsspeicher darf ein Hilfsprogramm höchstens belegen (eingeblendete Dateien zählen nicht)
-const SPEICHER_GRENZE: libc::rlim_t = 4 * 1024 * 1024 * 1024;
+const SPEICHER_GRENZE: u64 = 4 * 1024 * 1024 * 1024;
 
 /// Liest eine gewöhnliche Datei (auch über eine Verknüpfung), höchstens `grenze` Bytes. Pipes, Geräte, Sockets und
 /// Größeres sind ein Fehler.
@@ -54,8 +53,15 @@ pub fn ausgabe(befehl: &Command, sekunden: u32, grenze: u64) -> Option<Ausgabe> 
 /// Wie `ausgabe`; der Befehl bekommt `eingabe` auf der Standardeingabe (für Passwörter: dort sieht sie kein anderer
 /// Prozess) und kein Terminal, an dem er stattdessen fragen könnte.
 pub fn ausgabe_mit(befehl: &Command, eingabe: Option<&[u8]>, sekunden: u32, grenze: u64) -> Option<Ausgabe> {
-    let mut c = Command::new("timeout");
-    c.args(["-k", "5", &sekunden.to_string()]).arg(befehl.get_program()).args(befehl.get_args());
+    // Grenze und eigene Sitzung setzen vorgeschaltete Programme (util-linux), nicht `pre_exec`: Damit nähme Rust `fork`,
+    // und das hält bei jedem Start die Speicherverwaltung des ganzen Programms an. Bei tausend Dokumenten hintereinander
+    // stand davon das Fenster.
+    let mut c = Command::new(if eingabe.is_some() { "setsid" } else { "prlimit" });
+    if eingabe.is_some() {
+        c.arg("prlimit");
+    }
+    c.arg(format!("--data={SPEICHER_GRENZE}"));
+    c.args(["timeout", "-k", "5", &sekunden.to_string()]).arg(befehl.get_program()).args(befehl.get_args());
     for (k, v) in befehl.get_envs() {
         match v {
             Some(v) => c.env(k, v),
@@ -64,18 +70,6 @@ pub fn ausgabe_mit(befehl: &Command, eingabe: Option<&[u8]>, sekunden: u32, gren
     }
     if let Some(o) = befehl.get_current_dir() {
         c.current_dir(o);
-    }
-    let ohne_terminal = eingabe.is_some();
-    // SAFETY: setrlimit und setsid sind zwischen fork und exec erlaubt und fassen nur den neuen Prozess an
-    unsafe {
-        c.pre_exec(move || {
-            if ohne_terminal {
-                libc::setsid();
-            }
-            let g = libc::rlimit { rlim_cur: SPEICHER_GRENZE, rlim_max: SPEICHER_GRENZE };
-            libc::setrlimit(libc::RLIMIT_DATA, &g);
-            Ok(())
-        });
     }
     let ein = if eingabe.is_some() { Stdio::piped() } else { Stdio::null() };
     let mut kind = c.stdin(ein).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
@@ -127,6 +121,22 @@ mod tests {
         assert!(!ausgabe(Command::new("sh").args(["-c", "echo x; exit 3"]), 10, 100).unwrap().gelungen);
         let a = ausgabe_mit(&Command::new("cat"), Some(b"geheim\n"), 10, 100).unwrap();
         assert!(a.gelungen && !a.zu_lang && a.daten == b"geheim\n");
+        // Ein eigenes Kind je Aufruf, mit Speichergrenze; mit Eingabe auch in einer eigenen Sitzung, ohne Terminal
+        let lage = |ein: Option<&[u8]>| {
+            let mut sh = Command::new("sh");
+            sh.args(["-c", "ulimit -d; ps -o sid= -p $$"]);
+            let aus = ausgabe_mit(&sh, ein, 10, 100).unwrap();
+            assert!(aus.gelungen);
+            let text = String::from_utf8(aus.daten).unwrap();
+            let zahlen: Vec<u64> = text.split_whitespace().map(|z| z.parse().unwrap()).collect();
+            (zahlen[0], zahlen[1])
+        };
+        // SAFETY: fragt nur nach der eigenen Sitzung
+        let eigene = unsafe { libc::getsid(0) } as u64;
+        assert_eq!(lage(None), (SPEICHER_GRENZE / 1024, eigene));
+        let (grenze, sitzung) = lage(Some(b""));
+        assert!(grenze == SPEICHER_GRENZE / 1024 && sitzung != eigene);
+        assert!(!ausgabe(&Command::new("gibt-es-nicht-xyz"), 10, 100).unwrap().gelungen);
         // Endlose Ausgabe und endloses Warten kommen beide zurück
         let start = Instant::now();
         let a = ausgabe(Command::new("cat").arg("/dev/zero"), 30, 1000).unwrap();

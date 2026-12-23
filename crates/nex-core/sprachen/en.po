@@ -622,6 +622,14 @@ msgstr "The image cannot be rotated without loss, it stays as it was."
 msgid "{} Das Original liegt im Papierkorb."
 msgstr "{} The original is in the trash."
 
+#: einstellungen.rs
+msgid "Einstellungen lesen"
+msgstr "Reading settings"
+
+#: einstellungen.rs
+msgid "„{name}“ ist beschädigt und wird nicht benutzt. Bei der nächsten Änderung bleibt die Datei als „{name}.kaputt“ in „{ordner}“ liegen."
+msgstr "“{name}” is damaged and not being used. With the next change, the file is kept as “{name}.kaputt” in “{ordner}”."
+
 #: fotogruppe.rs
 msgid "„{}“ heißt jetzt „{}“."
 msgstr "“{}” is now called “{}”."
@@ -8329,6 +8337,10 @@ msgid "1 Element zurückgelegt."
 msgid_plural "{n} Elemente zurückgelegt."
 msgstr[0] "1 item restored."
 msgstr[1] "{n} items restored."
+
+#: auftraege.rs
+msgid "Das geht erst, wenn dieser Auftrag fertig ist: {titel}"
+msgstr "This has to wait until this job is finished: {titel}"
 
 #: auftraege.rs
 msgid "Rechte von {wer} und allem darin geändert."

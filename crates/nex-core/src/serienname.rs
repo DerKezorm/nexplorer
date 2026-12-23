@@ -241,8 +241,7 @@ fn neue_namen(dateien: &[PathBuf], auftrag: &Auftrag, nummer: u64) -> Result<Vec
 /// Wie [`vorschau`], mit Fotos aus mehreren Dateien: Jede Gruppe zählt als eine Nummer, und geht eine ihrer Dateien
 /// nicht, geht keine.
 pub fn vorschau_gruppen(gruppen: &[Vec<PathBuf>], auftrag: &Auftrag) -> Vec<Zeile> {
-    let quellen: HashSet<&Path> = gruppen.iter().flatten().map(PathBuf::as_path).collect();
-    let mut zeilen: Vec<Zeile> = Vec::with_capacity(quellen.len());
+    let mut zeilen: Vec<Zeile> = Vec::with_capacity(gruppen.iter().map(Vec::len).sum());
     for (i, dateien) in gruppen.iter().enumerate() {
         let namen = neue_namen(dateien, auftrag, i as u64);
         for (k, pfad) in dateien.iter().enumerate() {
@@ -253,68 +252,123 @@ pub fn vorschau_gruppen(gruppen: &[Vec<PathBuf>], auftrag: &Auftrag) -> Vec<Zeil
             });
         }
     }
-    // Doppelte Ziele in der Auswahl, und Ziele, die es schon gibt und die nicht selbst umbenannt werden
+    // Doppelte Ziele in der Auswahl
     let mut ziele: HashMap<PathBuf, usize> = HashMap::new();
     for z in zeilen.iter().filter(|z| z.problem.is_none()) {
         *ziele.entry(z.pfad.with_file_name(&z.neu)).or_default() += 1;
     }
     for z in zeilen.iter_mut().filter(|z| z.problem.is_none() && !z.gleich()) {
-        let ziel = z.pfad.with_file_name(&z.neu);
-        if ziele.get(&ziel).copied().unwrap_or(0) > 1 {
+        if ziele.get(&z.pfad.with_file_name(&z.neu)).copied().unwrap_or(0) > 1 {
             z.problem = Some(tf!("„{}“ entstünde mehrmals.", z.neu));
-        } else if fs::symlink_metadata(&ziel).is_ok() && !quellen.contains(ziel.as_path()) && !dateiop::nur_schreibweise(&z.pfad, &ziel) {
-            z.problem = Some(tf!("„{}“ gibt es hier schon.", z.neu));
         }
     }
-    let mut ab = 0;
+    // Ziele, die es schon gibt. Frei wird ein Platz nur, wenn sein Eintrag selbst umbenannt wird; kann der nicht, geht auch
+    // nicht, wer darauf wartet, und so weiter die Kette entlang.
+    let mut wartet_auf: HashMap<PathBuf, Vec<usize>> = HashMap::new();
+    for (i, z) in zeilen.iter().enumerate().filter(|(_, z)| !z.gleich()) {
+        let ziel = z.pfad.with_file_name(&z.neu);
+        if fs::symlink_metadata(&ziel).is_ok() && !dateiop::nur_schreibweise(&z.pfad, &ziel) {
+            wartet_auf.entry(ziel).or_default().push(i);
+        }
+    }
+    let stelle: HashMap<&Path, usize> = gruppen.iter().flatten().enumerate().map(|(i, p)| (p.as_path(), i)).collect();
+    // Bei einem Foto aus mehreren Dateien gehen alle oder keine
+    let mut foto: Vec<std::ops::Range<usize>> = Vec::with_capacity(zeilen.len());
     for dateien in gruppen {
-        let foto = &mut zeilen[ab..ab + dateien.len()];
-        ab += dateien.len();
-        if let Some(f) = foto.iter().find_map(|z| z.problem.clone()) {
-            foto.iter_mut().filter(|z| z.problem.is_none()).for_each(|z| z.problem = Some(f.clone()));
+        let ab = foto.len();
+        foto.extend(std::iter::repeat_n(ab..ab + dateien.len(), dateien.len()));
+    }
+    let belegt = |i: &usize, zeilen: &mut Vec<Zeile>, offen: &mut Vec<usize>| {
+        if zeilen[*i].problem.is_none() {
+            zeilen[*i].problem = Some(tf!("„{}“ gibt es hier schon.", zeilen[*i].neu));
+            offen.push(*i);
+        }
+    };
+    let mut offen: Vec<usize> = (0..zeilen.len()).filter(|i| zeilen[*i].problem.is_some()).collect();
+    for (ziel, wer) in &wartet_auf {
+        // Dort liegt etwas, das nicht ausgewählt ist oder so bleibt, wie es heißt
+        if stelle.get(ziel.as_path()).is_none_or(|i| zeilen[*i].gleich()) {
+            wer.iter().for_each(|i| belegt(i, &mut zeilen, &mut offen));
+        }
+    }
+    while let Some(i) = offen.pop() {
+        for k in foto[i].clone() {
+            if zeilen[k].problem.is_none() {
+                zeilen[k].problem = zeilen[i].problem.clone();
+                offen.push(k);
+            }
+        }
+        for k in wartet_auf.get(&zeilen[i].pfad).into_iter().flatten() {
+            belegt(k, &mut zeilen, &mut offen);
         }
     }
     zeilen
 }
 
 /// Benennt um, was die Vorschau ohne Problem ließ; `paare` sind (vorher, nachher) im selben Ordner. Bricht nichts
-/// ab, wenn ein Eintrag scheitert; was klappte, steht in `quellen`/`ziele` des Berichts.
+/// ab, wenn ein Eintrag scheitert; was klappte, steht in `quellen`/`ziele` des Berichts. Wer scheitert, behält seinen
+/// alten Namen; hat den schon ein anderer bekommen, geht auch der auf seinen alten zurück.
 pub fn ausfuehren(paare: &[(PathBuf, PathBuf)]) -> Bericht {
+    struct Posten<'a> {
+        vorher: &'a Path,
+        nachher: &'a Path,
+        /// Heißt vorübergehend so
+        zwischen: Option<PathBuf>,
+        fertig: bool,
+    }
     let mut bericht = Bericht::default();
     let paare: Vec<&(PathBuf, PathBuf)> = paare.iter().filter(|(v, n)| v != n).collect();
     let quellen: HashSet<&Path> = paare.iter().map(|(v, _)| v.as_path()).collect();
+    let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // Belegt ein Ziel die Quelle eines anderen Paars, erst alle auf Zwischennamen
     let ueber_zwischen = paare.iter().any(|(_, n)| quellen.contains(n.as_path()));
-    let mut stufe: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::new();
-    for (i, (vorher, nachher)) in paare.iter().enumerate() {
-        if !ueber_zwischen {
-            stufe.push((vorher.clone(), vorher.clone(), nachher.clone()));
+    let mut posten: Vec<Posten> = Vec::with_capacity(paare.len());
+    for (i, (vorher, nachher)) in paare.into_iter().enumerate() {
+        let zwischen = ueber_zwischen
+            .then(|| vorher.with_file_name(format!(".{}.nexplorer-{}-{i}", name(vorher), std::process::id())));
+        if let Some(Err(e)) = zwischen.as_ref().map(|z| dateiop::umbenennen_sicher(vorher, z)) {
+            bericht.fehler.push(tf!("„{}“: {}", name(vorher), dateiop::fehlertext(&e)));
             continue;
         }
-        let name = vorher.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let zwischen = vorher.with_file_name(format!(".{name}.nexplorer-{}-{i}", std::process::id()));
-        match dateiop::umbenennen_sicher(vorher, &zwischen) {
-            Ok(()) => stufe.push((vorher.clone(), zwischen, nachher.clone())),
-            Err(e) => bericht.fehler.push(tf!("„{}“: {}", name, dateiop::fehlertext(&e))),
+        posten.push(Posten { vorher, nachher, zwischen, fertig: false });
+    }
+    // Wer seinen neuen Platz schon hat
+    let mut sitzt: HashMap<&Path, usize> = HashMap::new();
+    for i in 0..posten.len() {
+        let (vorher, nachher) = (posten[i].vorher, posten[i].nachher);
+        let jetzt = posten[i].zwischen.as_deref().unwrap_or(vorher);
+        let ergebnis = if dateiop::nur_schreibweise(jetzt, nachher) { fs::rename(jetzt, nachher) } else { dateiop::umbenennen_sicher(jetzt, nachher) };
+        let Err(e) = ergebnis else {
+            posten[i].fertig = true;
+            sitzt.insert(nachher, i);
+            continue;
+        };
+        bericht.fehler.push(tf!("„{}“: {}", name(nachher), dateiop::fehlertext(&e)));
+        // Vom Zwischennamen zurück an den alten Platz. Sitzt dort schon ein anderer, muss der auch zurück, und so weiter;
+        // der letzte dieser Kette zuerst, sein alter Platz ist frei.
+        let mut kette = vec![i];
+        let mut platz = vorher;
+        while let Some(k) = sitzt.remove(platz) {
+            posten[k].fertig = false;
+            platz = posten[k].vorher;
+            kette.push(k);
+        }
+        for &k in kette.iter().rev() {
+            let p = &posten[k];
+            let Some(zwischen) = &p.zwischen else { continue };
+            let jetzt = if k == i { zwischen.as_path() } else { p.nachher };
+            if k != i {
+                bericht.fehler.push(tf!("„{}“ gibt es hier schon.", name(p.nachher)));
+            }
+            if dateiop::umbenennen_sicher(jetzt, p.vorher).is_err() {
+                bericht.fehler.push(tf!("„{}“ liegt noch als „{}“ da.", p.vorher.display(), jetzt.display()));
+            }
         }
     }
-    for (vorher, jetzt, nachher) in stufe {
-        let ergebnis = if dateiop::nur_schreibweise(&jetzt, &nachher) { fs::rename(&jetzt, &nachher) } else { dateiop::umbenennen_sicher(&jetzt, &nachher) };
-        match ergebnis {
-            Ok(()) => {
-                bericht.quellen.push(vorher);
-                bericht.ziele.push(nachher);
-                bericht.erledigt += 1;
-            }
-            Err(e) => {
-                let name = nachher.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                bericht.fehler.push(tf!("„{}“: {}", name, dateiop::fehlertext(&e)));
-                // Vom Zwischennamen zurück an den alten Platz
-                if jetzt != vorher && dateiop::umbenennen_sicher(&jetzt, &vorher).is_err() {
-                    bericht.fehler.push(tf!("„{}“ liegt noch als „{}“ da.", vorher.display(), jetzt.display()));
-                }
-            }
-        }
+    for p in posten.into_iter().filter(|p| p.fertig) {
+        bericht.quellen.push(p.vorher.to_path_buf());
+        bericht.ziele.push(p.nachher.to_path_buf());
+        bericht.erledigt += 1;
     }
     bericht
 }
@@ -465,6 +519,49 @@ mod tests {
         for (pfad, inhalt) in p.iter().zip(["a", "b", "c"]) {
             assert_eq!(fs::read_to_string(pfad).unwrap(), inhalt);
         }
+    }
+
+    #[test]
+    fn kette_auf_einen_belegten_platz() {
+        let t = tempfile::tempdir().unwrap();
+        let namen = ["Bild 1.jpg", "Bild 2.jpg", "Bild 3.jpg", "Bild 4.jpg"];
+        let p = anlegen(t.path(), &namen);
+        // Bild 4 ist nicht ausgewählt: Bild 3 kann nicht weg, also auch 2 und 1 nicht. Auch wenn die Vorschau davon nichts
+        // wusste, bleibt alles, wo es war, und nichts ist versteckt.
+        for ausgewaehlt in [[0, 1, 2], [2, 1, 0], [1, 2, 0], [0, 2, 1]] {
+            let paare: Vec<_> = ausgewaehlt.iter().map(|i: &usize| (p[*i].clone(), p[*i + 1].clone())).collect();
+            let b = ausfuehren(&paare);
+            assert_eq!((b.erledigt, b.fehler.len(), b.ziele.len()), (0, 3, 0), "{ausgewaehlt:?} {:?}", b.fehler);
+            assert_eq!(fs::read_dir(t.path()).unwrap().count(), 4);
+            for (pfad, inhalt) in p.iter().zip(namen) {
+                assert_eq!(fs::read_to_string(pfad).unwrap(), inhalt, "{ausgewaehlt:?}");
+            }
+        }
+        let format = serde_json::json!({"art": "format", "muster": "Bild {n}", "start": 2});
+        let z = vorschau(&p[..3], &auftrag(format.clone()));
+        let texte: Vec<_> = z.iter().map(|z| z.problem.clone().unwrap_or_default()).collect();
+        assert_eq!(texte, [2, 3, 4].map(|n| format!("„Bild {n}.jpg“ gibt es hier schon.")));
+        // Mit allen vieren ist der letzte Platz frei
+        assert!(vorschau(&p, &auftrag(format)).iter().all(|z| z.problem.is_none()));
+        // Reißt ein Foto aus zwei Dateien ab, dann auch, wer auf seine andere Datei wartet
+        let p = anlegen(t.path(), &["f 1.jpg", "f 2.jpg", "f 2.dng", "f 3.dng"]);
+        let gruppen = [p[..1].to_vec(), p[1..3].to_vec()];
+        let format = serde_json::json!({"art": "format", "muster": "f {n}", "start": 2});
+        assert!(vorschau_gruppen(&gruppen, &auftrag(format)).iter().all(|z| z.problem.is_some()));
+    }
+
+    #[test]
+    fn kette_neben_anderen() {
+        let t = tempfile::tempdir().unwrap();
+        let p = anlegen(t.path(), &["a", "b", "x", "belegt"]);
+        // a → b, b → belegt (geht nicht), x → y geht trotzdem
+        let y = t.path().join("y");
+        let b = ausfuehren(&[(p[0].clone(), p[1].clone()), (p[2].clone(), y.clone()), (p[1].clone(), p[3].clone())]);
+        assert_eq!((b.erledigt, &b.quellen, &b.ziele), (1, &vec![p[2].clone()], &vec![y.clone()]), "{:?}", b.fehler);
+        for (pfad, inhalt) in [(&p[0], "a"), (&p[1], "b"), (&y, "x"), (&p[3], "belegt")] {
+            assert_eq!(fs::read_to_string(pfad).unwrap(), inhalt);
+        }
+        assert_eq!(fs::read_dir(t.path()).unwrap().count(), 4);
     }
 
     #[test]

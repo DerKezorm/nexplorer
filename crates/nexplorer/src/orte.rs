@@ -9,6 +9,8 @@ use cxx_qt_lib::QString;
 use nex_core::favoriten::{self, Gemerkt};
 use serde_json::{json, Value};
 
+use crate::einstellungen;
+
 #[cxx_qt::bridge]
 pub mod qobject {
     unsafe extern "C++" {
@@ -119,8 +121,7 @@ fn speicherort() -> Option<PathBuf> {
 
 /// Die Reihe aus der Datei; fehlt sie oder ist sie kaputt, ist sie leer (dann gelten die Standardorte)
 fn laden(datei: &Path) -> Vec<Gemerkt> {
-    let Ok(text) = std::fs::read_to_string(datei) else { return Vec::new() };
-    let Ok(Value::Array(liste)) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+    let Some(liste) = einstellungen::liste(datei) else { return Vec::new() };
     let mut reihe: Vec<Gemerkt> = Vec::new();
     for w in &liste {
         let Some(pfad) = w.get("pfad").and_then(Value::as_str).filter(|p| p.starts_with('/') || *p == "trash:/") else {
@@ -142,9 +143,6 @@ fn laden(datei: &Path) -> Vec<Gemerkt> {
 }
 
 fn sichern(datei: &Path, reihe: &[Gemerkt]) {
-    if let Some(ordner) = datei.parent() {
-        let _ = std::fs::create_dir_all(ordner);
-    }
     let werte: Vec<Value> = reihe
         .iter()
         .map(|g| {
@@ -157,7 +155,7 @@ fn sichern(datei: &Path, reihe: &[Gemerkt]) {
             w
         })
         .collect();
-    let _ = std::fs::write(datei, serde_json::to_string_pretty(&werte).unwrap_or_default() + "\n");
+    einstellungen::sichern(datei, Value::Array(werte));
 }
 
 pub struct FavoritenRust {
@@ -329,5 +327,11 @@ mod tests {
         std::fs::write(&datei, r#"[{"pfad":"/a"},{"pfad":"relativ"},{"pfad":"/a","an":false},{"an":true},3]"#).unwrap();
         assert_eq!(laden(&datei), [Gemerkt::neu("/a", true)]);
         assert!(laden(&t.path().join("fehlt.json")).is_empty());
+        // Abgeschnitten (Platte war voll): Was darin stand, übersteht das nächste Sichern
+        std::fs::write(&datei, r#"[{"pfad":"/a"},{"pf"#).unwrap();
+        assert!(laden(&datei).is_empty());
+        sichern(&datei, &reihe);
+        assert_eq!(laden(&datei), reihe);
+        assert_eq!(std::fs::read_to_string(datei.with_file_name("favoriten.json.kaputt")).unwrap(), r#"[{"pfad":"/a"},{"pf"#);
     }
 }

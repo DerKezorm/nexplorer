@@ -241,6 +241,28 @@ impl Schritt {
         }
     }
 
+    /// Was beim Rückgängigmachen (sonst: beim Wiederholen) von seinem Platz verschwindet
+    pub fn nimmt_weg(&self, rueckgaengig: bool) -> Vec<PathBuf> {
+        match self {
+            Schritt::Verschoben(paare) | Schritt::Serie(paare) => {
+                paare.iter().map(|(v, n)| if rueckgaengig { n } else { v }.clone()).collect()
+            }
+            Schritt::Umbenannt { vorher, nachher } => vec![if rueckgaengig { nachher } else { vorher }.clone()],
+            Schritt::Weggeworfen(w) => w.iter().map(|w| if rueckgaengig { &w.im_papierkorb } else { &w.herkunft }.clone()).collect(),
+            Schritt::Folge(teile) => teile.iter().flat_map(|t| t.nimmt_weg(rueckgaengig)).collect(),
+            // Ändert nur etwas an den Einträgen
+            Schritt::Beschlagwortet(_) | Schritt::Symbol(_) | Schritt::Rechte(_) | Schritt::Gedreht(_) => Vec::new(),
+            Schritt::Kopiert(_)
+            | Schritt::Angelegt(_)
+            | Schritt::Leerordner(_)
+            | Schritt::Verknuepft(_)
+            | Schritt::Zurueckgelegt(_)
+            | Schritt::Importiert(_)
+            | Schritt::Gepackt(_)
+            | Schritt::Entpackt(_) => if rueckgaengig { self.pfade() } else { Vec::new() },
+        }
+    }
+
     /// Braucht das Umkehren Zeit (zurück auf ein anderes Laufwerk; ohne Papierkorb am Ort in den im Heimverzeichnis)?
     /// Dann gehört es in die Warteschlange.
     pub fn schwer(&self) -> bool {

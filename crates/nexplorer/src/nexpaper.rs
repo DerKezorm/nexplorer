@@ -134,10 +134,7 @@ fn zugang_lesen() -> Value {
 
 fn zugang_schreiben(wert: &Value) -> Result<(), String> {
     let datei = speicherort().ok_or(t!("Kein Ordner für Einstellungen gefunden."))?;
-    if let Some(ordner) = datei.parent() {
-        std::fs::create_dir_all(ordner).map_err(|e| e.to_string())?;
-    }
-    std::fs::write(datei, serde_json::to_string_pretty(wert).unwrap_or_default() + "\n").map_err(|e| e.to_string())
+    nex_core::konfigdatei::sichern(&datei, wert).map_err(|e| e.to_string())
 }
 
 fn schluessel_name(adresse: &str) -> String {

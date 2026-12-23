@@ -13,9 +13,12 @@ use std::time::{Duration, Instant};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
+use nex_core::konfigdatei;
 use nex_core::netz::{self, Art, Verbindung};
 use nex_core::{merk, sprache, t, tf};
 use serde_json::{json, Value};
+
+use crate::einstellungen;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -169,18 +172,12 @@ fn aus_json(w: &Value) -> Option<Verbindung> {
 
 fn laden() -> Vec<Verbindung> {
     let Some(datei) = netz::speicherort() else { return Vec::new() };
-    let Ok(text) = std::fs::read_to_string(datei) else { return Vec::new() };
-    let Ok(Value::Array(liste)) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
-    liste.iter().filter_map(aus_json).collect()
+    einstellungen::liste(&datei).unwrap_or_default().iter().filter_map(aus_json).collect()
 }
 
 fn sichern(verbindungen: &[Verbindung]) -> Result<(), String> {
     let datei = netz::speicherort().ok_or(t!("Kein Ordner für Einstellungen gefunden."))?;
-    if let Some(ordner) = datei.parent() {
-        std::fs::create_dir_all(ordner).map_err(|e| e.to_string())?;
-    }
-    let text = serde_json::to_string_pretty(&verbindungen.iter().map(zu_json).collect::<Vec<_>>()).unwrap_or_default();
-    std::fs::write(datei, text + "\n").map_err(|e| tf!("Konnte die Netzlaufwerke nicht speichern: {e}", e))
+    konfigdatei::sichern(&datei, &verbindungen.iter().map(zu_json).collect()).map_err(|e| tf!("Konnte die Netzlaufwerke nicht speichern: {e}", e))
 }
 
 // ---- Schlüsselbund (Secret Service über secret-tool; das Passwort geht nur über stdin und stdout) ----

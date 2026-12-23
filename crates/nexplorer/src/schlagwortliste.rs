@@ -13,6 +13,8 @@ use cxx_qt_lib::QString;
 use nex_core::{merk, schlagworte, sprache, suche, t};
 use serde_json::{json, Value};
 
+use crate::einstellungen;
+
 #[cxx_qt::bridge]
 pub mod qobject {
     unsafe extern "C++" {
@@ -117,9 +119,7 @@ fn speicherort() -> Option<PathBuf> {
 }
 
 fn laden() -> Option<Vec<Schlagwort>> {
-    let text = std::fs::read_to_string(speicherort()?).ok()?;
-    let Ok(Value::Array(liste)) = serde_json::from_str::<Value>(&text) else { return None };
-    let liste = liste
+    let liste = einstellungen::liste(&speicherort()?)?
         .iter()
         .filter_map(|w| {
             let name = w.get("name")?.as_str()?.to_string();
@@ -133,11 +133,7 @@ fn laden() -> Option<Vec<Schlagwort>> {
 
 fn sichern(liste: &[Schlagwort]) {
     let Some(datei) = speicherort() else { return };
-    if let Some(ordner) = datei.parent() {
-        let _ = std::fs::create_dir_all(ordner);
-    }
-    let werte: Vec<Value> = liste.iter().map(Schlagwort::json).collect();
-    let _ = std::fs::write(datei, serde_json::to_string_pretty(&werte).unwrap_or_default() + "\n");
+    einstellungen::sichern(&datei, liste.iter().map(Schlagwort::json).collect());
 }
 
 /// So lange gilt, was `entdecken` gefunden hat; es geht dafür durch den ganzen Persönlichen Ordner

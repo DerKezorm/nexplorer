@@ -34,6 +34,17 @@ pub fn lesen(datei: &Path) -> Gelesen {
     }
 }
 
+/// Lässt sich mit der alten Datei nichts anfangen: kein JSON oder nicht die Art (Liste, Objekt), die jetzt hineinsoll?
+/// Dann kommt sie als `….kaputt` zur Seite.
+pub fn unlesbares_beiseite(datei: &Path, wert: &Value) -> io::Result<()> {
+    let art = std::mem::discriminant::<Value>;
+    match lesen(datei) {
+        Gelesen::Fehlt => Ok(()),
+        Gelesen::Da(alt) if art(&alt) == art(wert) => Ok(()),
+        _ => beiseite(datei),
+    }
+}
+
 /// Schreibt `wert` nach `datei`: erst daneben, dann an ihre Stelle, damit nie eine halbe Datei dasteht. War die alte
 /// unlesbar, bleibt sie als `….kaputt` liegen; geht das nicht, wird nichts geschrieben.
 pub fn sichern(datei: &Path, wert: &Value) -> io::Result<()> {
@@ -42,9 +53,7 @@ pub fn sichern(datei: &Path, wert: &Value) -> io::Result<()> {
     if let Some(ordner) = datei.parent() {
         fs::create_dir_all(ordner)?;
     }
-    if lesen(&datei) == Gelesen::Kaputt {
-        beiseite(&datei)?;
-    }
+    unlesbares_beiseite(&datei, wert)?;
     let neben = neben(&datei, &format!(".{}.neu", std::process::id()));
     let _ = fs::remove_file(&neben);
     let schreiben = || {
@@ -103,6 +112,19 @@ mod tests {
         }
         assert_eq!(fs::read_to_string(t.path().join("b.json.kaputt")).unwrap(), "{ halb 0");
         assert_eq!(fs::read_to_string(t.path().join("b.json.kaputt-2")).unwrap(), "{ halb 1");
+    }
+
+    #[test]
+    fn falsche_art_bleibt_erhalten() {
+        let t = tempfile::tempdir().unwrap();
+        let datei = t.path().join("b.json");
+        for (i, alt) in ["{\"a\": 1}", "null", ""].into_iter().enumerate() {
+            fs::write(&datei, alt).unwrap();
+            sichern(&datei, &json!([1])).unwrap();
+            assert_eq!(lesen(&datei), Gelesen::Da(json!([1])));
+            assert_eq!(fs::read_dir(t.path()).unwrap().count(), i + 2);
+        }
+        assert_eq!(fs::read_to_string(t.path().join("b.json.kaputt")).unwrap(), "{\"a\": 1}");
     }
 
     #[test]
