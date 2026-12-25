@@ -177,7 +177,7 @@ Download the package from the [latest release](https://github.com/DerKezorm/nexp
 from the folder you saved it to. It brings along everything nexplorer needs:
 
 ```sh
-sudo pacman -U ./nexplorer-0.3.1-1-x86_64.pkg.tar.zst
+sudo pacman -U ./nexplorer-0.3.2-1-x86_64.pkg.tar.zst
 ```
 
 It is for 64-bit PCs (x86_64) and an up-to-date system. To remove it: `sudo pacman -R nexplorer`.
