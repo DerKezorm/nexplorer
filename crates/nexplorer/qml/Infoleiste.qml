@@ -27,6 +27,7 @@ Rectangle {
 
     // Ziehen am linken Rand; doppelt klicken setzt zurück
     MouseArea {
+        id: kante
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
         width: Kirigami.Units.smallSpacing * 2
         z: 2
@@ -45,6 +46,8 @@ Rectangle {
             leiste.breiteGezogen(Math.round(Math.max(leiste.schmalste, Math.min(hoechstens, anfang + weg))))
         }
         onDoubleClicked: leiste.breiteGezogen(0)
+
+        Ziehzeiger { griff: kante }
     }
 
     Loader {

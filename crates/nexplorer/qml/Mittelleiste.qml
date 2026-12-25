@@ -36,12 +36,15 @@ Rectangle {
     }
 
     MouseArea {
+        id: kante
         anchors.fill: parent
         cursorShape: Qt.SplitHCursor
         property real griff: 0
         onPressed: maus => griff = maus.x
         onPositionChanged: maus => mitte.gezogen(mitte.x + maus.x - griff)
         onDoubleClicked: mitte.gleich()
+
+        Ziehzeiger { griff: kante }
     }
 
     // Ein Knopf mit Hauptsymbol und kleinem Pfeil in der Ecke; der Tooltip nennt das Tastenkürzel

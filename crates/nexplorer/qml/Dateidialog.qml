@@ -599,7 +599,10 @@ QQC2.ApplicationWindow {
 
     // ── Mitte: Orte und Liste ──
 
+    Ziehzeiger { griff: teilung; aktiv: teilung.resizing }
+
     QQC2.SplitView {
+        id: teilung
         anchors.fill: parent
 
         Seitenleiste {

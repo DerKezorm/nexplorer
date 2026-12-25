@@ -105,11 +105,23 @@ FocusScope {
     // sonst eine andere Ansicht hätte.
     property bool spaltenansicht: false
     readonly property int ueblicheSpaltenweite: Kirigami.Units.gridUnit * 14
-    // Die gewählte Breite; in einem schmalen Fenster ist die Spalte schmaler, damit die Vorschau daneben ganz zu sehen ist
+    // Breite der Spalten, an denen niemand gezogen hat
     property int wunschweite: ueblicheSpaltenweite
+    // Jede Spalte hat ihre eigene Breite, gemerkt nach der Tiefe des Ordners (Tiefe → Pixel): Wer links einen anderen
+    // Ordner anklickt, behält die Breite daneben
+    property var spaltenweiten: ({})
+    readonly property int schmalsteSpalte: Kirigami.Units.gridUnit * 8
     readonly property int schmalsteVorschau: Kirigami.Units.gridUnit * 14
+    function tiefe(ort) {
+        return ort === "/" ? 0 : ort.split("/").length - 1
+    }
+    function weiteBei(t) {
+        return Math.max(schmalsteSpalte, spaltenweiten[t] || wunschweite)
+    }
+    // Die Spalte des gezeigten Ordners; in einem schmalen Fenster ist sie schmaler, damit die Vorschau daneben ganz zu
+    // sehen ist
     readonly property int spaltenweite: !spaltenZeigen || width <= 0 ? wunschweite
-        : Math.max(Kirigami.Units.gridUnit * 8, Math.min(wunschweite, width - schmalsteVorschau))
+        : Math.max(schmalsteSpalte, Math.min(weiteBei(tiefe(modell.ordner)), width - schmalsteVorschau))
     property string kettenAnfang: ""
     readonly property bool spaltenZeigen: spaltenansicht && !symbole && !modell.suche && !modell.papierkorb
     readonly property var vorfahren: {
@@ -140,36 +152,59 @@ FocusScope {
         const d = modell.eintragDaten(modell.zeileVon(k[0]))
         return d ? JSON.parse(d) : null
     }
-    readonly property real vorschauweite: !vorschauEintrag ? 0
-        : vorschauEintrag.istOrdner ? Math.min(spaltenweite, Kirigami.Units.gridUnit * 18) : Kirigami.Units.gridUnit * 18
-    // Die Spalten davor bekommen, was neben der aktiven und der Vorschau bleibt, in ganzen Spalten (kein Streifen
-    // am Rand); passen nicht alle, rollt man zu den übrigen
-    readonly property real kettenBreite: Math.min(kettenModell.count, festeSpalten >= 0 ? festeSpalten
-        : Math.floor(Math.max(0, width - spaltenweite - vorschauweite) / spaltenweite)) * spaltenweite
-    // Beim Ziehen einer Breite bleibt die Zahl der Spalten links stehen, sonst springen sie unter der Maus weg
-    property int festeSpalten: -1
+    readonly property real vorschauweite: !vorschauEintrag ? 0 : vorschauEintrag.istOrdner
+        ? Math.min(weiteBei(tiefe(vorschauEintrag.pfad)), Kirigami.Units.gridUnit * 18) : Kirigami.Units.gridUnit * 18
+    // Die Spalten davor bekommen, was neben der aktiven und der Vorschau bleibt, in ganzen Spalten von rechts her (kein
+    // Streifen am Rand); passen nicht alle, rollt man zu den übrigen
+    readonly property real kettenBreite: {
+        if (festeKette >= 0)
+            return festeKette
+        const platz = width - spaltenweite - vorschauweite, t = tiefe(modell.ordner)
+        let summe = 0
+        for (let i = 1; i <= kettenModell.count && summe + weiteBei(t - i) <= platz; i++)
+            summe += weiteBei(t - i)
+        return summe
+    }
     // Unter „Informationen“ in der Vorschau alles (bleibt, wenn man weiterklickt)
     property bool vorschauMehr: false
-    function breiteZiehen(px) {
+
+    // Beim Ziehen ändert sich nur die Spalte links der Linie, was rechts davon steht, rückt mit. Solange bleiben alle
+    // Spalten stehen, sonst sprängen sie unter der Maus weg: `festeKette` ist dann die Breite der Spalten davor.
+    property real festeKette: -1
+    property var ziehen: ({})
+    function breiteZiehen(ort, px, jetzt) {
+        const t = tiefe(ort), g = tiefe(modell.ordner), davor = t < g
+        const neu = Object.assign({}, spaltenweiten)
         if (!px) {
-            wunschweite = ueblicheSpaltenweite
+            neu[t] = ueblicheSpaltenweite
+            spaltenweiten = neu
             return
         }
-        if (festeSpalten < 0) {
-            festeSpalten = Math.round(kettenBreite / spaltenweite)
-            ersteFeste = Math.round(kette.contentX / spaltenweite)
+        if (festeKette < 0) {
+            ziehen = { kette: kettenBreite, weite: jetzt, x: kette.contentX, amEnde: kette.atXEnd }
+            festeKette = kettenBreite
         }
         // Daneben bleibt Platz für die Vorschau; mit Spalten davor so viel, wie `kettenBreite` für sie rechnet, sonst
         // fiele beim Loslassen eine davon weg
-        const vorschau = festeSpalten > 0 ? Kirigami.Units.gridUnit * 18 : schmalsteVorschau
-        wunschweite = Math.min(px, Math.max(Kirigami.Units.gridUnit * 8, (width - vorschau) / (festeSpalten + 1)))
-        // Die Kette gleich mitrücken (nicht erst im nächsten Takt), sonst läuft die Linie der Maus davon
-        kette.contentX = ersteFeste * spaltenweite
+        const vorschau = ziehen.kette > 0 ? Kirigami.Units.gridUnit * 18 : schmalsteVorschau
+        const platz = davor ? width - vorschau - spaltenweite - ziehen.kette + ziehen.weite
+                    : t === g ? width - vorschau - ziehen.kette : width - kettenBreite - spaltenweite
+        const weite = Math.round(Math.max(schmalsteSpalte, Math.min(px, Math.max(platz, ziehen.weite))))
+        neu[t] = weite
+        spaltenweiten = neu
+        if (davor) {
+            festeKette = ziehen.kette + weite - ziehen.weite
+            // Die Kette gleich mitrücken (nicht erst im nächsten Takt), sonst läuft die Linie der Maus davon
+            kette.contentX = ziehen.x
+        }
     }
-    property int ersteFeste: 0
     function breiteFertig() {
-        festeSpalten = -1
-        Qt.callLater(kette.positionViewAtEnd)
+        if (festeKette < 0)
+            return
+        // Wer zu früheren Spalten zurückgerollt ist, bleibt dort; sonst steht die Kette am Ende
+        const vorne = ziehen.amEnde ? -1 : kette.indexAt(kette.contentX + 1, 1)
+        festeKette = -1
+        Qt.callLater(() => vorne < 0 ? kette.positionViewAtEnd() : kette.positionViewAtIndex(vorne, ListView.Beginning))
     }
     property bool ersteNachLaden: false
     property bool menueNachAuswahl: false
@@ -250,13 +285,14 @@ FocusScope {
     function ueblicheAnsicht() {
         const text = Ansichten.holen("*")
         return Object.assign({ symbole: frueher.symbole, baum: false, spaltenansicht: false,
-                               spaltenweite: ueblicheSpaltenweite, symbolgroesse: frueher.symbolgroesse,
+                               spaltenweite: ueblicheSpaltenweite, spaltenweiten: ({}), symbolgroesse: frueher.symbolgroesse,
                                spaltenAn: frueher.spaltenAn, spaltenBreiten: frueher.spaltenBreiten, spalte: 0,
                                absteigend: false, gruppe: "" }, text ? JSON.parse(text) : {})
     }
 
     function ansichtJetzt() {
         return { symbole: symbole, baum: baum, spaltenansicht: spaltenansicht, spaltenweite: wunschweite,
+                 spaltenweiten: spaltenweiten,
                  symbolgroesse: symbolgroesse, spaltenAn: spaltenAn,
                  spaltenBreiten: spaltenBreiten, spalte: modell.spalte, absteigend: modell.absteigend,
                  gruppe: gruppeNach }
@@ -272,6 +308,7 @@ FocusScope {
         baum = a.baum
         spaltenansicht = a.spaltenansicht
         wunschweite = a.spaltenweite
+        spaltenweiten = a.spaltenweiten
         symbolgroesse = a.symbolgroesse
         spaltenAn = a.spaltenAn
         spaltenBreiten = a.spaltenBreiten
@@ -342,6 +379,7 @@ FocusScope {
         Qt.callLater(wurzel.ansichtZeigen)
     }
     onWunschweiteChanged: ansichtGeaendert()
+    onSpaltenweitenChanged: ansichtGeaendert()
     onJeOrdnerChanged: ansichtLaden()
     onBaumChanged: ansichtGeaendert()
     onSymbolgroesseChanged: ansichtGeaendert()
@@ -1765,6 +1803,7 @@ FocusScope {
         // Griff an der rechten Kante, wie in Dolphin: nach rechts zieht die Spalte breiter, die übrigen rücken weiter;
         // Doppelklick: wieder die übliche Breite
         MouseArea {
+            id: kopfgriff
             visible: !spaltenkopf.fuellt
             width: Kirigami.Units.smallSpacing * 3
             anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
@@ -1785,6 +1824,8 @@ FocusScope {
                 wurzel.breiteSetzen(spaltenkopf.daten.key, Math.max(kleinste, anfang + x - start))
             }
             onDoubleClicked: wurzel.breiteSetzen(spaltenkopf.daten.key, 0)
+
+            Ziehzeiger { griff: kopfgriff }
             Rectangle {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -1807,12 +1848,12 @@ FocusScope {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: wurzel.spaltenZeigen ? kettenModell : null
-        onWidthChanged: Qt.callLater(positionViewAtEnd)
+        onWidthChanged: if (wurzel.festeKette < 0) Qt.callLater(positionViewAtEnd)
         // Nach dem Rollen auf ganze Spalten, damit keine halbe am Rand steht
         function einrasten() {
-            const sw = wurzel.spaltenweite
-            const ziel = Math.round(contentX / sw) * sw
-            contentX = Math.max(0, Math.min(ziel, contentWidth - width))
+            const i = indexAt(contentX, 1), spalte = itemAtIndex(i)
+            if (spalte)
+                positionViewAtIndex(contentX - spalte.x > spalte.width / 2 ? i + 1 : i, ListView.Beginning)
         }
         onMovementEnded: einrasten()
         QQC2.ScrollBar.horizontal: QQC2.ScrollBar {
@@ -1822,19 +1863,17 @@ FocusScope {
         delegate: Ordnerspalte {
             required property int index
             endungen: wurzel.endungen
-            width: wurzel.spaltenweite
+            width: wurzel.weiteBei(wurzel.tiefe(ort))
             height: ListView.view.height
             vorbild: wurzel.modell
             // Hervorgehoben ist der Ordner, in dem es weitergeht
-            // Sichtbare Spalten links ihrer Trennlinie, sie selbst mitgezählt
-            griffTeiler: index - Math.round(kette.contentX / wurzel.spaltenweite) + 1
             markiert: {
                 const naechste = index + 1 < kettenModell.count ? kettenModell.get(index + 1) : null
                 return naechste ? naechste.ort : wurzel.modell.ordner
             }
             onGewaehlt: (pfad, rechts) => wurzel.spalteGewaehlt(ort, pfad, rechts)
             onGeoeffnet: (pfad, istOrdner) => wurzel.spalteGeoeffnet(pfad, istOrdner)
-            onBreiteZiehen: px => wurzel.breiteZiehen(px)
+            onBreiteZiehen: (px, anfang) => wurzel.breiteZiehen(ort, px, anfang)
             onBreiteFertig: wurzel.breiteFertig()
         }
     }
@@ -2186,9 +2225,8 @@ FocusScope {
         visible: wurzel.spaltenZeigen
         anchors { top: parent.top; bottom: parent.bottom }
         x: listenRahmen.x + listenRahmen.width - width
-        breite: wurzel.spaltenweite
-        teiler: Math.round(wurzel.kettenBreite / wurzel.spaltenweite) + 1
-        onGezogen: px => wurzel.breiteZiehen(px)
+        breite: listenRahmen.width
+        onGezogen: px => wurzel.breiteZiehen(wurzel.modell.ordner, px, anfang)
         onLosgelassen: wurzel.breiteFertig()
     }
 
@@ -2196,17 +2234,16 @@ FocusScope {
     Loader {
         anchors { top: parent.top; bottom: parent.bottom }
         x: listenRahmen.x + listenRahmen.width
-        width: Math.max(0, Math.min(wurzel.spaltenweite, wurzel.width - x))
+        width: !wurzel.vorschauEintrag ? 0
+            : Math.max(0, Math.min(wurzel.weiteBei(wurzel.tiefe(wurzel.vorschauEintrag.pfad)), wurzel.width - x))
         active: wurzel.vorschauEintrag !== null && wurzel.vorschauEintrag.istOrdner
         sourceComponent: Ordnerspalte {
             endungen: wurzel.endungen
             ort: wurzel.vorschauEintrag ? wurzel.vorschauEintrag.pfad : ""
-            griffTeiler: Math.round(wurzel.kettenBreite / wurzel.spaltenweite) + 2
-            griffBreite: wurzel.spaltenweite
             vorbild: wurzel.modell
             onGewaehlt: (pfad, rechts) => wurzel.spalteGewaehlt(ort, pfad, rechts)
             onGeoeffnet: (pfad, istOrdner) => wurzel.spalteGeoeffnet(pfad, istOrdner)
-            onBreiteZiehen: px => wurzel.breiteZiehen(px)
+            onBreiteZiehen: (px, anfang) => wurzel.breiteZiehen(ort, px, anfang)
             onBreiteFertig: wurzel.breiteFertig()
         }
     }

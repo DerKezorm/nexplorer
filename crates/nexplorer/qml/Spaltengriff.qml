@@ -1,6 +1,5 @@
-// Trennlinie rechts an einer Spalte der Spaltenansicht; daran gezogen ändert sie die Breite aller Spalten
-// (Doppelklick: wieder die übliche). `teiler`: wie viele gleich breite Spalten links der Linie mitwachsen, damit die
-// Linie unter dem Mauszeiger bleibt.
+// Trennlinie rechts an einer Spalte der Spaltenansicht; daran gezogen ändert sie die Breite dieser Spalte
+// (Doppelklick: wieder die übliche).
 
 import QtQuick
 import org.kde.kirigami as Kirigami
@@ -9,7 +8,6 @@ MouseArea {
     id: griff
 
     required property real breite
-    property real teiler: 1
     signal gezogen(real px)
     signal losgelassen()
 
@@ -20,20 +18,27 @@ MouseArea {
 
     property real start
     property real anfang
-    property real anfangsTeiler: 1
 
     onPressed: m => {
         start = mapToItem(null, m.x, 0).x
         anfang = breite
-        anfangsTeiler = Math.max(1, teiler)
     }
     onPositionChanged: m => {
         if (pressed)
-            gezogen(Math.max(Kirigami.Units.gridUnit * 8, anfang + (mapToItem(null, m.x, 0).x - start) / anfangsTeiler))
+            gezogen(Math.max(1, anfang + mapToItem(null, m.x, 0).x - start))
     }
     onReleased: losgelassen()
     onCanceled: losgelassen()
-    onDoubleClicked: { gezogen(0); losgelassen() }
+    onDoubleClicked: m => {
+        const x = mapToItem(null, m.x, 0).x
+        gezogen(0)
+        losgelassen()
+        // Zittert die Maus dabei noch, zieht sie von der neuen Breite aus
+        start = x
+        anfang = breite
+    }
+
+    Ziehzeiger { griff: griff }
 
     Rectangle {
         anchors.right: parent.right

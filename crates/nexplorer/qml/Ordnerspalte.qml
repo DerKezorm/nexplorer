@@ -20,12 +20,8 @@ Item {
 
     signal gewaehlt(string pfad, bool rechts)
     signal geoeffnet(string pfad, bool istOrdner)
-    signal breiteZiehen(real px)
+    signal breiteZiehen(real px, real anfang)
     signal breiteFertig()
-    // Siehe Spaltengriff.teiler
-    property real griffTeiler: 1
-    // Die Breite, von der das Ziehen ausgeht (die Spalte selbst kann am Fensterrand schmaler sein)
-    property real griffBreite: width
 
     Ordnermodell {
         id: inhalt
@@ -167,9 +163,8 @@ Item {
 
     Spaltengriff {
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-        breite: spalte.griffBreite
-        teiler: spalte.griffTeiler
-        onGezogen: px => spalte.breiteZiehen(px)
+        breite: spalte.width
+        onGezogen: px => spalte.breiteZiehen(px, anfang)
         onLosgelassen: spalte.breiteFertig()
     }
 }

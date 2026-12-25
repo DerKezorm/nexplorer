@@ -877,6 +877,8 @@ Item {
                     wurzel.nahtZiehen(naht.n.teilung, naht.n.i, (naht.quer ? p.x : p.y) - versatz)
                 }
                 onDoubleClicked: wurzel.gleichVerteilen(naht.n.teilung)
+
+                Ziehzeiger { griff: maus; cursorShape: maus.cursorShape }
             }
         }
     }

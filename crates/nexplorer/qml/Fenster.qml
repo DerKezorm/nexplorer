@@ -2921,7 +2921,10 @@ QQC2.ApplicationWindow {
         }
     }
 
+    Ziehzeiger { griff: teilung; aktiv: teilung.resizing }
+
     QQC2.SplitView {
+        id: teilung
         anchors.fill: parent
 
         // Alt ohne eine andere Taste dazwischen (menueOeffnen). ShortcutOverride kommt vor jedem Tastenkürzel, sieht
