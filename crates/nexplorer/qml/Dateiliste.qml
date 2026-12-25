@@ -1453,6 +1453,11 @@ FocusScope {
             return ""
         return arten.indexOf("pdf") < 0 ? "bilder" : arten.length === 1 ? "pdf" : "pdfs"
     }
+    // Ob „PDF-Seiten bearbeiten“ mit dieser Datei geht (für die Schnellansicht); im Dialog gibt es das nicht
+    function pdfSeitenMoeglich(pfad) {
+        return !dialog && !modell.netz && !modell.papierkorb && !imArchiv && !inSchublade && pdfauskunft.da()
+            && pdfArt([pfad]) === "pdf"
+    }
     function bilderUmwandeln(bilder) {
         const liste = bilder || Array.from(Bildwandler.bilderUnter(gezeigteListe()))
         if (liste.length > 0 && schreibbar && !modell.papierkorb && !modell.netz)
@@ -2347,10 +2352,19 @@ FocusScope {
                 border.color: Kirigami.Theme.highlightColor
             }
 
-            // Strg+Mausrad ändert die Größe
+            // Strg+Mausrad ändert die Größe, je Raste eine Stufe. Feine Mausräder und Touchpads melden viele kleine Stücke.
             WheelHandler {
+                property real rest: 0
                 acceptedModifiers: Qt.ControlModifier
-                onWheel: rad => wurzel.zoomen(rad.angleDelta.y > 0 ? 1 : -1)
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: rad => {
+                    const d = rad.angleDelta.y
+                    rest = d * rest < 0 ? d : rest + d
+                    const stufen = Math.trunc(rest / 120)
+                    rest -= stufen * 120
+                    if (stufen !== 0)
+                        wurzel.zoomen(stufen)
+                }
             }
 
             delegate: Item {
@@ -2914,7 +2928,7 @@ FocusScope {
             return
         if (z !== ansicht.currentIndex)
             aktuellSetzen(z)
-        holen(schnellansichtLader).zeigen(z)
+        holen(schnellansichtLader).umschalten(z)
     }
 
     function papierkorbLeeren() {

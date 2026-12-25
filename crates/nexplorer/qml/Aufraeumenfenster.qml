@@ -369,7 +369,7 @@ QQC2.ApplicationWindow {
         blickliste.pfade = pfade
         blickliste.ziel = ziel
         blickLader.active = true
-        blickLader.item.zeigen(i)
+        blickLader.item.umschalten(i)
     }
 
     Aufraeumen {
@@ -393,10 +393,11 @@ QQC2.ApplicationWindow {
     }
     Shortcut {
         sequences: ["Escape"]
-        // Die Schnellansicht schließt sich mit Escape selbst
-        enabled: !(blickLader.item && blickLader.item.opened)
         onActivated: {
-            if (aufraeumen.laeuft)
+            // Erst die Schnellansicht davor
+            if (blickLader.item && blickLader.item.opened)
+                blickLader.item.close()
+            else if (aufraeumen.laeuft)
                 aufraeumen.abbrechen()
             else
                 fenster.close()

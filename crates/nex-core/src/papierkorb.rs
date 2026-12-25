@@ -269,14 +269,44 @@ pub fn inhalt() -> Vec<ImPapierkorb> {
     alles
 }
 
+/// Was früher genau hier lag: Einträge der Papierkörbe mit der Herkunft `pfad` (ersetzt, gelöscht oder umgebaut).
+pub fn von_hier(pfad: &Path) -> Vec<ImPapierkorb> {
+    let mut aus = heim_papierkorb().map(|h| von_hier_in(&h, None, pfad)).unwrap_or_default();
+    for (korb, oben) in laufwerks_papierkoerbe() {
+        if pfad.starts_with(&oben) {
+            aus.extend(von_hier_in(&korb, Some(&oben), pfad));
+        }
+    }
+    aus
+}
+
+/// Wie [`von_hier`], aus einem Papierkorb. Gelesen werden nur Infos, deren Name so anfängt wie der von `pfad`: Jedes
+/// Programm hängt seine Nummer dahinter („Brief 2.pdf“, „Brief.2.pdf“), und ein voller Papierkorb hielte sonst das Menü auf.
+pub fn von_hier_in(korb: &Path, oben: Option<&Path>, pfad: &Path) -> Vec<ImPapierkorb> {
+    let Some(name) = pfad.file_name().map(|n| n.as_bytes()) else { return Vec::new() };
+    let punkt = name.iter().skip(1).position(|b| *b == b'.').map_or(name.len(), |i| i + 1);
+    let anfang = &name[..punkt.min(100)];
+    let mut aus = lesen(korb, oben, |n| n.starts_with(anfang));
+    aus.retain(|e| e.herkunft == pfad);
+    aus
+}
+
 /// Der Inhalt eines Papierkorbs. `oben`: der oberste Ordner seines Laufwerks, wenn die Pfade darin relativ sind.
 /// Dateien ohne `.trashinfo` und Infos ohne Datei bleiben außen vor.
 pub fn inhalt_von(korb: &Path, oben: Option<&Path>) -> Vec<ImPapierkorb> {
+    lesen(korb, oben, |_| true)
+}
+
+/// `welche`: nach dem Namen im Papierkorb, bevor die Info gelesen wird
+fn lesen(korb: &Path, oben: Option<&Path>, welche: impl Fn(&[u8]) -> bool) -> Vec<ImPapierkorb> {
     let Ok(infos) = fs::read_dir(korb.join("info")) else { return Vec::new() };
     let mut liste = Vec::new();
     for info in infos.flatten() {
         let info = info.path();
         let Some(stamm) = info.file_name().and_then(|n| n.as_bytes().strip_suffix(b".trashinfo")) else { continue };
+        if !welche(stamm) {
+            continue;
+        }
         let datei = korb.join("files").join(std::ffi::OsStr::from_bytes(stamm));
         if datei.symlink_metadata().is_err() {
             continue;

@@ -1734,7 +1734,7 @@ msgid_plural "%Ln Tabs in %1 Bereichen"
 msgstr[0] "1 tab in %1 panes"
 msgstr[1] "%Ln tabs in %1 panes"
 
-#: Arbeitsbereichdialog.qml Aufraeumenfenster.qml Belegtdialog.qml Einstellungsfenster.qml Nextransdialog.qml Regelfenster.qml Schnellansicht.qml Seite.qml Teilendialog.qml Ueberfenster.qml
+#: Arbeitsbereichdialog.qml Aufraeumenfenster.qml Belegtdialog.qml Einstellungsfenster.qml Nextransdialog.qml Regelfenster.qml Seite.qml Teilendialog.qml Ueberfenster.qml
 msgid "Schließen"
 msgstr "Close"
 
@@ -3317,7 +3317,7 @@ msgstr "Compare"
 msgid "Mit dem anderen Bereich vergleichen"
 msgstr "Compare with the other pane"
 
-#: Dateiliste.qml
+#: Dateiliste.qml Schnellansicht.qml
 msgid "PDF-Seiten bearbeiten …"
 msgstr "Edit PDF pages…"
 
@@ -4267,6 +4267,14 @@ msgstr[1] "%1 and %Ln more"
 msgid "gesichert: %1"
 msgstr "snapshot: %1"
 
+#: Fassungenfenster.qml
+msgid "im Papierkorb: %1"
+msgstr "in the trash: %1"
+
+#: Fassungenfenster.qml
+msgid "im Papierkorb"
+msgstr "in the trash"
+
 #: Fassungenfenster.qml Vorschauspalte.qml
 msgid "Ansehen"
 msgstr "View"
@@ -4288,8 +4296,8 @@ msgid "Keine Schnappschüsse"
 msgstr "No snapshots"
 
 #: Fassungenfenster.qml
-msgid "In allen Schnappschüssen steht dieselbe Fassung wie heute, oder es gab sie damals noch nicht."
-msgstr "All snapshots contain the same version as today, or it did not exist yet at that time."
+msgid "Schnappschüsse entstehen nur von Zeit zu Zeit. In allen steht dieselbe Fassung wie heute, oder es gab sie damals noch nicht. Auch im Papierkorb liegt keine andere."
+msgstr "Snapshots are only taken from time to time. All of them contain the same version as today, or it did not exist yet at that time. There is no other one in the trash either."
 
 #: Fassungenfenster.qml
 msgid "Für diesen Ort legt das System keine Schnappschüsse an, oder du darfst sie nicht lesen."
@@ -4298,6 +4306,10 @@ msgstr "The system takes no snapshots of this location, or you are not allowed t
 #: Fassungenfenster.qml
 msgid "Aus den Schnappschüssen des Systems. Sie liegen auf derselben Festplatte und ersetzen keine Sicherung."
 msgstr "From the system’s snapshots. They are on the same disk and don’t replace a backup."
+
+#: Fassungenfenster.qml
+msgid "Aus den Schnappschüssen des Systems und dem Papierkorb. Beides liegt auf derselben Festplatte und ersetzt keine Sicherung."
+msgstr "From the system’s snapshots and the trash. Both are on the same disk and don’t replace a backup."
 
 #: Favoritdialog.qml
 msgid "Favorit bearbeiten"
@@ -6216,6 +6228,10 @@ msgstr "If you forget the password, nobody can get to the contents."
 msgid "Das Passwort stimmt nicht. Versuch es noch einmal."
 msgstr "Wrong password. Try again."
 
+#: PdfAnsicht.qml PdfFenster.qml
+msgid "Seite %1"
+msgstr "Page %1"
+
 #: PdfFenster.qml
 msgid "%1 — Seiten bearbeiten"
 msgstr "%1 — Edit pages"
@@ -6312,10 +6328,6 @@ msgstr "Password for “%1”:"
 #: PdfFenster.qml
 msgid "Diese Datei weglassen"
 msgstr "Leave out this file"
-
-#: PdfFenster.qml
-msgid "Seite %1"
-msgstr "Page %1"
 
 #: PdfFenster.qml
 msgid "Geschützte PDF"
@@ -6576,6 +6588,10 @@ msgstr "Choose this one"
 #: Schnellansicht.qml
 msgid "Mit Standardprogramm öffnen"
 msgstr "Open with default app"
+
+#: Schnellansicht.qml
+msgid "Alle Seiten"
+msgstr "All pages"
 
 #: Schnellansicht.qml
 msgid "Bewerten (Tasten 1 bis 5, 0 nimmt sie weg)"

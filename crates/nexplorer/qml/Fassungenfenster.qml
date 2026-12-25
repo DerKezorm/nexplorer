@@ -1,5 +1,5 @@
 // Frühere Fassungen einer Datei oder eines Ordners (Rechtsklick › Frühere Fassungen …) aus den Schnappschüssen des
-// Systems. Eine Datei zeigt jede Fassung einmal; bei einem Ordner steht jeder Schnappschuss da und was heute darin
+// Systems, bei einer Datei auch aus dem Papierkorb. Eine Datei zeigt jede Fassung einmal; bei einem Ordner steht jeder Schnappschuss da und was heute darin
 // fehlt. Zurückholen ist ein gewöhnlicher Kopierauftrag: Steht die Datei noch da, fragt nexplorer wie immer, was mit
 // ihr geschehen soll, und Strg+Z nimmt es zurück.
 
@@ -81,7 +81,7 @@ QQC2.ApplicationWindow {
                         required property var modelData
                         required property int index
                         Symbol {
-                            source: "image://symbol/" + (fassungen.ordner ? "folder-clock" : "file-clock")
+                            source: "image://symbol/" + (fassungen.ordner ? "folder-clock" : zeile.modelData.papierkorb ? "trash-2" : "file-clock")
                             Layout.preferredWidth: Kirigami.Units.iconSizes.small
                             Layout.preferredHeight: Kirigami.Units.iconSizes.small
                             opacity: 0.6
@@ -102,7 +102,9 @@ QQC2.ApplicationWindow {
                                 textFormat: Text.PlainText
                                 text: fassungen.ordner ? fenster.fehltText(zeile.modelData)
                                     : Qt.locale().formattedDataSize(zeile.modelData.groesse, 1)
-                                      + " · " + qsTr("gesichert: %1").arg(fenster.zeit(zeile.modelData.gesichert))
+                                      + " · " + (!zeile.modelData.papierkorb ? qsTr("gesichert: %1").arg(fenster.zeit(zeile.modelData.gesichert))
+                                               : zeile.modelData.gesichert > 0 ? qsTr("im Papierkorb: %1").arg(fenster.zeit(zeile.modelData.gesichert))
+                                               : qsTr("im Papierkorb"))
                             }
                         }
                         Symbolknopf {
@@ -141,8 +143,8 @@ QQC2.ApplicationWindow {
                 readonly property bool da: fassungen.pfad !== "" && fassungen.moeglich(fassungen.pfad)
                 icon.source: "image://symbol/file-clock"
                 text: da ? qsTr("Keine andere Fassung") : qsTr("Keine Schnappschüsse")
-                explanation: da ? qsTr("In allen Schnappschüssen steht dieselbe Fassung wie heute, oder es gab sie "
-                    + "damals noch nicht.")
+                explanation: da ? qsTr("Schnappschüsse entstehen nur von Zeit zu Zeit. In allen steht dieselbe Fassung "
+                    + "wie heute, oder es gab sie damals noch nicht. Auch im Papierkorb liegt keine andere.")
                                 : qsTr("Für diesen Ort legt das System keine Schnappschüsse an, oder du darfst sie "
                                     + "nicht lesen.")
             }
@@ -154,8 +156,11 @@ QQC2.ApplicationWindow {
                 wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
-                text: qsTr("Aus den Schnappschüssen des Systems. Sie liegen auf derselben Festplatte und ersetzen "
-                    + "keine Sicherung.")
+                text: fassungen.ordner
+                    ? qsTr("Aus den Schnappschüssen des Systems. Sie liegen auf derselben Festplatte und ersetzen "
+                        + "keine Sicherung.")
+                    : qsTr("Aus den Schnappschüssen des Systems und dem Papierkorb. Beides liegt auf derselben Festplatte "
+                        + "und ersetzt keine Sicherung.")
             }
         }
     }

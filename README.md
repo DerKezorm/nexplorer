@@ -41,7 +41,8 @@ Press <kbd>Space</kbd> and the file opens large in a second; the arrow keys go o
 - **Photos** with camera, lens, exposure and date. Give stars or mark a photo for later while you go through a shoot.
 - **Source code** in colour, with the same highlighting engine as Kate.
 - **Tables**: Excel, OpenDocument and CSV files as a table; the text of Word and PowerPoint files.
-- **PDFs, videos and music**, right in the window.
+- **PDFs** with all their pages at the side; <kbd>Ctrl</kbd> and the mouse wheel zoom in, as with pictures.
+- **Videos and music**, right in the window.
 - **Copy the text** out of a photo, a scan or a PDF: an IBAN or an address, without typing it. Pictures need Tesseract.
 
 | Source code | A CSV file as a table |
@@ -100,7 +101,8 @@ letters of what you want; it shows the shortcut as well.
   nexplorer names the program that is holding it.
 - **Rename many files** at once with a preview: replace text, add text, number, change case, or regular expressions.
 - **A shelf** in the sidebar collects files from several folders before you put them somewhere together.
-- **Earlier versions** of files and folders from btrfs snapshots made by snapper: look, compare, bring back.
+- **Earlier versions** of files and folders from btrfs snapshots made by snapper, and of files from the trash: look,
+  compare, bring back.
 
 ![Batch rename with a preview of twelve old and new names](docs/rename.png)
 

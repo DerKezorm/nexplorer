@@ -1,6 +1,8 @@
 // Schnellansicht (Leertaste): zeigt den Eintrag unter dem Fokus, ohne ein Programm zu öffnen. Bilder, PDFs, Videos,
 // Ton, Text, Markdown, Tabellen und der Text aus Word und Ähnlichem; alles andere mit Symbol und Eckdaten. Pfeiltasten blättern durch den Ordner und nehmen die
-// Auswahl mit, Leertaste oder Escape schließt, Enter öffnet mit dem Standardprogramm.
+// Auswahl mit, Leertaste oder Escape schließt, Enter öffnet mit dem Standardprogramm. Ein eigenes Fenster über dem, aus
+// dem es kommt: verschieben, größer ziehen, und klickt man dahinter eine andere Datei an, zeigt es die.
+// Strg+Mausrad (oder Strg + und −) zoomt Bilder und PDFs, Strg+0 passt sie wieder ein.
 // Unter Fotos steht, womit und wann sie aufgenommen sind (I blendet es aus und ein); L und R drehen sie.
 // Aussortieren beim Durchblättern: 1 bis 5 gibt Sterne (0 keine), M merkt vor, Entf wirft weg und zeigt das nächste.
 // Was vorgemerkt ist, lässt sich unten gemeinsam kopieren, verschieben oder wegwerfen; beim Schließen ist es ausgewählt.
@@ -9,12 +11,11 @@ import QtCore
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import QtQuick.Pdf
 import QtMultimedia
 import org.kde.kirigami as Kirigami
 import dev.nexapps.nexplorer
 
-QQC2.Popup {
+QQC2.ApplicationWindow {
     id: blick
 
     // Die Dateiliste, aus der geblättert wird
@@ -43,6 +44,7 @@ QQC2.Popup {
         const z = liste.modell.zeileVon(pfad)
         if (z >= 0) {
             zeile = z
+            neuLesen(z)
             return
         }
         if (beimDrehen.running)
@@ -53,6 +55,33 @@ QQC2.Popup {
             close()
         else
             hin(n)
+    }
+
+    // Ein anderes Programm (oder „PDF-Seiten bearbeiten“) hat die Datei geändert. Gedrehte Bilder kommen über `fassung`,
+    // und Filme fingen von vorn an.
+    function neuLesen(z) {
+        if (beimDrehen.running || art === "video" || art === "ton" || istOrdner)
+            return
+        const d = liste.modell.vorschauDaten(z)
+        if (d.length > 0 && (d[8] !== daten[8] || d[9] !== daten[9]))
+            zeigen(z)
+    }
+    // Im Fenster dahinter eine andere Datei angeklickt: Sie kommt hierher. Mehrere ausgewählt: bleibt, wie es ist.
+    function folgen() {
+        const p = liste.aktuellerPfad || ""
+        if (!opened || p === "" || p === pfad || liste.auswahlAnzahl > 1)
+            return
+        const z = liste.modell.zeileVon(p)
+        if (z >= 0)
+            zeigen(z)
+    }
+    Connections {
+        target: blick.liste
+        // Die feste Liste im Aufräumen-Fenster hat keinen
+        ignoreUnknownSignals: true
+        function onAktuellerPfadChanged() { Qt.callLater(blick.folgen) }
+        // Anderer Tab, oder das Fenster dahinter ist zu
+        function onVisibleChanged() { if (!blick.liste.visible) blick.close() }
     }
 
     // ── Aussortieren ──
@@ -130,7 +159,6 @@ QQC2.Popup {
         id: merker
         category: "Schnellansicht"
     }
-    onAboutToShow: aufnahmedaten = String(merker.value("aufnahmedaten", true)) === "true"
     function aufnahmedatenUmschalten() {
         aufnahmedaten = !aufnahmedaten
         merker.setValue("aufnahmedaten", aufnahmedaten)
@@ -161,6 +189,29 @@ QQC2.Popup {
         return [w[qsTr("Kamera")], w[qsTr("Objektiv")], w[qsTr("Belichtung")], w[qsTr("Blende")],
                 iso ? "ISO " + iso : "", w[qsTr("Brennweite")], w[qsTr("Aufgenommen")],
                 w[qsTr("Abmessungen")]].filter(t => t).join("  ·  ")
+    }
+
+    // ── PDF ──
+    // Die Seiten links, gemerkt für alle Fenster
+    property bool seitenleiste: true
+    readonly property int seitenzahl: ansichtLader.item && ansichtLader.item.seitenzahl || 0
+    function seitenleisteUmschalten() {
+        seitenleiste = !seitenleiste
+        merker.setValue("seitenleiste", seitenleiste)
+    }
+    // „PDF-Seiten bearbeiten“ geht auf: Hier stünde sonst die alte Fassung davor
+    readonly property bool seitenBearbeitbar: mime === "application/pdf" && opened && !!liste.pdfSeitenMoeglich
+        && liste.pdfSeitenMoeglich(pfad)
+    function seitenBearbeiten() {
+        const p = pfad
+        close()
+        liste.pdfBearbeiten([p], false)
+    }
+
+    // ── Zoomen ──
+    function zoomen(mal) {
+        if (ansichtLader.item && ansichtLader.item.zoomen)
+            ansichtLader.item.zoomen(mal)
     }
 
     // ── Drehen ──
@@ -197,6 +248,16 @@ QQC2.Popup {
         daten = d
         if (!opened)
             open()
+    }
+    // Leertaste im Fenster dahinter: auf derselben Datei geht es zu, auf einer anderen zeigt es die
+    function umschalten(z) {
+        if (opened && liste.modell.vorschauDaten(z)[0] === pfad) {
+            close()
+            return
+        }
+        zeigen(z)
+        raise()
+        requestActivate()
     }
 
     function blaettern(schritt) {
@@ -246,15 +307,42 @@ QQC2.Popup {
     readonly property bool schmal: width < Kirigami.Units.gridUnit * 47
     readonly property bool sehrSchmal: width < Kirigami.Units.gridUnit * 37
 
-    parent: QQC2.Overlay.overlay
-    anchors.centerIn: parent
-    width: parent ? Math.round(parent.width * 0.86) : 0
-    height: parent ? Math.round(parent.height * 0.86) : 0
-    modal: true
-    dim: true
-    focus: true
-    padding: 0
-    closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+    readonly property bool opened: visible
+    signal closed()
+    minimumWidth: Kirigami.Units.gridUnit * 20
+    minimumHeight: Kirigami.Units.gridUnit * 14
+    color: Kirigami.Theme.backgroundColor
+    title: name
+
+    // Beim ersten Mal so groß wie das meiste vom Fenster dahinter, danach so, wie man es zuletzt hatte
+    property bool gemessen: false
+    function open() {
+        aufnahmedaten = String(merker.value("aufnahmedaten", true)) === "true"
+        seitenleiste = String(merker.value("seitenleiste", true)) === "true"
+        if (!gemessen) {
+            gemessen = true
+            const hinten = liste.Window.window
+            const mass = (name, sonst, platz, mindestens) =>
+                Math.round(Math.max(mindestens, Math.min(Number(merker.value(name, 0)) || sonst, platz * 0.95)))
+            width = mass("breite", (hinten ? hinten.width : 1000) * 0.86, Screen.desktopAvailableWidth, minimumWidth)
+            height = mass("hoehe", (hinten ? hinten.height : 700) * 0.86, Screen.desktopAvailableHeight, minimumHeight)
+        }
+        show()
+        raise()
+        requestActivate()
+        rahmen.forceActiveFocus()
+    }
+    onClosing: {
+        if (visibility === Window.Windowed) {
+            merker.setValue("breite", width)
+            merker.setValue("hoehe", height)
+        }
+    }
+    onVisibleChanged: if (!visible) closed()
+    Shortcut {
+        sequences: [StandardKey.Close]
+        onActivated: blick.close()
+    }
 
     onClosed: {
         inhalt.beenden()
@@ -291,13 +379,27 @@ QQC2.Popup {
         function onRowsRemoved() { Qt.callLater(blick.nachziehen) }
         function onRowsMoved() { Qt.callLater(blick.nachziehen) }
         function onLayoutChanged() { Qt.callLater(blick.nachziehen) }
+        function onDataChanged() { Qt.callLater(blick.nachziehen) }
     }
 
-    contentItem: ColumnLayout {
+    ColumnLayout {
+        id: rahmen
+        anchors.fill: parent
         spacing: 0
         focus: true
 
         Keys.onPressed: ereignis => {
+            if (ereignis.modifiers & Qt.ControlModifier) {
+                const plus = ereignis.key === Qt.Key_Plus || ereignis.key === Qt.Key_Equal
+                if (plus || ereignis.key === Qt.Key_Minus)
+                    blick.zoomen(plus ? 1.25 : 0.8)
+                else if (ereignis.key === Qt.Key_0 && ansichtLader.item && ansichtLader.item.zoomZurueck)
+                    ansichtLader.item.zoomZurueck()
+                if (plus || ereignis.key === Qt.Key_Minus || ereignis.key === Qt.Key_0) {
+                    ereignis.accepted = true
+                    return
+                }
+            }
             switch (ereignis.key) {
             case Qt.Key_Space:
             case Qt.Key_Escape:
@@ -340,6 +442,11 @@ QQC2.Popup {
                     return
                 blick.scanUmschalten()
                 break
+            case Qt.Key_S:
+                if (blick.seitenzahl < 2 || (ereignis.modifiers & ~Qt.ShiftModifier))
+                    return
+                blick.seitenleisteUmschalten()
+                break
             case Qt.Key_L:
             case Qt.Key_R:
                 if (!blick.drehbar || (ereignis.modifiers & ~Qt.ControlModifier))
@@ -378,27 +485,30 @@ QQC2.Popup {
                 : Math.max(oben, Math.min(unten, flaeche.contentY + (taste === Qt.Key_PageUp ? -seite : seite)))
         }
 
-        // Kopfzeile: Name, Stelle im Ordner, Öffnen, Schließen
+        // Kopfzeile: Stelle im Ordner, was sich mit der Datei tun lässt, Öffnen; der Name steht im Fenstertitel
         QQC2.ToolBar {
             Layout.fillWidth: true
             position: QQC2.ToolBar.Header
 
             contentItem: RowLayout {
                 spacing: Kirigami.Units.smallSpacing
-                Symbol {
-                    Layout.leftMargin: Kirigami.Units.smallSpacing
-                    implicitWidth: Kirigami.Units.iconSizes.small
-                    implicitHeight: Kirigami.Units.iconSizes.small
-                    source: blick.daten[4] || ""
-                    fallback: blick.daten[5] || "unknown"
+                Symbolknopf {
+                    visible: blick.seitenzahl > 1
+                    icon.source: "image://symbol/panel-left"
+                    beschriftung: qsTr("Alle Seiten")
+                    kuerzel: "S"
+                    checked: blick.seitenleiste
+                    focusPolicy: Qt.NoFocus
+                    onClicked: blick.seitenleisteUmschalten()
                 }
                 QQC2.Label {
+                    Layout.leftMargin: Kirigami.Units.smallSpacing
+                    opacity: 0.7
+                    visible: !blick.sehrSchmal
+                    text: qsTr("%1 von %2").arg(blick.zeile + 1).arg(blick.liste.ansicht.count)
+                }
+                Item {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: Kirigami.Units.gridUnit * 4
-                    text: blick.name
-                    textFormat: Text.PlainText
-                    font.bold: true
-                    elide: Text.ElideMiddle
                 }
                 QQC2.Label {
                     opacity: 0.7
@@ -409,11 +519,6 @@ QQC2.Popup {
                     visible: zeichen !== "" && !blick.sehrSchmal
                     zeichen: blick.fotozeichen
                     Layout.rightMargin: Kirigami.Units.largeSpacing
-                }
-                QQC2.Label {
-                    opacity: 0.7
-                    visible: !blick.sehrSchmal
-                    text: qsTr("%1 von %2").arg(blick.zeile + 1).arg(blick.liste.ansicht.count)
                 }
                 Sterne {
                     Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -454,6 +559,14 @@ QQC2.Popup {
                     onClicked: blick.drehen(1)
                 }
                 Symbolknopf {
+                    visible: blick.seitenBearbeitbar
+                    icon.source: "image://symbol/file-pen"
+                    beschriftung: qsTr("PDF-Seiten bearbeiten …")
+                    mitText: !blick.schmal
+                    focusPolicy: Qt.NoFocus
+                    onClicked: blick.seitenBearbeiten()
+                }
+                Symbolknopf {
                     visible: blick.scanMoeglich
                     icon.source: "image://symbol/scan-text"
                     beschriftung: qsTr("Text herauslesen")
@@ -485,13 +598,6 @@ QQC2.Popup {
                     mitText: !blick.schmal
                     focusPolicy: Qt.NoFocus
                 }
-                Symbolknopf {
-                    icon.source: "image://symbol/x"
-                    beschriftung: qsTr("Schließen")
-                    focusPolicy: Qt.NoFocus
-                    onClicked: blick.close()
-                    kuerzel: "Leertaste"
-                }
             }
         }
 
@@ -500,7 +606,7 @@ QQC2.Popup {
             clip: true
             Layout.fillWidth: true
             Layout.fillHeight: true
-            active: blick.opened || blick.visible
+            active: blick.opened
             sourceComponent: {
                 switch (blick.art) {
                 // Was sich bewegen kann, spielt; das kann aber nicht drehen, wie es im Foto steht
@@ -648,8 +754,8 @@ QQC2.Popup {
 
     Component {
         id: bildAnsicht
-        Item {
-            clip: true
+        Zoomflaeche {
+            id: fotoflaeche
             Image {
                 id: foto
                 anchors.fill: parent
@@ -662,8 +768,12 @@ QQC2.Popup {
                 mipmap: true
                 retainWhileLoading: true
                 // Mehr, als auf den Bildschirm passt, muss nicht gelesen werden
-                sourceSize: Qt.size(Screen.width * Screen.devicePixelRatio, Screen.height * Screen.devicePixelRatio)
+                // Vergrößert in Stufen mehr; ist die Datei kleiner, bleibt es bei ihr
+                readonly property int stufe: Math.pow(2, Math.min(2, Math.ceil(Math.log2(fotoflaeche.zoom))))
+                sourceSize: Qt.size(Screen.width * Screen.devicePixelRatio * stufe, Screen.height * Screen.devicePixelRatio * stufe)
                 source: blick.bildAdresse
+                // Das nächste Bild beginnt wieder ganz
+                onSourceChanged: fotoflaeche.zoomZurueck()
                 // Ein SVG, das nicht fertig wurde, kommt als ein einzelner durchsichtiger Punkt (cpp/vorschau.cpp)
                 onStatusChanged: if (status === Image.Error
                                      || status === Image.Ready && implicitWidth <= 1 && source.toString().startsWith("image://"))
@@ -678,8 +788,8 @@ QQC2.Popup {
 
     Component {
         id: bewegtAnsicht
-        Item {
-            clip: true
+        Zoomflaeche {
+            id: bewegtflaeche
             AnimatedImage {
                 id: bild
                 anchors.fill: parent
@@ -691,6 +801,7 @@ QQC2.Popup {
                 // Animiert nur, was es kann (GIF, WebP); sonst ein Bild
                 playing: frameCount > 1
                 source: blick.bildAdresse
+                onSourceChanged: bewegtflaeche.zoomZurueck()
                 onStatusChanged: if (status === Image.Error) blick.fehlschlag = true
             }
             QQC2.BusyIndicator {
@@ -702,28 +813,11 @@ QQC2.Popup {
 
     Component {
         id: pdfAnsicht
-        PdfMultiPageView {
-            id: pdf
-            clip: true
-            function rollen(taste) {
-                const letzte = dokument.pageCount - 1
-                const z = taste === Qt.Key_Home ? 0 : taste === Qt.Key_End ? letzte
-                        : Math.max(0, Math.min(letzte, currentPage + (taste === Qt.Key_PageUp ? -1 : 1)))
-                if (letzte >= 0 && z !== currentPage)
-                    goToPage(z)
-            }
-            document: PdfDocument {
-                id: dokument
-                // Der Anhang, weil Qt sich Seitenbilder unter der Adresse merkt: Sonst sähe man eine geänderte PDF noch alt
-                source: inhalt.adresse + "#" + Date.now()
-                onStatusChanged: {
-                    if (dokument.status === PdfDocument.Error)
-                        blick.fehlschlag = true
-                    // Ganze Seite im Blick, wie ein Blatt auf dem Tisch
-                    else if (dokument.status === PdfDocument.Ready)
-                        Qt.callLater(() => pdf.scaleToPage(pdf.width, pdf.height))
-                }
-            }
+        PdfAnsicht {
+            // Der Anhang, weil Qt sich Seitenbilder unter der Adresse merkt: Sonst sähe man eine geänderte PDF noch alt
+            adresse: inhalt.adresse + "#" + Date.now()
+            seitenleiste: blick.seitenleiste && !blick.sehrSchmal
+            onFehlgeschlagen: blick.fehlschlag = true
         }
     }
 
@@ -834,7 +928,7 @@ QQC2.Popup {
         id: textAnsicht
         ColumnLayout {
             spacing: 0
-            function rollen(taste) { blick.contentItem.rollstelle(textRahmen.contentItem, taste) }
+            function rollen(taste) { rahmen.rollstelle(textRahmen.contentItem, taste) }
             QQC2.ScrollView {
                 id: textRahmen
                 Layout.fillWidth: true
@@ -901,7 +995,7 @@ QQC2.Popup {
         id: tabellenAnsicht
         ColumnLayout {
             id: tabelle
-            function rollen(taste) { blick.contentItem.rollstelle(zeilenListe, taste) }
+            function rollen(taste) { rahmen.rollstelle(zeilenListe, taste) }
             readonly property var daten: {
                 try {
                     return JSON.parse(inhalt.inhalt)

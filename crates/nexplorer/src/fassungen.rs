@@ -1,5 +1,7 @@
-//! Frühere Fassungen für das Fassungenfenster: Schnappschüsse im Hintergrund lesen (nex-core/src/fassungen.rs).
+//! Frühere Fassungen für das Fassungenfenster: Schnappschüsse und Papierkorb im Hintergrund lesen (nex-core/src/fassungen.rs).
 
+use std::ffi::OsStr;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,7 +32,7 @@ pub mod qobject {
         #[qproperty(QString, pfad)]
         #[qproperty(bool, ordner)]
         #[qproperty(bool, laeuft)]
-        /// JSON, die neueste zuerst: [{pfad, gesichert, geaendert (ms), groesse, fehlt: Zahl, namen: die ersten davon}]
+        /// JSON, die neueste zuerst: [{pfad, papierkorb, gesichert, geaendert (ms), groesse, fehlt: Zahl, namen: die ersten davon}]
         #[qproperty(QString, liste)]
         type Fassungen = super::FassungenRust;
     }
@@ -50,7 +52,7 @@ pub mod qobject {
         /// Wohin es zurückkommt
         #[qinvokable]
         fn ziel(self: &Fassungen) -> QString;
-        /// Ob es für diesen Ort Schnappschüsse gibt, die man lesen darf
+        /// Ob es für diesen Ort Schnappschüsse gibt, die man lesen darf, oder etwas von hier im Papierkorb liegt
         #[qinvokable]
         fn moeglich(self: &Fassungen, pfad: &QString) -> bool;
     }
@@ -74,7 +76,7 @@ fn als_json(alle: &[Fassung]) -> Value {
     alle.iter()
         .map(|f| {
             let namen: Vec<_> = f.fehlt.iter().take(NAMEN).map(|n| n.to_string_lossy()).collect();
-            json!({ "pfad": kennung(&f.pfad), "gesichert": f.gesichert as f64 * 1000.0, "geaendert": f.geaendert as f64 * 1000.0,
+            json!({ "pfad": kennung(&f.pfad), "papierkorb": f.papierkorb, "gesichert": f.gesichert as f64 * 1000.0, "geaendert": f.geaendert as f64 * 1000.0,
                     "groesse": f.groesse as f64, "fehlt": f.fehlt.len(), "namen": namen })
         })
         .collect()
@@ -82,6 +84,14 @@ fn als_json(alle: &[Fassung]) -> Value {
 
 fn holbar(f: &Fassung, ordner: bool) -> Vec<PathBuf> {
     if ordner { f.fehlt.iter().map(|n| f.pfad.join(n)).collect() } else { vec![f.pfad.clone()] }
+}
+
+/// Dieselbe Datei unter dem Namen `name`, in einem Ordner nur für heute. Geht nur auf demselben Laufwerk, dort ohne Kopie;
+/// sonst behält sie den Namen aus dem Papierkorb.
+fn unter_namen(datei: &Path, name: &OsStr) -> std::io::Result<PathBuf> {
+    let ziel = crate::pdf::ablage()?.join(name);
+    fs::hard_link(datei, &ziel)?;
+    Ok(ziel)
 }
 
 impl qobject::Fassungen {
@@ -129,7 +139,13 @@ impl qobject::Fassungen {
     pub fn holbar(&self, zeile: i32) -> QStringList {
         let mut aus = QStringList::default();
         if let Some(f) = usize::try_from(zeile).ok().and_then(|z| self.alle.get(z)) {
+            let name = aus_kennung(&self.pfad.to_string()).file_name().map(|n| n.to_os_string());
             for p in holbar(f, self.ordner) {
+                // Im Papierkorb kann sie „Brief 2.pdf“ heißen; zurück kommt sie als „Brief.pdf“
+                let p = match &name {
+                    Some(n) if f.papierkorb && p.file_name() != Some(n) => unter_namen(&p, n).unwrap_or(p),
+                    _ => p,
+                };
                 aus.append(QString::from(adresse::zu_uri(&p).as_str()));
             }
         }
@@ -155,6 +171,7 @@ mod tests {
     fn zeilen_und_was_zurueckkommt() {
         let f = Fassung {
             pfad: "/w/.snapshots/3/snapshot/o".into(),
+            papierkorb: false,
             gesichert: 10,
             geaendert: 5,
             groesse: 7,

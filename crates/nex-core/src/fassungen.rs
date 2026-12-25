@@ -1,7 +1,10 @@
 //! Frühere Fassungen aus den Schnappschüssen, die snapper auf btrfs anlegt: `<Laufwerk>/.snapshots/<Nr>/snapshot/…`,
 //! daneben `info.xml` mit der Zeit (UTC). Hier wird nur gelesen; die Schnappschüsse selbst sind schreibgeschützt.
 //!
-//! Lesen darf sie nur, wem snapper es erlaubt (`ALLOW_USERS`, `SYNC_ACL`). Sonst gibt es hier einfach nichts.
+//! Dazu kommt, was von derselben Datei im Papierkorb liegt: Schnappschüsse entstehen nur jede Stunde, ersetzt und
+//! umgebaut (PDF-Seiten, gedrehte Bilder) wird dazwischen, und dabei geht das Original in den Papierkorb.
+//!
+//! Lesen darf sie nur, wem snapper es erlaubt (`ALLOW_USERS`, `SYNC_ACL`). Sonst gibt es aus ihnen einfach nichts.
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -9,17 +12,21 @@ use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::UNIX_EPOCH;
 
 use crate::netz;
+use crate::papierkorb::{self, ImPapierkorb};
 
 const ORDNER: &str = ".snapshots";
 
 /// Eine Fassung einer Datei oder eines Ordners. Zeiten in Sekunden seit 1970.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fassung {
-    /// Der Ort im Schnappschuss (dem neuesten, der diese Fassung enthält)
+    /// Der Ort im Schnappschuss (dem neuesten, der diese Fassung enthält) oder im Papierkorb
     pub pfad: PathBuf,
-    /// Wann der Schnappschuss entstand
+    /// Aus dem Papierkorb statt aus einem Schnappschuss
+    pub papierkorb: bool,
+    /// Wann der Schnappschuss entstand oder die Datei in den Papierkorb kam
     pub gesichert: i64,
     /// Datei: wann sie zuletzt geändert war
     pub geaendert: i64,
@@ -53,9 +60,25 @@ fn quelle(pfad: &Path) -> Option<(PathBuf, PathBuf)> {
     None
 }
 
-/// Ob es für diesen Ort Schnappschüsse gibt, die man lesen darf
+/// Ob es für diesen Ort Schnappschüsse gibt, die man lesen darf, oder im Papierkorb etwas von hier liegt
 pub fn moeglich(pfad: &Path) -> bool {
-    quelle(pfad).is_some()
+    quelle(pfad).is_some() || !weggelegt(pfad).is_empty()
+}
+
+/// Was von dieser Datei im Papierkorb liegt; von Ordnern nichts
+fn weggelegt(pfad: &Path) -> Vec<ImPapierkorb> {
+    if !pfad.is_absolute() || netz::ist_netz(pfad) || !fs::symlink_metadata(pfad).is_ok_and(|m| m.is_file()) {
+        return Vec::new();
+    }
+    let mut aus = papierkorb::von_hier(pfad);
+    // Über eine Verknüpfung hierher gekommen: In der Info kann auch der wirkliche Ort stehen
+    if let (Some(o), Some(n)) = (pfad.parent().and_then(|o| fs::canonicalize(o).ok()), pfad.file_name()) {
+        let echt = o.join(n);
+        if echt != pfad {
+            aus.extend(papierkorb::von_hier(&echt));
+        }
+    }
+    aus
 }
 
 /// „2026-12-22 16:00:02“ (UTC) aus `info.xml`
@@ -101,17 +124,32 @@ fn namen(ordner: &Path) -> Option<HashSet<OsString>> {
 /// Datei: jede Fassung einmal, die sich von der heutigen unterscheidet (Änderungszeit oder Größe). Ordner: jeder
 /// Schnappschuss, denn was tief darin anders war, sieht man dem Ordner nicht an.
 pub fn lesen(pfad: &Path, abbruch: &AtomicBool) -> Vec<Fassung> {
-    let Some((dort, weg)) = quelle(pfad) else { return Vec::new() };
+    lesen_mit(pfad, weggelegt(pfad), abbruch)
+}
+
+fn lesen_mit(pfad: &Path, korb: Vec<ImPapierkorb>, abbruch: &AtomicBool) -> Vec<Fassung> {
     let Ok(heute) = fs::symlink_metadata(pfad) else { return Vec::new() };
     let stand = |m: &fs::Metadata| (m.mtime(), m.mtime_nsec(), m.len());
     let da = if heute.is_dir() { namen(pfad) } else { None };
+    // (seit wann gesichert, wo, aus dem Papierkorb)
+    let mut stellen: Vec<(i64, PathBuf, bool)> = korb
+        .into_iter()
+        .map(|e| {
+            let seit = e.geloescht.and_then(|g| g.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
+            (seit, e.datei, true)
+        })
+        .collect();
+    if let Some((dort, weg)) = quelle(pfad) {
+        stellen.extend(schnappschuesse(&dort).into_iter().map(|(zeit, wurzel)| (zeit, wurzel.join(&weg), false)));
+    }
+    // Stabil: Schnappschüsse derselben Sekunde bleiben nach ihrer Nummer
+    stellen.sort_by_key(|(zeit, _, _)| std::cmp::Reverse(*zeit));
     let mut gesehen = HashSet::from([stand(&heute)]);
     let mut aus = Vec::new();
-    for (gesichert, wurzel) in schnappschuesse(&dort) {
+    for (gesichert, frueher, papierkorb) in stellen {
         if abbruch.load(Ordering::Relaxed) {
             break;
         }
-        let frueher = wurzel.join(&weg);
         let Ok(m) = fs::symlink_metadata(&frueher) else { continue };
         // Hieß ein Ordner früher wie heute eine Datei, ist das etwas anderes
         if m.file_type() != heute.file_type() {
@@ -126,7 +164,7 @@ pub fn lesen(pfad: &Path, abbruch: &AtomicBool) -> Vec<Fassung> {
         } else if !gesehen.insert(stand(&m)) {
             continue;
         }
-        aus.push(Fassung { pfad: frueher, gesichert, geaendert: m.mtime(), groesse: m.len(), fehlt });
+        aus.push(Fassung { pfad: frueher, papierkorb, gesichert, geaendert: m.mtime(), groesse: m.len(), fehlt });
     }
     aus
 }
@@ -185,6 +223,34 @@ mod tests {
         // Eine Fassung hat selbst keine Fassungen
         assert!(!moeglich(&f[0].pfad));
         assert!(!moeglich(Path::new("relativ")));
+    }
+
+    // PDF-Seiten umsortiert, bevor der nächste Schnappschuss kam: Das Original liegt nur im Papierkorb
+    #[test]
+    fn was_im_papierkorb_liegt_zaehlt_mit() {
+        let t = tempfile::tempdir().unwrap();
+        let w = fs::canonicalize(t.path()).unwrap();
+        let (korb, datei) = (w.join("Trash"), w.join("ich/Brief.pdf"));
+        for (text, zeit) in [("eins", 100), ("zwei!", 200)] {
+            schreiben(&datei, text, zeit);
+            papierkorb::wegwerfen_mit(&datei, &korb).unwrap();
+        }
+        // Gleicher Name aus einem anderen Ordner, und eine andere Datei von hier
+        for andere in ["dort/Brief.pdf", "ich/Brief an Oma.pdf"] {
+            schreiben(&w.join(andere), "fremd", 300);
+            papierkorb::wegwerfen_mit(&w.join(andere), &korb).unwrap();
+        }
+        schreiben(&datei, "heute", 500);
+        // Dieselbe Fassung noch einmal, in einem alten Schnappschuss, und eine nur dort
+        schreiben(&schuss(&w, 1, "2026-12-20 10:00:00").join("ich/Brief.pdf"), "eins", 100);
+        schreiben(&schuss(&w, 2, "2026-12-19 10:00:00").join("ich/Brief.pdf"), "nur dort", 50);
+        let von_hier = papierkorb::von_hier_in(&korb, None, &datei);
+        assert_eq!(von_hier.len(), 2);
+        let f = lesen_mit(&datei, von_hier, &AtomicBool::new(false));
+        let mut stand: Vec<_> = f.iter().map(|f| (f.geaendert, f.papierkorb)).collect();
+        assert_eq!(stand.pop(), Some((50, false)), "die älteste zuletzt");
+        stand.sort();
+        assert_eq!(stand, [(100, true), (200, true)], "jede einmal");
     }
 
     #[test]

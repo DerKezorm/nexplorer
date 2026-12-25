@@ -444,8 +444,8 @@ QQC2.ApplicationWindow {
     Shortcut { sequence: "Ctrl+A"; enabled: !fenster.tippt; onActivated: fenster.alles() }
     Shortcut { sequence: "Ctrl+L"; onActivated: fenster.drehen(-90) }
     Shortcut { sequence: "Ctrl+R"; onActivated: fenster.drehen(90) }
-    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; onActivated: fenster.groesse(1.25) }
-    Shortcut { sequences: [StandardKey.ZoomOut]; onActivated: fenster.groesse(0.8) }
+    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; enabled: !gross.visible; onActivated: fenster.groesse(1.25) }
+    Shortcut { sequences: [StandardKey.ZoomOut]; enabled: !gross.visible; onActivated: fenster.groesse(0.8) }
     function groesse(mal) {
         kachel = Math.max(Kirigami.Units.gridUnit * 5, Math.min(Kirigami.Units.gridUnit * 28, kachel * mal))
     }
@@ -654,11 +654,6 @@ QQC2.ApplicationWindow {
                                 fenster.auswahl = {}
                         }
                     }
-                    WheelHandler {
-                        acceptedModifiers: Qt.ControlModifier
-                        onWheel: rad => fenster.groesse(rad.angleDelta.y > 0 ? 1.1 : 1 / 1.1)
-                    }
-
                     delegate: Item {
                         id: zelle
                         required property int index
@@ -738,6 +733,19 @@ QQC2.ApplicationWindow {
                             onDoubleClicked: gross.zeigen(zelle.index)
                         }
                     }
+                }
+            }
+
+            // Die Seite unter der Maus bleibt im Bild, auch wenn sich die Spalten ändern
+            Zoomrad {
+                anchors.fill: parent
+                stufe: 1.15
+                onGedreht: (mal, x, y) => {
+                    const hier = raster.indexAt(x + raster.contentX, y + raster.contentY)
+                    fenster.groesse(mal)
+                    raster.forceLayout()
+                    if (hier >= 0)
+                        raster.positionViewAtIndex(hier, GridView.Contain)
                 }
             }
 
@@ -838,6 +846,8 @@ QQC2.ApplicationWindow {
         modal: true
         dim: true
         focus: true
+        onStelleChanged: lupe.zoomZurueck()
+        onAboutToShow: lupe.zoomZurueck()
         function zeigen(i) {
             stelle = i
             open()
@@ -852,6 +862,9 @@ QQC2.ApplicationWindow {
             focus: true
             Keys.onPressed: e => {
                 switch (e.key) {
+                case Qt.Key_Plus: case Qt.Key_Equal: lupe.zoomen(1.25); break
+                case Qt.Key_Minus: lupe.zoomen(0.8); break
+                case Qt.Key_0: lupe.zoomZurueck(); break
                 case Qt.Key_Left: case Qt.Key_Up: case Qt.Key_PageUp: gross.blaettern(-1); break
                 case Qt.Key_Right: case Qt.Key_Down: case Qt.Key_PageDown: gross.blaettern(1); break
                 case Qt.Key_Space: case Qt.Key_Return: case Qt.Key_Enter: gross.close(); break
@@ -859,13 +872,18 @@ QQC2.ApplicationWindow {
                 }
                 e.accepted = true
             }
-            Pdfblatt {
+            Zoomflaeche {
+                id: lupe
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                dokument: gross.eintrag && gross.visible ? fenster.quellen[gross.eintrag.q].dok : null
-                seite: gross.eintrag ? gross.eintrag.s : 0
-                drehung: gross.eintrag ? gross.eintrag.d : 0
-                TapHandler { onTapped: gross.close() }
+                Pdfblatt {
+                    anchors.fill: parent
+                    dokument: gross.eintrag && gross.visible ? fenster.quellen[gross.eintrag.q].dok : null
+                    seite: gross.eintrag ? gross.eintrag.s : 0
+                    drehung: gross.eintrag ? gross.eintrag.d : 0
+                    // Vergrößert wird mit der Maus geschoben, da soll ein Klick nichts zumachen
+                    TapHandler { enabled: lupe.zoom === 1; onTapped: gross.close() }
+                }
             }
             QQC2.Label {
                 Layout.alignment: Qt.AlignHCenter

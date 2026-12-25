@@ -38,8 +38,9 @@ Item {
                 currentFrame: blatt.seite
                 asynchronous: true
                 fillMode: Image.PreserveAspectFit
-                // Auf ganze Stufen, damit nicht jede Bewegung des Größenreglers alles neu zeichnet
-                sourceSize.width: Math.ceil(width * Screen.devicePixelRatio / 64) * 64
+                // Auf ganze Stufen, damit nicht jede Bewegung des Größenreglers alles neu zeichnet; stark vergrößert nicht
+                // beliebig fein, sonst kostete eine Seite Hunderte MB
+                sourceSize.width: Math.min(4096, Math.ceil(width * Screen.devicePixelRatio / 64) * 64)
                 sourceSize.height: 0
             }
         }

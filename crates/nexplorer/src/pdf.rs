@@ -89,9 +89,9 @@ fn art(pfad: &Path) -> &'static str {
     }
 }
 
-/// Ein neuer Ordner für Seiten aus Fotos und zum Herausziehen. Er bleibt, solange nexplorer läuft: Wer die Datei
+/// Ein neuer Ordner für Seiten aus Fotos, zum Herausziehen und für frühere Fassungen aus dem Papierkorb. Er bleibt, solange nexplorer läuft: Wer die Datei
 /// bekommen hat, liest sie vielleicht erst später.
-fn ablage() -> std::io::Result<PathBuf> {
+pub fn ablage() -> std::io::Result<PathBuf> {
     static ERSTER: Once = Once::new();
     static NUMMER: AtomicU64 = AtomicU64::new(0);
     let alle = dirs::cache_dir().ok_or(std::io::ErrorKind::NotFound)?.join("nexplorer/pdf");
