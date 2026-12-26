@@ -289,7 +289,10 @@ QtObject {
         dienst.starten()
         Suchen.texterkennungEinstellen(JSON.stringify(einstellungen.texterkennung || []))
         const ort = dienst.startort()
-        if (!alsDienst && !anmeldungAnnehmen(ort))
-            neuesFenster(ort || einstellungen.startordner)
+        if (!alsDienst && !anmeldungAnnehmen(ort)) {
+            const f = neuesFenster(ort || einstellungen.startordner)
+            if (!einstellungen.standardGefragt)
+                f.standardFragen()
+        }
     }
 }

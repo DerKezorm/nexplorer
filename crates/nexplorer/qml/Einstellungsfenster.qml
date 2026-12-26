@@ -291,6 +291,8 @@ Dialogfenster {
                         readonly property bool da: Dateiwahl.portalDa()
                         property bool verwaltung: Dateiwahl.verwaltungAn()
                         property string verwaltungFehler: ""
+                        property int taste: Dateiwahl.kuerzelStand()
+                        property string tasteFehler: ""
                         Schalter {
                             name: qsTr("nexplorer als Dateiverwaltung")
                             hinweis: portalwahl.verwaltungFehler !== "" ? portalwahl.verwaltungFehler
@@ -302,6 +304,18 @@ Dialogfenster {
                             onUmgeschaltet: wert => {
                                 portalwahl.verwaltungFehler = Dateiwahl.verwaltungSetzen(wert)
                                 portalwahl.verwaltung = Dateiwahl.verwaltungAn()
+                            }
+                        }
+                        Schalter {
+                            name: qsTr("Super+E öffnet nexplorer")
+                            // Nur unter Plasma, dort führt kglobalaccel die Tasten
+                            visible: portalwahl.taste >= 0
+                            hinweis: portalwahl.tasteFehler !== "" ? portalwahl.tasteFehler
+                                   : qsTr("Ausgeschaltet geht die Taste zurück an Dolphin, wenn es ihn gibt.")
+                            an: portalwahl.taste === 1
+                            onUmgeschaltet: wert => {
+                                portalwahl.tasteFehler = Dateiwahl.kuerzelSetzen(wert)
+                                portalwahl.taste = Dateiwahl.kuerzelStand()
                             }
                         }
                         Schalter {

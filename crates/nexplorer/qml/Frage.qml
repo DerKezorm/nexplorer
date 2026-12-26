@@ -33,6 +33,16 @@ QQC2.Popup {
     padding: Kirigami.Units.gridUnit
     width: Math.min(Kirigami.Units.gridUnit * 25, parent ? parent.width - 2 * Kirigami.Units.gridUnit : Kirigami.Units.gridUnit * 25)
 
+    // Die Abdunklung liegt auch über der eigenen Kopfzeile (Fenster.qml): Oben lässt sich das Fenster trotzdem anfassen
+    readonly property Item griff: Fensterzug {
+        parent: frage.parent ? frage.parent.parent : null
+        fenster: frage.parent ? frage.parent.Window.window : null
+        visible: frage.visible && fenster !== null && (fenster.flags & Qt.FramelessWindowHint) !== 0
+        width: parent ? parent.width : 0
+        height: Math.max(0, Math.min(Kirigami.Units.gridUnit * 2, frage.y))
+        z: 1900000
+    }
+
     // Wer ein Eingabefeld hat, holt sich den Fokus danach selbst (onOpened)
     onOpened: {
         const k = knopfReihe.itemAt(gefahr ? 0 : knopfReihe.count - 1)

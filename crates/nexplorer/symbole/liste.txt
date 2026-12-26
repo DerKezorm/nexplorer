@@ -25,3 +25,4 @@ plug
 tag tags palette
 lock-keyhole
 lock-keyhole-open
+diamond

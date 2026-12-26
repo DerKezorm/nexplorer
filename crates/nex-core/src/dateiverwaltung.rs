@@ -225,6 +225,12 @@ pub fn kuerzel_umhaengen(k: &mut impl Kurzwahl, ein: bool) {
     }
 }
 
+/// Wie `kuerzel_umhaengen`, und sagt, ob Meta+E danach da liegt, wo es soll (bei einem anderen Programm bleibt es)
+pub fn kuerzel_uebernehmen(k: &mut impl Kurzwahl, ein: bool) -> bool {
+    kuerzel_umhaengen(k, ein);
+    k.tasten(KENNUNG).contains(&META_E) == ein
+}
+
 /// Verlangt diese `.desktop`-Datei Meta+E (`X-KDE-Shortcuts=Meta+E`, auch in einer Liste)?
 fn will_meta_e(text: &str) -> bool {
     programme::abschnitt(text, "Desktop Entry")
@@ -297,8 +303,40 @@ impl Kurzwahl for Kglobalaccel {
     }
 }
 
-/// Ein- oder ausschalten, für Oberfläche und Befehlszeile; Fehler als Satz
+fn ohne_kuerzel() -> bool {
+    std::env::var_os("NEXPLORER_OHNE_KUERZEL").is_some()
+}
+
+/// Öffnet Super+E nexplorer? `None`: Hier gibt es kein kglobalaccel (kein Plasma), also nichts umzustellen.
+pub fn kuerzel_ist_an() -> Option<bool> {
+    if ohne_kuerzel() {
+        return None;
+    }
+    Kglobalaccel::rufen("shortcut", "as", &Kglobalaccel::aktion(KENNUNG)).map(|a| zahlen(&a).contains(&META_E))
+}
+
+/// Nur Super+E umstellen; Fehler als Satz
+pub fn kuerzel_setzen(ein: bool) -> Result<(), String> {
+    if !ohne_kuerzel() && !kuerzel_uebernehmen(&mut Kglobalaccel, ein) {
+        return Err(t!("Super+E ließ sich nicht umstellen, wahrscheinlich nutzt es ein anderes Programm. Es steht in den \
+                    Systemeinstellungen unter Tastatur › Kurzbefehle.")
+            .into());
+    }
+    Ok(())
+}
+
+/// Ordner und Super+E zusammen, für die Befehlszeile; Fehler als Satz
 pub fn umschalten(ein: bool) -> Result<(), String> {
+    ordner_umschalten(ein)?;
+    // Super+E öffnet dann nexplorer (oder wieder Dolphin); ohne Plasma antwortet niemand, dann bleibt es dabei
+    if !ohne_kuerzel() {
+        kuerzel_umhaengen(&mut Kglobalaccel, ein);
+    }
+    Ok(())
+}
+
+/// Nur, womit sich Ordner öffnen; Fehler als Satz
+pub fn ordner_umschalten(ein: bool) -> Result<(), String> {
     let o = Orte::system();
     let programm = std::env::current_exe().map_err(|e| tf!("nexplorer findet sich selbst nicht: {e}", crate::dateiop::fehlertext(&e)))?;
     setzen(&o, ein, &programm).map_err(|e| tf!("Die Einstellung ließ sich nicht schreiben: {e}", crate::dateiop::fehlertext(&e)))?;
@@ -309,10 +347,6 @@ pub fn umschalten(ein: bool) -> Result<(), String> {
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status();
-    }
-    // Super+E öffnet dann nexplorer (oder wieder Dolphin); ohne Plasma antwortet niemand, dann bleibt es dabei
-    if std::env::var_os("NEXPLORER_OHNE_KUERZEL").is_none() {
-        kuerzel_umhaengen(&mut Kglobalaccel, ein);
     }
     if ein && !ist_an(&Orte::system()) {
         return Err(t!("Eingetragen, aber der Desktop nimmt noch ein anderes Programm für Ordner. Gibt es nexplorer \
@@ -356,7 +390,7 @@ mod tests {
         let mut k = Probe::default();
         k.tasten.insert(DOLPHIN.into(), vec![META_E, ALT_D]);
         k.werk.insert(DOLPHIN.into(), vec![META_E]);
-        kuerzel_umhaengen(&mut k, true);
+        assert!(kuerzel_uebernehmen(&mut k, true));
         assert_eq!((k.tasten(KENNUNG), k.tasten(DOLPHIN)), (vec![META_E], vec![ALT_D]));
         // Zweimal ändert nichts
         let n = k.gesetzt;
@@ -373,7 +407,7 @@ mod tests {
     fn meta_e_eines_anderen_bleibt_dort() {
         let mut k = Probe::default();
         k.tasten.insert("org.kde.krunner.desktop".into(), vec![META_E]);
-        kuerzel_umhaengen(&mut k, true);
+        assert!(!kuerzel_uebernehmen(&mut k, true), "bleibt beim anderen, und das soll man erfahren");
         assert_eq!((k.tasten(KENNUNG), k.gesetzt), (vec![], 0));
         // Dolphin hatte Meta+E ab Werk nicht mehr (von Hand vergeben): Ausschalten gibt es ihm nicht
         let mut k = Probe::default();

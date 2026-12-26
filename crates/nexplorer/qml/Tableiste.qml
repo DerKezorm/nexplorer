@@ -3,7 +3,7 @@
 // man sofort, welcher Bereich gemeint ist. × beim Darüberfahren (beim aktiven immer), + und ⌄ (alle Tabs dieses
 // Bereichs) fest am rechten Rand. Passen die Tabs nicht, werden sie erst schmaler, dann erscheinen ‹ › zum Blättern;
 // der aktive Tab rollt immer ins Bild, das Mausrad blättert waagerecht. Mittelklick schließt, Doppelklick auf die
-// freie Fläche öffnet einen neuen Tab, Rechtsklick hat das Menü des Tabs. Zieht man Dateien über einen Tab, öffnet er
+// freie Fläche öffnet einen neuen Tab, Ziehen daran verschiebt das Fenster, Rechtsklick hat das Menü des Tabs. Zieht man Dateien über einen Tab, öffnet er
 // sich nach einem Augenblick, lässt man sie auf ihm los, landen sie in seinem Ordner. Einen Tab selbst zieht man mit der Maus ab der Schwelle des Systems: woanders einreihen,
 // andocken, mit Strg kopieren (die Ziele zeigt Anordnung.qml).
 
@@ -96,8 +96,17 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
-        onPressed: leiste.anordnung.tabZeigen(leiste.anordnung.aktivTab(leiste.bid))
+        onPressed: m => {
+            ab = Qt.point(m.x, m.y)
+            leiste.anordnung.tabZeigen(leiste.anordnung.aktivTab(leiste.bid))
+        }
         onDoubleClicked: leiste.anordnung.neuerTab("", leiste.anordnung.aktivTab(leiste.bid), true)
+        // Ziehen verschiebt das Fenster, wie in Browsern (die Titelleiste ist unsere eigene, Fenster.qml)
+        property point ab
+        onPositionChanged: m => {
+            if (Math.abs(m.x - ab.x) + Math.abs(m.y - ab.y) > Application.styleHints.startDragDistance)
+                leiste.fenster.startSystemMove()
+        }
     }
 
     // Das Mausrad blättert waagerecht

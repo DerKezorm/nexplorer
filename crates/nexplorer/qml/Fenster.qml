@@ -741,6 +741,36 @@ QQC2.ApplicationWindow {
     height: Kirigami.Units.gridUnit * 40
     title: fenster.ortsName(fenster.seite) + " — nexplorer"
 
+    // Die Titelleiste zeichnet nexplorer selbst: Symbol, Menüs und Fensterknöpfe teilen sich die oberste Zeile, ohne
+    // Menüleiste stehen die Knöpfe rechts in der Werkzeugleiste
+    flags: Qt.Window | Qt.FramelessWindowHint
+    // So schmal, dass alle Menüs, die Fensterknöpfe und eine Lücke zum Anfassen gerade noch hineinpassen
+    minimumWidth: einstellungen.menueleiste ? menueleiste.x + menueleiste.implicitWidth + kopfknoepfe.width + Kirigami.Units.gridUnit * 3
+                                            : Kirigami.Units.gridUnit * 24
+    minimumHeight: Kirigami.Units.gridUnit * 14
+    Fensterrand {
+        parent: fenster.contentItem.parent
+        fenster: fenster
+    }
+    Menue {
+        id: fenstermenue
+        readonly property bool gross: fenster.visibility === Window.Maximized || fenster.visibility === Window.FullScreen
+        Menuepunkt {
+            text: qsTr("Minimieren")
+            icon.source: "image://symbol/chevron-down"
+            onTriggered: fenster.showMinimized()
+        }
+        Menuepunkt {
+            text: fenstermenue.gross ? qsTr("Wiederherstellen") : qsTr("Maximieren")
+            icon.source: "image://symbol/" + (fenstermenue.gross ? "diamond" : "chevron-up")
+            onTriggered: fenstermenue.gross ? fenster.showNormal() : fenster.showMaximized()
+        }
+        Menuetrenner {}
+        Menuepunkt { action: aktionMenueleiste; kuerzel: "Strg+M" }
+        Menuetrenner {}
+        Menuepunkt { action: aktionFensterSchliessen; kuerzel: anordnung.tabAnzahl > 1 ? "Strg+Umschalt+W" : "Strg+W" }
+    }
+
     // Netzlaufwerke: Verbindungen, die dieses Fenster gerade öffnen will (id → Seite)
     property var wartet: ({})
 
@@ -908,6 +938,66 @@ QQC2.ApplicationWindow {
         fenster: fenster
     }
     // Bringt ein Repository Einstellungen mit, die Programme starten können, fragt nexplorer nicht nach seinem Stand
+    // Beim ersten Start: Soll nexplorer Ordner und Super+E übernehmen? Gefragt wird einmal, und nur nach dem, was noch
+    // nicht so ist; danach geht es in den Einstellungen.
+    function standardFragen() {
+        standardUhr.start()
+    }
+    Timer {
+        // Erst das Fenster, dann die Frage
+        id: standardUhr
+        interval: 400
+        onTriggered: {
+            standardfrage.ordner = !Dateiwahl.verwaltungAn()
+            standardfrage.taste = Dateiwahl.kuerzelStand() === 0
+            fenster.einstellungen.standardGefragt = true
+            if (standardfrage.ordner || standardfrage.taste)
+                standardfrage.open()
+        }
+    }
+    Frage {
+        id: standardfrage
+        property bool ordner: false
+        property bool taste: false
+        zeichen: "folder"
+        titel: qsTr("nexplorer als Standard verwenden?")
+        text: qsTr("Das lässt sich später unter Einstellungen › Allgemein ändern.")
+        QQC2.CheckBox {
+            id: standardOrdner
+            visible: standardfrage.ordner
+            checked: true
+            text: qsTr("Ordner immer in nexplorer öffnen")
+        }
+        QQC2.CheckBox {
+            id: standardTaste
+            visible: standardfrage.taste
+            checked: true
+            text: qsTr("nexplorer mit Super+E starten")
+        }
+        onClosed: fenster.seite.fokus()
+        knoepfe: [
+            Kirigami.Action {
+                text: qsTr("Übernehmen")
+                icon.source: "image://symbol/check"
+                enabled: standardfrage.ordner && standardOrdner.checked || standardfrage.taste && standardTaste.checked
+                onTriggered: {
+                    standardfrage.close()
+                    const fehler = [standardfrage.ordner && standardOrdner.checked ? Dateiwahl.verwaltungSetzen(true) : "",
+                                    standardfrage.taste && standardTaste.checked ? Dateiwahl.kuerzelSetzen(true) : ""].filter(f => f !== "")
+                    if (fehler.length > 0)
+                        fehler.forEach(f => fenster.melden(f, true))
+                    else
+                        fenster.melden(qsTr("Übernommen. Ändern lässt es sich unter Einstellungen › Allgemein."))
+                }
+            },
+            Kirigami.Action {
+                text: qsTr("Nein, danke")
+                icon.source: "image://symbol/x"
+                onTriggered: standardfrage.close()
+            }
+        ]
+    }
+
     Frage {
         id: gitVertrauen
         zeichen: "git-branch"
@@ -2543,245 +2633,278 @@ QQC2.ApplicationWindow {
     }
 
     // ---- Die Menüleiste wie in Dolphin (Strg+M blendet sie aus und ein); Alt mit dem unterstrichenen Buchstaben öffnet
-    menuBar: QQC2.MenuBar {
-        id: menueleiste
+    menuBar: Rectangle {
+        id: kopfzeile
         visible: fenster.einstellungen.menueleiste
-        height: visible ? implicitHeight : 0
+        implicitHeight: visible ? Math.max(menueleiste.implicitHeight, kopfknoepfe.implicitHeight) + Kirigami.Units.smallSpacing * 2 : 0
+        implicitWidth: 0
+        // Dieselbe Fläche wie die Werkzeugleiste darunter
+        Kirigami.Theme.colorSet: Kirigami.Theme.Header
+        Kirigami.Theme.inherit: false
+        color: Kirigami.Theme.backgroundColor
 
-        // Mit ‹ › ins Menü daneben: Das vorige gibt beim Ausblenden den Fokus an die Liste zurück, und das offene hörte
-        // nicht mehr auf Pfeiltasten und Esc
-        Component.onCompleted: {
-            for (let i = 0; i < count; i++)
-                menuAt(i).closed.connect(() => {
-                    for (let k = 0; k < count; k++)
-                        if (menuAt(k).visible)
-                            menuAt(k).forceActiveFocus()
-                })
+        Fensterzug {
+            anchors.fill: parent
+            fenster: fenster
+            onRechtsklick: fenstermenue.popup()
+        }
+        Image {
+            id: kopfsymbol
+            anchors { left: parent.left; leftMargin: Kirigami.Units.largeSpacing; verticalCenter: parent.verticalCenter }
+            source: "qrc:/symbole/zeichen.svg"
+            width: Kirigami.Units.iconSizes.smallMedium
+            height: width
+            sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+        }
+        Fensterknoepfe {
+            id: kopfknoepfe
+            anchors { right: parent.right; rightMargin: Kirigami.Units.smallSpacing * 2; verticalCenter: parent.verticalCenter }
+            fenster: fenster
         }
 
-        Menue {
-            title: qsTr("&Datei")
-            NeuMenue {}
-            Menuepunkt { action: aktionNeuesFenster; kuerzel: "Strg+N" }
-            Menuepunkt { action: aktionNeuerTab; kuerzel: "Strg+T" }
-            Menuepunkt { action: aktionInNeuemTab; visible: enabled }
-            Menuetrenner {}
-            Menuepunkt { action: aktionIntelligent; kuerzel: "Strg+Alt+N" }
-            Menuepunkt { action: aktionFavorit }
-            Menuetrenner {}
-            Menuepunkt { action: aktionUmbenennen; kuerzel: "F2" }
-            Menuepunkt { action: aktionDuplizieren; kuerzel: "Strg+D" }
-            Menuepunkt { action: aktionInNeuenOrdner; kuerzel: "Strg+Alt+M" }
-            Menuepunkt { action: aktionZip; kuerzel: "Strg+Alt+K" }
-            Menuepunkt { action: aktionPacken; kuerzel: "Strg+Umschalt+K" }
-            Menuepunkt { action: aktionEntpacken; kuerzel: "Strg+Alt+E"; visible: enabled }
-            Menuepunkt { action: aktionEntpackenHinueber; visible: enabled }
-            Menuepunkt { action: aktionWegwerfen; kuerzel: "Entf" }
-            Menuepunkt { action: aktionLoeschen; kuerzel: "Umschalt+Entf" }
-            Menuepunkt { action: aktionKorbLeeren }
-            Menuetrenner {}
-            SchlagwortMenue {}
-            Menuepunkt { action: aktionOeffnenMit }
-            Menuepunkt { action: aktionEigenschaften; kuerzel: "Alt+Eingabe" }
-            Menuetrenner {}
-            Menuepunkt { action: aktionAuswerfen; visible: aktionAuswerfen.enabled }
-            Menuepunkt { action: aktionTabWieder; kuerzel: "Strg+Umschalt+T" }
-            Menuepunkt { action: aktionTabAbtrennen; visible: enabled }
-            Menuepunkt { action: aktionTabSchliessen; kuerzel: "Strg+W"; visible: enabled }
-            Menuepunkt { action: aktionFensterSchliessen; kuerzel: anordnung.tabAnzahl > 1 ? "Strg+Umschalt+W" : "Strg+W" }
-            Menuepunkt { action: aktionBeenden; kuerzel: "Strg+Q" }
-        }
-        Menue {
-            title: qsTr("&Bearbeiten")
-            Menuepunkt { action: aktionRueckgaengig; kuerzel: "Strg+Z" }
-            Menuepunkt { action: aktionWiederholen; kuerzel: "Strg+Umschalt+Z" }
-            Menuepunkt { action: aktionVerlauf; kuerzel: "Strg+Alt+Z" }
-            Menuetrenner {}
-            Menuepunkt { action: aktionAusschneiden; kuerzel: "Strg+X" }
-            Menuepunkt { action: aktionKopieren; kuerzel: "Strg+C" }
-            Menuepunkt { action: aktionAdresseKopieren; kuerzel: "Strg+Alt+C" }
-            Menuepunkt { action: aktionEinfuegen; kuerzel: "Strg+V" }
-            Menuepunkt { action: aktionKopierenNach; kuerzel: "Strg+Umschalt+C" }
-            Menuepunkt { action: aktionVerschiebenNach; kuerzel: "Strg+Umschalt+X" }
-            Menuetrenner {}
-            Menuepunkt { action: aktionFiltern; kuerzel: "Strg+I" }
-            Menuepunkt { action: aktionSuchen; kuerzel: "Strg+F" }
-            Menuetrenner {}
-            Menuepunkt { action: aktionAllesAuswaehlen; kuerzel: "Strg+A" }
-            Menuepunkt { action: aktionMuster; kuerzel: "Strg+S" }
-            Menuepunkt { action: aktionAuswahlUmkehren; kuerzel: "Strg+Umschalt+A" }
-            Menuetrenner {
-                visible: fenster.geteilt
-                height: visible ? implicitHeight : 0
+        QQC2.MenuBar {
+            id: menueleiste
+            anchors { left: kopfsymbol.right; leftMargin: Kirigami.Units.smallSpacing; verticalCenter: parent.verticalCenter }
+            // Im schmalen Fenster gehen die Fensterknöpfe vor
+            width: Math.min(implicitWidth, kopfknoepfe.x - x)
+            clip: true
+            background: null
+
+            // Mit ‹ › ins Menü daneben: Das vorige gibt beim Ausblenden den Fokus an die Liste zurück, und das offene hörte
+            // nicht mehr auf Pfeiltasten und Esc
+            Component.onCompleted: {
+                for (let i = 0; i < count; i++)
+                    menuAt(i).closed.connect(() => {
+                        for (let k = 0; k < count; k++)
+                            if (menuAt(k).visible)
+                                menuAt(k).forceActiveFocus()
+                    })
             }
-            Menuepunkt { action: aktionHinueberKopieren; kuerzel: "Umschalt+F5"; visible: fenster.geteilt }
-            Menuepunkt { action: aktionHinueberVerschieben; kuerzel: "Umschalt+F6"; visible: fenster.geteilt }
-        }
-        Menue {
-            title: qsTr("&Ansicht")
-            Menuepunkt { action: aktionNeuLaden; kuerzel: "F5" }
-            Menuetrenner {}
-            Menuepunkt { action: aktionSymbole; kuerzel: "Strg+1" }
-            Menuepunkt { action: aktionDetails; kuerzel: "Strg+2" }
-            Menuepunkt { action: aktionBaum; kuerzel: "Strg+4" }
-            Menuepunkt { action: aktionSpalten; kuerzel: "Strg+5" }
-            Menuepunkt { action: aktionFlach; kuerzel: "Strg+6" }
-            SortierMenue {}
-            GruppierMenue {}
-            Menuetrenner {}
-            SkalierungsZeile {}
-            Menuetrenner {}
-            Menuepunkt { action: aktionVorschauen }
-            Menuepunkt { action: aktionVersteckte; kuerzel: "Strg+H" }
-            Menuepunkt { action: aktionEndungen }
-            Menuepunkt { action: aktionFotos }
-            Menuetrenner {}
-            Menuepunkt { action: aktionFuerAlle }
-            Menuepunkt { action: aktionUeblich; visible: aktionUeblich.enabled }
-            Menuetrenner {}
-            Menuepunkt { action: aktionTeilen; kuerzel: "F3" }
-            Menuepunkt { action: aktionTauschen; kuerzel: "Strg+U"; visible: fenster.geteilt }
-            Menuepunkt { action: aktionAngleichen; kuerzel: "Strg+Umschalt+O"; visible: fenster.geteilt }
-            Menuepunkt { action: aktionGemeinsam; visible: fenster.geteilt }
-            Menuetrenner {}
-            Menuepunkt { action: aktionSeitenleiste; kuerzel: "F9" }
-            Menuepunkt { action: aktionInfoleiste; kuerzel: "F11" }
-            Menuepunkt { action: aktionMenueleiste; kuerzel: "Strg+M" }
-            Menuepunkt { action: aktionAnpassen }
-        }
-        Menue {
-            id: geheZu
-            title: qsTr("&Gehe zu")
-            property var favoriten: []
-            onAboutToShow: favoriten = JSON.parse(Favoriten.liste())
-            Menuepunkt { action: aktionHoch; kuerzel: "Alt+Hoch" }
-            Menuepunkt { action: aktionZurueck; kuerzel: "Alt+Links" }
-            Menuepunkt { action: aktionVor; kuerzel: "Alt+Rechts" }
-            Menuepunkt { action: aktionStartseite; kuerzel: "Alt+Pos1" }
-            Menuepunkt {
-                text: qsTr("Netzwerk")
-                icon.source: "image://symbol/network"
-                onTriggered: fenster.seite.netzwerkZeigen()
-            }
-            Menuepunkt {
-                text: qsTr("Ort eingeben …")
-                icon.source: "image://symbol/text-cursor-input"
-                kuerzel: "Strg+L"
-                onTriggered: fenster.pfadBearbeiten()
-            }
-            Menuepunkt { action: aktionSpringen; kuerzel: "Strg+G" }
-            Menuepunkt { action: aktionNetzkorb; visible: aktionNetzkorb.enabled }
-            Menuetrenner {}
-            ArbeitsbereichMenue {}
+
             Menue {
-                id: favoritenMenue
-                title: qsTr("Favoriten")
-                icon.source: "image://symbol/star"
-                Instantiator {
-                    model: geheZu.favoriten
-                    delegate: Menuepunkt {
-                        required property var modelData
-                        text: modelData.name
-                        icon.source: "image://symbol/" + modelData.symbol + (modelData.farbe ? "/" + modelData.farbe.slice(1) : "")
-                        onTriggered: {
-                            fenster.seite.modell.oeffnen(modelData.pfad)
-                            fenster.seite.fokus()
-                        }
-                    }
-                    onObjectAdded: (i, o) => favoritenMenue.insertItem(i, o)
-                    onObjectRemoved: (i, o) => favoritenMenue.removeItem(o)
-                }
+                title: qsTr("&Datei")
+                NeuMenue {}
+                Menuepunkt { action: aktionNeuesFenster; kuerzel: "Strg+N" }
+                Menuepunkt { action: aktionNeuerTab; kuerzel: "Strg+T" }
+                Menuepunkt { action: aktionInNeuemTab; visible: enabled }
+                Menuetrenner {}
+                Menuepunkt { action: aktionIntelligent; kuerzel: "Strg+Alt+N" }
+                Menuepunkt { action: aktionFavorit }
+                Menuetrenner {}
+                Menuepunkt { action: aktionUmbenennen; kuerzel: "F2" }
+                Menuepunkt { action: aktionDuplizieren; kuerzel: "Strg+D" }
+                Menuepunkt { action: aktionInNeuenOrdner; kuerzel: "Strg+Alt+M" }
+                Menuepunkt { action: aktionZip; kuerzel: "Strg+Alt+K" }
+                Menuepunkt { action: aktionPacken; kuerzel: "Strg+Umschalt+K" }
+                Menuepunkt { action: aktionEntpacken; kuerzel: "Strg+Alt+E"; visible: enabled }
+                Menuepunkt { action: aktionEntpackenHinueber; visible: enabled }
+                Menuepunkt { action: aktionWegwerfen; kuerzel: "Entf" }
+                Menuepunkt { action: aktionLoeschen; kuerzel: "Umschalt+Entf" }
+                Menuepunkt { action: aktionKorbLeeren }
+                Menuetrenner {}
+                SchlagwortMenue {}
+                Menuepunkt { action: aktionOeffnenMit }
+                Menuepunkt { action: aktionEigenschaften; kuerzel: "Alt+Eingabe" }
+                Menuetrenner {}
+                Menuepunkt { action: aktionAuswerfen; visible: aktionAuswerfen.enabled }
+                Menuepunkt { action: aktionTabWieder; kuerzel: "Strg+Umschalt+T" }
+                Menuepunkt { action: aktionTabAbtrennen; visible: enabled }
+                Menuepunkt { action: aktionTabSchliessen; kuerzel: "Strg+W"; visible: enabled }
+                Menuepunkt { action: aktionFensterSchliessen; kuerzel: anordnung.tabAnzahl > 1 ? "Strg+Umschalt+W" : "Strg+W" }
+                Menuepunkt { action: aktionBeenden; kuerzel: "Strg+Q" }
             }
-            Menuepunkt {
-                text: qsTr("Zuletzt geöffnete Dateien")
-                icon.source: "image://symbol/file-clock"
-                onTriggered: seitenleiste.zuletztZeigen("zuletzt:dateien")
-            }
-            Menuepunkt {
-                text: qsTr("Zuletzt besuchte Orte")
-                icon.source: "image://symbol/folder-clock"
-                onTriggered: seitenleiste.zuletztZeigen("zuletzt:orte")
-            }
-            Menuepunkt {
-                text: qsTr("Papierkorb")
-                icon.source: "image://symbol/trash-2"
-                onTriggered: {
-                    fenster.seite.modell.oeffnen("trash:/")
-                    fenster.seite.fokus()
-                }
-            }
-        }
-        Menue {
-            title: qsTr("E&xtras")
-            Menuepunkt { action: aktionVergleichen; kuerzel: "Strg+Alt+V" }
-            Menuepunkt { action: aktionAbgleichen }
-            Menuepunkt { action: aktionPdf }
-            Menuepunkt { action: aktionFassungen }
-            Menuepunkt { action: aktionStatistik; kuerzel: "Strg+Alt+S" }
-            Menuepunkt { action: aktionAufraeumen; kuerzel: "Strg+Alt+A" }
-            Menuepunkt { action: aktionTerminal; kuerzel: "Umschalt+F4" }
-            Menuepunkt { action: aktionSchnellansicht; kuerzel: "Leertaste" }
-            Menuepunkt { action: aktionPfadKopieren }
-            Menuepunkt {
-                text: qsTr("Als intelligenten Ordner sichern …")
-                icon.source: "image://symbol/folder-search"
-                enabled: fenster.seite.modell.suche !== "" && !fenster.seite.liste.zuletzt && !fenster.seite.liste.flach
-                onTriggered: fenster.sucheSpeichern()
-            }
-            Menuetrenner {}
-            Menuepunkt { action: aktionNetz }
-            Menuepunkt { action: aktionAuswerfen }
-        }
-        Menue {
-            title: qsTr("&Einstellungen")
-            Menuepunkt { action: aktionMenueleiste; kuerzel: "Strg+M" }
-            Menuepunkt { action: aktionAnpassen }
-            Menuepunkt { action: aktionSeitenleiste; kuerzel: "F9" }
-            Menuepunkt { action: aktionInfoleiste; kuerzel: "F11" }
-            Menuetrenner {}
-            // Wie in Dolphin: ein Farbschema nur für nexplorer, ab Werk wie das System
             Menue {
-                id: farbschemaMenue
-                title: qsTr("Farbschema")
-                icon.source: "image://symbol/palette"
-                property var stand: ({ liste: [], aktiv: "" })
-                onAboutToShow: stand = JSON.parse(Darstellung.farbschemata())
-                Component.onCompleted: stand = JSON.parse(Darstellung.farbschemata())
-                enabled: stand.liste.length > 0
-                Instantiator {
-                    model: farbschemaMenue.stand.liste
-                    delegate: Menuepunkt {
-                        required property var modelData
-                        required property int index
-                        // Die erste Zeile folgt dem System; KDE nennt sie „Standard“
-                        text: modelData.id === "" ? qsTr("Wie das System") : modelData.name
-                        checkable: true
-                        checked: farbschemaMenue.stand.aktiv === modelData.id
-                        onTriggered: {
-                            Darstellung.farbschemaSetzen(modelData.id)
-                            farbschemaMenue.stand = JSON.parse(Darstellung.farbschemata())
+                title: qsTr("&Bearbeiten")
+                Menuepunkt { action: aktionRueckgaengig; kuerzel: "Strg+Z" }
+                Menuepunkt { action: aktionWiederholen; kuerzel: "Strg+Umschalt+Z" }
+                Menuepunkt { action: aktionVerlauf; kuerzel: "Strg+Alt+Z" }
+                Menuetrenner {}
+                Menuepunkt { action: aktionAusschneiden; kuerzel: "Strg+X" }
+                Menuepunkt { action: aktionKopieren; kuerzel: "Strg+C" }
+                Menuepunkt { action: aktionAdresseKopieren; kuerzel: "Strg+Alt+C" }
+                Menuepunkt { action: aktionEinfuegen; kuerzel: "Strg+V" }
+                Menuepunkt { action: aktionKopierenNach; kuerzel: "Strg+Umschalt+C" }
+                Menuepunkt { action: aktionVerschiebenNach; kuerzel: "Strg+Umschalt+X" }
+                Menuetrenner {}
+                Menuepunkt { action: aktionFiltern; kuerzel: "Strg+I" }
+                Menuepunkt { action: aktionSuchen; kuerzel: "Strg+F" }
+                Menuetrenner {}
+                Menuepunkt { action: aktionAllesAuswaehlen; kuerzel: "Strg+A" }
+                Menuepunkt { action: aktionMuster; kuerzel: "Strg+S" }
+                Menuepunkt { action: aktionAuswahlUmkehren; kuerzel: "Strg+Umschalt+A" }
+                Menuetrenner {
+                    visible: fenster.geteilt
+                    height: visible ? implicitHeight : 0
+                }
+                Menuepunkt { action: aktionHinueberKopieren; kuerzel: "Umschalt+F5"; visible: fenster.geteilt }
+                Menuepunkt { action: aktionHinueberVerschieben; kuerzel: "Umschalt+F6"; visible: fenster.geteilt }
+            }
+            Menue {
+                title: qsTr("&Ansicht")
+                Menuepunkt { action: aktionNeuLaden; kuerzel: "F5" }
+                Menuetrenner {}
+                Menuepunkt { action: aktionSymbole; kuerzel: "Strg+1" }
+                Menuepunkt { action: aktionDetails; kuerzel: "Strg+2" }
+                Menuepunkt { action: aktionBaum; kuerzel: "Strg+4" }
+                Menuepunkt { action: aktionSpalten; kuerzel: "Strg+5" }
+                Menuepunkt { action: aktionFlach; kuerzel: "Strg+6" }
+                SortierMenue {}
+                GruppierMenue {}
+                Menuetrenner {}
+                SkalierungsZeile {}
+                Menuetrenner {}
+                Menuepunkt { action: aktionVorschauen }
+                Menuepunkt { action: aktionVersteckte; kuerzel: "Strg+H" }
+                Menuepunkt { action: aktionEndungen }
+                Menuepunkt { action: aktionFotos }
+                Menuetrenner {}
+                Menuepunkt { action: aktionFuerAlle }
+                Menuepunkt { action: aktionUeblich; visible: aktionUeblich.enabled }
+                Menuetrenner {}
+                Menuepunkt { action: aktionTeilen; kuerzel: "F3" }
+                Menuepunkt { action: aktionTauschen; kuerzel: "Strg+U"; visible: fenster.geteilt }
+                Menuepunkt { action: aktionAngleichen; kuerzel: "Strg+Umschalt+O"; visible: fenster.geteilt }
+                Menuepunkt { action: aktionGemeinsam; visible: fenster.geteilt }
+                Menuetrenner {}
+                Menuepunkt { action: aktionSeitenleiste; kuerzel: "F9" }
+                Menuepunkt { action: aktionInfoleiste; kuerzel: "F11" }
+                Menuepunkt { action: aktionMenueleiste; kuerzel: "Strg+M" }
+                Menuepunkt { action: aktionAnpassen }
+            }
+            Menue {
+                id: geheZu
+                title: qsTr("&Gehe zu")
+                property var favoriten: []
+                onAboutToShow: favoriten = JSON.parse(Favoriten.liste())
+                Menuepunkt { action: aktionHoch; kuerzel: "Alt+Hoch" }
+                Menuepunkt { action: aktionZurueck; kuerzel: "Alt+Links" }
+                Menuepunkt { action: aktionVor; kuerzel: "Alt+Rechts" }
+                Menuepunkt { action: aktionStartseite; kuerzel: "Alt+Pos1" }
+                Menuepunkt {
+                    text: qsTr("Netzwerk")
+                    icon.source: "image://symbol/network"
+                    onTriggered: fenster.seite.netzwerkZeigen()
+                }
+                Menuepunkt {
+                    text: qsTr("Ort eingeben …")
+                    icon.source: "image://symbol/text-cursor-input"
+                    kuerzel: "Strg+L"
+                    onTriggered: fenster.pfadBearbeiten()
+                }
+                Menuepunkt { action: aktionSpringen; kuerzel: "Strg+G" }
+                Menuepunkt { action: aktionNetzkorb; visible: aktionNetzkorb.enabled }
+                Menuetrenner {}
+                ArbeitsbereichMenue {}
+                Menue {
+                    id: favoritenMenue
+                    title: qsTr("Favoriten")
+                    icon.source: "image://symbol/star"
+                    Instantiator {
+                        model: geheZu.favoriten
+                        delegate: Menuepunkt {
+                            required property var modelData
+                            text: modelData.name
+                            icon.source: "image://symbol/" + modelData.symbol + (modelData.farbe ? "/" + modelData.farbe.slice(1) : "")
+                            onTriggered: {
+                                fenster.seite.modell.oeffnen(modelData.pfad)
+                                fenster.seite.fokus()
+                            }
                         }
+                        onObjectAdded: (i, o) => favoritenMenue.insertItem(i, o)
+                        onObjectRemoved: (i, o) => favoritenMenue.removeItem(o)
                     }
-                    onObjectAdded: (i, o) => farbschemaMenue.insertItem(i, o)
-                    onObjectRemoved: (i, o) => farbschemaMenue.removeItem(o)
+                }
+                Menuepunkt {
+                    text: qsTr("Zuletzt geöffnete Dateien")
+                    icon.source: "image://symbol/file-clock"
+                    onTriggered: seitenleiste.zuletztZeigen("zuletzt:dateien")
+                }
+                Menuepunkt {
+                    text: qsTr("Zuletzt besuchte Orte")
+                    icon.source: "image://symbol/folder-clock"
+                    onTriggered: seitenleiste.zuletztZeigen("zuletzt:orte")
+                }
+                Menuepunkt {
+                    text: qsTr("Papierkorb")
+                    icon.source: "image://symbol/trash-2"
+                    onTriggered: {
+                        fenster.seite.modell.oeffnen("trash:/")
+                        fenster.seite.fokus()
+                    }
                 }
             }
-            Menuetrenner {}
-            Menuepunkt {
-                action: aktionEinstellungen
-                text: qsTr("nexplorer einrichten …")
-                kuerzel: "Strg+Umschalt+,"
+            Menue {
+                title: qsTr("E&xtras")
+                Menuepunkt { action: aktionVergleichen; kuerzel: "Strg+Alt+V" }
+                Menuepunkt { action: aktionAbgleichen }
+                Menuepunkt { action: aktionPdf }
+                Menuepunkt { action: aktionFassungen }
+                Menuepunkt { action: aktionStatistik; kuerzel: "Strg+Alt+S" }
+                Menuepunkt { action: aktionAufraeumen; kuerzel: "Strg+Alt+A" }
+                Menuepunkt { action: aktionTerminal; kuerzel: "Umschalt+F4" }
+                Menuepunkt { action: aktionSchnellansicht; kuerzel: "Leertaste" }
+                Menuepunkt { action: aktionPfadKopieren }
+                Menuepunkt {
+                    text: qsTr("Als intelligenten Ordner sichern …")
+                    icon.source: "image://symbol/folder-search"
+                    enabled: fenster.seite.modell.suche !== "" && !fenster.seite.liste.zuletzt && !fenster.seite.liste.flach
+                    onTriggered: fenster.sucheSpeichern()
+                }
+                Menuetrenner {}
+                Menuepunkt { action: aktionNetz }
+                Menuepunkt { action: aktionAuswerfen }
             }
-        }
-        Menue {
-            title: qsTr("&Hilfe")
-            Menuepunkt {
-                action: aktionPalette
-                text: qsTr("Befehl suchen …")
-                kuerzel: "Strg+Umschalt+P"
+            Menue {
+                title: qsTr("&Einstellungen")
+                Menuepunkt { action: aktionMenueleiste; kuerzel: "Strg+M" }
+                Menuepunkt { action: aktionAnpassen }
+                Menuepunkt { action: aktionSeitenleiste; kuerzel: "F9" }
+                Menuepunkt { action: aktionInfoleiste; kuerzel: "F11" }
+                Menuetrenner {}
+                // Wie in Dolphin: ein Farbschema nur für nexplorer, ab Werk wie das System
+                Menue {
+                    id: farbschemaMenue
+                    title: qsTr("Farbschema")
+                    icon.source: "image://symbol/palette"
+                    property var stand: ({ liste: [], aktiv: "" })
+                    onAboutToShow: stand = JSON.parse(Darstellung.farbschemata())
+                    Component.onCompleted: stand = JSON.parse(Darstellung.farbschemata())
+                    enabled: stand.liste.length > 0
+                    Instantiator {
+                        model: farbschemaMenue.stand.liste
+                        delegate: Menuepunkt {
+                            required property var modelData
+                            required property int index
+                            // Die erste Zeile folgt dem System; KDE nennt sie „Standard“
+                            text: modelData.id === "" ? qsTr("Wie das System") : modelData.name
+                            checkable: true
+                            checked: farbschemaMenue.stand.aktiv === modelData.id
+                            onTriggered: {
+                                Darstellung.farbschemaSetzen(modelData.id)
+                                farbschemaMenue.stand = JSON.parse(Darstellung.farbschemata())
+                            }
+                        }
+                        onObjectAdded: (i, o) => farbschemaMenue.insertItem(i, o)
+                        onObjectRemoved: (i, o) => farbschemaMenue.removeItem(o)
+                    }
+                }
+                Menuetrenner {}
+                Menuepunkt {
+                    action: aktionEinstellungen
+                    text: qsTr("nexplorer einrichten …")
+                    kuerzel: "Strg+Umschalt+,"
+                }
             }
-            Menuetrenner {}
-            Menuepunkt { action: aktionUeber }
+            Menue {
+                title: qsTr("&Hilfe")
+                Menuepunkt {
+                    action: aktionPalette
+                    text: qsTr("Befehl suchen …")
+                    kuerzel: "Strg+Umschalt+P"
+                }
+                Menuetrenner {}
+                Menuepunkt { action: aktionUeber }
+            }
         }
     }
 

@@ -127,9 +127,15 @@ pub mod qobject {
         /// Öffnen Ordner in nexplorer (Standard-Dateiverwaltung)?
         #[qinvokable]
         fn verwaltung_an(self: &Dateiwahl) -> bool;
-        /// nexplorer als Dateiverwaltung ein- oder ausschalten; leer, sonst was nicht ging
+        /// Ordner in nexplorer öffnen oder wieder wie vorher; leer, sonst was nicht ging
         #[qinvokable]
         fn verwaltung_setzen(self: &Dateiwahl, an: bool) -> QString;
+        /// Öffnet Super+E nexplorer? 1 ja, 0 nein, -1: hier nicht umzustellen (kein Plasma)
+        #[qinvokable]
+        fn kuerzel_stand(self: &Dateiwahl) -> i32;
+        /// Super+E zu nexplorer oder zurück; leer, sonst was nicht ging
+        #[qinvokable]
+        fn kuerzel_setzen(self: &Dateiwahl, an: bool) -> QString;
         /// Gewählt: `ergebnis` als JSON (nex_core::dateiwahl::Ergebnis); gibt es zur Befehlszeile aus
         #[qinvokable]
         fn fertig(self: &Dateiwahl, ergebnis: &QString);
@@ -275,7 +281,15 @@ impl qobject::Dateiwahl {
     }
 
     pub fn verwaltung_setzen(&self, an: bool) -> QString {
-        QString::from(&nex_core::dateiverwaltung::umschalten(an).err().unwrap_or_default())
+        QString::from(&nex_core::dateiverwaltung::ordner_umschalten(an).err().unwrap_or_default())
+    }
+
+    pub fn kuerzel_stand(&self) -> i32 {
+        nex_core::dateiverwaltung::kuerzel_ist_an().map_or(-1, i32::from)
+    }
+
+    pub fn kuerzel_setzen(&self, an: bool) -> QString {
+        QString::from(&nex_core::dateiverwaltung::kuerzel_setzen(an).err().unwrap_or_default())
     }
 
     pub fn befehlszeile(&self) -> QString {

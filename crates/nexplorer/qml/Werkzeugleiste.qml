@@ -90,8 +90,9 @@ QQC2.ToolBar {
     function messen() {
         const abstand = reihen.spacing
         const rechts = menueKnopf.visible ? menueKnopf.implicitWidth + abstand : 0
+        const fensterteil = fensterknoepfe.visible ? fensterknoepfe.implicitWidth + fensterknoepfe.griff + abstand : 0
         const korb = korbKnopf.visible ? korbKnopf.implicitWidth + abstand : 0
-        const frei = leiste.availableWidth - rechts - korb
+        const frei = leiste.availableWidth - rechts - korb - fensterteil
         let fest = 0
         const breiten = []
         for (let i = 0; i < reihe.length; i++) {
@@ -183,6 +184,18 @@ QQC2.ToolBar {
             checked: leiste.einstellungen.menueleiste
             onTriggered: leiste.einstellungen.menueleiste = checked
         }
+    }
+
+    // Mit mehr als einem Kind nimmt die ToolBar ihre Größe nicht mehr von selbst
+    contentWidth: reihen.implicitWidth
+    contentHeight: reihen.implicitHeight
+
+    // Zwischen den Knöpfen lässt sich das Fenster anfassen; der Rechtsklick gehört dem Menü der Leiste. (Nicht im
+    // Hintergrund: Dort kommt keine Maus an, die nimmt vorher die ToolBar.)
+    Fensterzug {
+        anchors.fill: parent
+        anchors { topMargin: -leiste.topPadding; bottomMargin: -leiste.bottomPadding; leftMargin: -leiste.leftPadding; rightMargin: -leiste.rightPadding }
+        fenster: leiste.fenster
     }
 
     RowLayout {
@@ -376,6 +389,15 @@ QQC2.ToolBar {
             beschriftung: qsTr("Menü")
             down: leiste.fenster.hauptmenue.visible
             onPressed: leiste.fenster.hauptmenue.visible ? leiste.fenster.hauptmenue.close() : leiste.menueZeigen()
+        }
+
+        // Ohne Menüleiste ist das hier die oberste Zeile; die Lücke davor ist zum Anfassen
+        Fensterknoepfe {
+            id: fensterknoepfe
+            visible: !leiste.einstellungen.menueleiste
+            Layout.leftMargin: griff
+            readonly property real griff: Kirigami.Units.gridUnit * 2
+            fenster: leiste.fenster
         }
     }
 }

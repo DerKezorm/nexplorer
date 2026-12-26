@@ -150,7 +150,8 @@ letters of what you want; it shows the shortcut as well.
 
 ## At home in KDE
 
-- **Your default file manager**, if you want: one switch in the settings, and the same switch takes it back.
+- **Your default file manager**, if you want: nexplorer asks once on first start, for folders and for Super+E. Two switches
+  in the settings change it, and the same switches take it back.
 - **The open and save dialog** of other programs, with tags, search and quick look, through the desktop portal. Also a
   switch, and also off by default.
 - **Right-click the icon** in the taskbar or the menu for a new window, home, downloads or trash.

@@ -423,6 +423,10 @@ msgid "keine Verbindung"
 msgstr "no connection"
 
 #: dateiverwaltung.rs
+msgid "Super+E ließ sich nicht umstellen, wahrscheinlich nutzt es ein anderes Programm. Es steht in den Systemeinstellungen unter Tastatur › Kurzbefehle."
+msgstr "Super+E could not be changed, probably another app uses it. You can find it in System Settings under Keyboard › Shortcuts."
+
+#: dateiverwaltung.rs
 msgid "nexplorer findet sich selbst nicht: {e}"
 msgstr "nexplorer cannot find itself: {e}"
 
@@ -3948,6 +3952,14 @@ msgid "Ordner öffnen sich in nexplorer, auch „Im Ordner anzeigen“ aus Firef
 msgstr "Folders open in nexplorer, including “Show in Folder” from Firefox and other apps. Turned off, the previous file manager is used again; on the command line with “nexplorer --standard-an” and “--standard-aus”."
 
 #: Einstellungsfenster.qml
+msgid "Super+E öffnet nexplorer"
+msgstr "Super+E opens nexplorer"
+
+#: Einstellungsfenster.qml
+msgid "Ausgeschaltet geht die Taste zurück an Dolphin, wenn es ihn gibt."
+msgstr "Turned off, the shortcut goes back to Dolphin if it is installed."
+
+#: Einstellungsfenster.qml
 msgid "Öffnen und Speichern mit nexplorer"
 msgstr "Open and save with nexplorer"
 
@@ -4319,7 +4331,7 @@ msgstr "Edit favorite"
 msgid "Wie üblich"
 msgstr "Default"
 
-#: Favoritdialog.qml Ordnersymboldialog.qml Schlagwortdialog.qml
+#: Favoritdialog.qml Fenster.qml Ordnersymboldialog.qml Schlagwortdialog.qml
 msgid "Übernehmen"
 msgstr "Apply"
 
@@ -4755,7 +4767,7 @@ msgstr "options preferences configure"
 msgid "about version info hilfe lizenz github"
 msgstr "about version info help license github"
 
-#: Fenster.qml
+#: Fenster.qml Fensterknoepfe.qml
 msgid "Fenster schließen"
 msgstr "Close window"
 
@@ -4843,6 +4855,18 @@ msgstr "The workspace “%1” cannot be opened."
 msgid "Pfad kopiert: %1"
 msgstr "Path copied: %1"
 
+#: Fenster.qml Fensterknoepfe.qml
+msgid "Minimieren"
+msgstr "Minimize"
+
+#: Fenster.qml Fensterknoepfe.qml
+msgid "Wiederherstellen"
+msgstr "Restore"
+
+#: Fenster.qml Fensterknoepfe.qml
+msgid "Maximieren"
+msgstr "Maximize"
+
 #: Fenster.qml Pfadleiste.qml Seite.qml
 msgid "Schublade %1"
 msgstr "Drawer %1"
@@ -4858,6 +4882,30 @@ msgstr "Waking up “%1”. This can take up to two minutes."
 #: Fenster.qml
 msgid "Aufwecken"
 msgstr "Wake Up"
+
+#: Fenster.qml
+msgid "nexplorer als Standard verwenden?"
+msgstr "Use nexplorer by default?"
+
+#: Fenster.qml
+msgid "Das lässt sich später unter Einstellungen › Allgemein ändern."
+msgstr "You can change this later under Settings › General."
+
+#: Fenster.qml
+msgid "Ordner immer in nexplorer öffnen"
+msgstr "Always open folders in nexplorer"
+
+#: Fenster.qml
+msgid "nexplorer mit Super+E starten"
+msgstr "Start nexplorer with Super+E"
+
+#: Fenster.qml
+msgid "Übernommen. Ändern lässt es sich unter Einstellungen › Allgemein."
+msgstr "Done. You can change it under Settings › General."
+
+#: Fenster.qml
+msgid "Nein, danke"
+msgstr "No, thanks"
 
 #: Fenster.qml
 msgid "Diesem Git-Ordner vertrauen?"
