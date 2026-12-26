@@ -20,8 +20,9 @@ Quick look on the space bar, panes you can split any way you like, search as you
   <img alt="A folder of photos as large thumbnails, with details, tags and a star rating of the selected photo on the right" src="docs/main-light.png">
 </picture>
 
-nexplorer is a native program: the core is written in Rust, the interface in Qt Quick with KDE's Kirigami. Colours, font
-and window frame come from your Plasma settings, light or dark. No Electron, no account, no telemetry.
+nexplorer is a native program: the core is written in Rust, the interface in Qt Quick with KDE's Kirigami. Colours
+and font come from your Plasma settings, light or dark, and menus and window buttons share one row at the top. No
+Electron, no account, no telemetry.
 
 > [!NOTE]
 > The program is young, and built and used on Arch-based systems with Plasma 6 on Wayland. Reports from other
@@ -180,7 +181,7 @@ Download the package from the [latest release](https://github.com/DerKezorm/nexp
 from the folder you saved it to. It brings along everything nexplorer needs:
 
 ```sh
-sudo pacman -U ./nexplorer-0.4.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./nexplorer-0.5.0-1-x86_64.pkg.tar.zst
 ```
 
 It is for 64-bit PCs (x86_64) and an up-to-date system. To remove it: `sudo pacman -R nexplorer`.
