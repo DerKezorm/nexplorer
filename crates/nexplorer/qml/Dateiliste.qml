@@ -562,6 +562,7 @@ FocusScope {
         holen(eigenschaftsLader).zeigen([pfad], mitBeidateien([pfad]))
     }
 
+    readonly property bool schnellansichtOffen: schnellansichtLader.item !== null && schnellansichtLader.item.visible
     Loader {
         id: schnellansichtLader
         active: false
@@ -2268,6 +2269,7 @@ FocusScope {
             eintrag: wurzel.vorschauEintrag || ({})
             vorschauen: wurzel.vorschauen
             netz: wurzel.modell.netz
+            still: wurzel.schnellansichtOffen
             schlagwortFarben: wurzel.schlagwortFarben
             mehr: wurzel.vorschauMehr
             onMehrChanged: wurzel.vorschauMehr = mehr

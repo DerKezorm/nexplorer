@@ -3068,7 +3068,8 @@ impl qobject::Ordnermodell {
         })).collect();
         let wert = serde_json::json!({
             "dateien": dateien, "fotozeichen": z.foto.as_ref().map_or("", |f| f.zeichen.as_str()),
-            "pfad": kennung(&e.pfad), "name": e.name, "istOrdner": e.ist_ordner(), "symbol": z.symbol,
+            "pfad": kennung(&e.pfad), "uri": adresse::zu_uri(&e.pfad), "mime": z.mime, "name": e.name,
+            "istOrdner": e.ist_ordner(), "symbol": z.symbol,
             "ersatz": z.ersatz, "typname": z.typname, "groesse": e.groesse as f64, "geaendert": ms(e.geaendert),
             "erstellt": ms(e.erstellt), "zugriff": ms(e.zugriff), "schlagworte": z.schlagworte.join(","),
             "fundstelle": z.fundstelle,

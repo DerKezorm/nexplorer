@@ -43,7 +43,7 @@ Press <kbd>Space</kbd> and the file opens large in a second; the arrow keys go o
 - **Source code** in colour, with the same highlighting engine as Kate.
 - **Tables**: Excel, OpenDocument and CSV files as a table; the text of Word and PowerPoint files.
 - **PDFs** with all their pages at the side; <kbd>Ctrl</kbd> and the mouse wheel zoom in, as with pictures.
-- **Videos and music**, right in the window.
+- **Videos and music**, right in the window. They also play in the information panel (<kbd>F11</kbd>) and next to the columns: point at the picture and click play.
 - **Copy the text** out of a photo, a scan or a PDF: an IBAN or an address, without typing it. Pictures need Tesseract.
 
 | Source code | A CSV file as a table |

@@ -17,6 +17,9 @@ QQC2.ScrollView {
     required property var eintrag
     property bool vorschauen: true
     property bool netz: false
+    // Solange die Schnellansicht offen ist, spielt nur sie
+    property bool still: false
+    onStillChanged: if (still) bildflaeche.schluss()
     property var schlagwortFarben: ({})
     // Alle Angaben statt der wichtigsten (bleibt über die Auswahl hinweg)
     property bool mehr: false
@@ -30,6 +33,13 @@ QQC2.ScrollView {
     property var modell: null
 
     readonly property string pfad: eintrag.pfad || ""
+    // Was sich hier abspielen lässt. Wiedergabelisten nicht: Sie könnten Adressen im Netz aufrufen.
+    readonly property bool istVideo: /^video\//.test(eintrag.mime || "")
+    readonly property bool abspielbar: !!pfad && !eintrag.istOrdner
+        && (istVideo || (/^audio\//.test(eintrag.mime || "") && !/mpegurl|scpls|playlist/.test(eintrag.mime)))
+    property bool stumm: false
+    // Eine andere Datei, ein anderer Tab oder die Schnellansicht: Hier läuft nichts mehr weiter
+    onVisibleChanged: if (!visible) bildflaeche.schluss()
     // Bei einem Foto aus mehreren Dateien (RAW und JPEG) alle: [{pfad, name, groesse}]
     readonly property var fotodateien: eintrag.dateien || []
 
@@ -177,6 +187,22 @@ QQC2.ScrollView {
                 ? Math.min(hoechstens, bildBreite * bild.implicitHeight / Math.max(1, bild.implicitWidth))
                 : Math.min(width, Kirigami.Units.gridUnit * 9)
 
+            // Abspielen gleich hier, statt nur das Vorschaubild zu zeigen
+            property bool spielt: false
+            property bool gehtNicht: false
+            function abspielen() {
+                gehtNicht = false
+                spielt = true
+            }
+            function schluss() {
+                spielt = false
+                gehtNicht = false
+            }
+            Connections {
+                target: spalte
+                function onPfadChanged() { bildflaeche.schluss() }
+            }
+
             Image {
                 id: bild
                 anchors.centerIn: parent
@@ -205,6 +231,80 @@ QQC2.ScrollView {
                 source: spalte.eintrag.symbol || ""
                 fallback: spalte.eintrag.ersatz || "unknown"
             }
+
+            HoverHandler {
+                id: bildMaus
+                enabled: spalte.abspielbar
+            }
+            // Ohne Maus (Tippen auf dem Bildschirm) genügt ein Tippen auf das Bild
+            TapHandler {
+                enabled: spalte.abspielbar && !bildflaeche.spielt
+                onTapped: bildflaeche.abspielen()
+            }
+            QQC2.AbstractButton {
+                id: abspielknopf
+                anchors.centerIn: parent
+                z: 1
+                width: Math.round(Kirigami.Units.gridUnit * 3)
+                height: width
+                focusPolicy: Qt.NoFocus
+                visible: spalte.abspielbar && !bildflaeche.spielt && opacity > 0
+                opacity: bildMaus.hovered ? 1 : 0
+                Behavior on opacity {
+                    NumberAnimation { duration: Kirigami.Units.shortDuration }
+                }
+                Accessible.name: qsTr("Abspielen")
+                onClicked: bildflaeche.abspielen()
+                background: Rectangle {
+                    radius: width / 2
+                    color: Qt.rgba(0, 0, 0, abspielknopf.down ? 0.8 : abspielknopf.hovered ? 0.7 : 0.55)
+                    border.color: Qt.rgba(1, 1, 1, 0.6)
+                }
+                contentItem: Item {
+                    Symbol {
+                        anchors.centerIn: parent
+                        width: Kirigami.Units.iconSizes.medium
+                        height: width
+                        source: "image://symbol/play/ffffff"
+                    }
+                }
+            }
+            Loader {
+                id: spielerLader
+                anchors.centerIn: parent
+                // So breit wie das Bild davor, damit keine schwarzen Balken danebenstehen; die Leiste braucht aber Platz
+                width: spalte.istVideo && bildflaeche.mitBild
+                    ? Math.min(parent.width, Math.max(bild.paintedWidth, Kirigami.Units.gridUnit * 12)) : parent.width
+                height: parent.height
+                z: 2
+                active: bildflaeche.spielt
+                // Erst jetzt: Die Wiedergabe von Qt lädt niemand, der nur blättert
+                onActiveChanged: if (active) setSource(Qt.resolvedUrl("Vorschauspieler.qml"), {
+                    adresse: spalte.eintrag.uri,
+                    mitBild: spalte.istVideo,
+                    stumm: spalte.stumm
+                })
+                Connections {
+                    target: spielerLader.item
+                    function onFertig() { bildflaeche.schluss() }
+                    function onGescheitert() {
+                        bildflaeche.spielt = false
+                        bildflaeche.gehtNicht = true
+                    }
+                    function onStummChanged() { spalte.stumm = spielerLader.item.stumm }
+                }
+            }
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            visible: bildflaeche.gehtNicht
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: qsTr("Lässt sich hier nicht abspielen.")
         }
 
         // Name und Art

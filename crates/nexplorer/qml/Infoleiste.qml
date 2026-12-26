@@ -61,6 +61,7 @@ Rectangle {
             eintrag: leiste.liste.einzelEintrag || ({})
             vorschauen: leiste.liste.vorschauen
             netz: leiste.liste.modell.netz
+            still: leiste.liste.schnellansichtOffen
             schlagwortFarben: leiste.liste.schlagwortFarben
             mehr: leiste.liste.vorschauMehr
             onMehrChanged: leiste.liste.vorschauMehr = mehr

@@ -52,6 +52,7 @@ Seitenleiste.qml	Zuletzt verwendet
 Teilendialog.qml	Export
 Ueberfenster.qml	Rust
 Ueberfenster.qml	Sitzung
+Vorschauspalte.qml	Vorschauspieler.qml
 Werkzeugleistendialog.qml	Ansicht
 Werkzeugleistendialog.qml	Bearbeiten
 Werkzeugleistendialog.qml	Datei

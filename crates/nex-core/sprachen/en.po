@@ -2336,7 +2336,7 @@ msgstr "Dismiss"
 msgid "Fortsetzen"
 msgstr "Resume"
 
-#: Auftragsanzeige.qml
+#: Auftragsanzeige.qml Vorschauspieler.qml
 msgid "Anhalten"
 msgstr "Pause"
 
@@ -8238,6 +8238,14 @@ msgstr "The last 100 steps of this session. Permanently deleted items don’t co
 msgid "Öffnet mit"
 msgstr "Opens with"
 
+#: Vorschauspalte.qml Vorschauspieler.qml
+msgid "Abspielen"
+msgstr "Play"
+
+#: Vorschauspalte.qml
+msgid "Lässt sich hier nicht abspielen."
+msgstr "Can’t be played here."
+
 #: Vorschauspalte.qml
 msgid "1 Foto, eine Datei"
 msgid_plural "1 Foto, %Ln Dateien"
@@ -8275,6 +8283,18 @@ msgstr "More…"
 #: Vorschauspalte.qml
 msgid "Eigenschaften (Alt+Eingabe)"
 msgstr "Properties (Alt+Enter)"
+
+#: Vorschauspieler.qml
+msgid "Stelle"
+msgstr "Position"
+
+#: Vorschauspieler.qml
+msgid "Ton einschalten"
+msgstr "Unmute"
+
+#: Vorschauspieler.qml
+msgid "Ton ausschalten"
+msgstr "Mute"
 
 #: Vorschlagsfenster.qml
 msgid "Vorschläge für „%1“"
