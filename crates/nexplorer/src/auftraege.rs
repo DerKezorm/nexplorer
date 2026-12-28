@@ -1116,6 +1116,10 @@ fn erledigen(w: Wartend) {
             _ => Vec::new(),
         };
         let mut letzter = Stand::default();
+        let orte = arbeit.orte();
+        for ort in [orte.quellen.first(), orte.ziele.first()].into_iter().flatten() {
+            crate::netzwerk::anmeldung_sichern(ort);
+        }
         // Wer die Frage nach dem Passwort eines Archivs abbricht, bricht den Auftrag ab
         let abbruch = steuerung.clone();
         let will_nicht = move || abbruch.abbruch.store(true, std::sync::atomic::Ordering::Relaxed);

@@ -90,6 +90,7 @@ impl qobject::Programme {
             return QString::from(t!("Das Programm gibt es nicht mehr."));
         };
         let pfade: Vec<PathBuf> = liste(pfade).into_iter().map(PathBuf::from).collect();
+        crate::netzwerk::anmeldung_nebenbei(&pfade);
         match programme::starten(&p, &pfade) {
             Ok(()) => QString::default(),
             Err(e) => QString::from(tf!("„{}“ ließ sich nicht starten: {e}", p.name, nex_core::dateiop::fehlertext(&e)).as_str()),

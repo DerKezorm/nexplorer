@@ -257,6 +257,15 @@ pub fn kio_fuse_wurzel() -> Option<PathBuf> {
     kio_fuse_wurzel_in(&einhaengungen())
 }
 
+/// Das kio-fuse, unter dem `pfad` liegt. Es können mehrere laufen (nach einem Absturz, in einer zweiten Sitzung).
+fn kio_fuse_ueber_in(pfad: &Path, liste: &[Einhaengung]) -> Option<PathBuf> {
+    liste.iter().find(|e| e.typ == "fuse.kio-fuse" && pfad.starts_with(&e.ziel)).map(|e| e.ziel.clone())
+}
+
+pub fn kio_fuse_ueber(pfad: &Path) -> Option<PathBuf> {
+    kio_fuse_ueber_in(pfad, &einhaengungen())
+}
+
 /// Netzlaufwerke, die das System selbst eingehängt hat (fstab, systemd, sshfs, rclone …)
 pub fn system_laufwerke_in(liste: &[Einhaengung]) -> Vec<Einhaengung> {
     liste.iter().filter(|e| netztyp(&e.typ)).cloned().collect()
@@ -306,6 +315,13 @@ fn herkunft_in(pfad: &Path, liste: &[Einhaengung]) -> Option<(String, String, St
 
 pub fn herkunft(pfad: &Path) -> Option<(String, String, String)> {
     herkunft_in(pfad, &einhaengungen())
+}
+
+/// Die eingerichtete Verbindung, zu der ein Pfad unter kio-fuse gehört (bei verschachtelten die genauere). Fasst ihn
+/// nicht an.
+pub fn verbindung_zu<'a>(pfad: &Path, wurzel: &Path, verbindungen: &'a [Verbindung]) -> Option<&'a Verbindung> {
+    let passend = verbindungen.iter().map(|v| (v.lokal(wurzel), v)).filter(|(ort, _)| pfad.starts_with(ort));
+    passend.max_by_key(|(ort, _)| ort.components().count()).map(|(_, v)| v)
 }
 
 /// Ein Gerät, das sich im Netz meldet (mDNS über Avahi)
@@ -439,6 +455,30 @@ mod tests {
         assert_eq!(mit, "smb://anna:p%40ss%3Awort%2F1@nas.local/Fotos/Urlaub%202026");
         assert_eq!(Url::parse(&mit).unwrap().password(), Some("p%40ss%3Awort%2F1"));
         assert_eq!(v.adresse_zum_einhaengen(Some("")).unwrap(), v.adresse().unwrap().as_str());
+    }
+
+    #[test]
+    fn das_kio_fuse_ueber_einem_pfad() {
+        let e = |ziel: &str| Einhaengung { quelle: "kio-fuse".into(), ziel: ziel.into(), typ: "fuse.kio-fuse".into() };
+        let liste = [e("/run/user/1000/kio-fuse-alt"), e("/run/user/1000/kio-fuse-neu")];
+        let ueber = |p: &str| kio_fuse_ueber_in(Path::new(p), &liste);
+        assert_eq!(ueber("/run/user/1000/kio-fuse-neu/smb/nas/a"), Some("/run/user/1000/kio-fuse-neu".into()));
+        assert_eq!(ueber("/home/anna/a"), None);
+    }
+
+    #[test]
+    fn verbindung_zu_einem_pfad() {
+        let fotos = Verbindung { ordner: "Fotos".into(), id: "1".into(), ..nas() };
+        let urlaub = Verbindung { id: "2".into(), ..nas() };
+        let andere = Verbindung { benutzer: String::new(), ordner: String::new(), id: "3".into(), ..nas() };
+        let alle = [fotos, urlaub, andere];
+        let wurzel = Path::new("/run/user/1000/kio-fuse-abc");
+        let zu = |p: &str| verbindung_zu(&wurzel.join(p), wurzel, &alle).map(|v| v.id.as_str());
+        assert_eq!(zu("smb/anna@nas.local/Fotos/a.png"), Some("1"));
+        assert_eq!(zu("smb/anna@nas.local/Fotos/Urlaub 2026/a.png"), Some("2"));
+        assert_eq!(zu("smb/nas.local/Fotos/a.png"), Some("3"));
+        assert_eq!(zu("smb/anna@nas.local/Fotos alt/a.png"), None);
+        assert_eq!(verbindung_zu(Path::new("/home/anna/a.png"), wurzel, &alle), None);
     }
 
     #[test]

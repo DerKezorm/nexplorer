@@ -205,7 +205,9 @@ pub unsafe extern "C" fn nex_kleinbild(pfad: *const std::ffi::c_char, aus: *mut 
     // SAFETY: siehe oben
     let pfad = Path::new(std::ffi::OsStr::from_bytes(unsafe { std::ffi::CStr::from_ptr(pfad) }.to_bytes()));
     let mut k = Kleinbild { art: 0, ausrichtung: 1, breite: 0, hoehe: 0, roh: false, groesse: 0, zeit: 0 };
-    if let Some(g) = nex_core::netz::stueckweise(pfad).then(|| lesen(pfad)).flatten() {
+    // Scheitert es, fehlt kio-fuse vielleicht nur das Passwort
+    let holen = || lesen(pfad).or_else(|| crate::netzwerk::anmeldung_sichern(pfad).then(|| lesen(pfad)).flatten());
+    if let Some(g) = nex_core::netz::stueckweise(pfad).then(holen).flatten() {
         (k.groesse, k.zeit) = (g.groesse as i64, g.zeit);
         let daten = match g.inhalt {
             Inhalt::Klein { jpeg, ausrichtung, breite, hoehe, roh } => {

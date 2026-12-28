@@ -1797,6 +1797,7 @@ impl qobject::Ordnermodell {
             }
         }
         for (programm, pfade) in je_programm {
+            crate::netzwerk::anmeldung_nebenbei(&pfade);
             if nex_core::programme::starten(&programm, &pfade).is_err() {
                 for p in &pfade {
                     self.as_mut().datei_oeffnen(p);
@@ -1853,6 +1854,7 @@ impl qobject::Ordnermodell {
             self.gescheitert(qs(text));
             return;
         }
+        crate::netzwerk::anmeldung_nebenbei(&[pfad.to_path_buf()]);
         let art = qobject::nex_mime(&qs(&pfad.to_string_lossy()), false).to_string();
         let u = nex_core::programme::Umgebung::system();
         let standard = nex_core::programme::fuer(mime_typ(&art), &u).into_iter().find(|(_, s)| *s).map(|(p, _)| p);
@@ -2094,6 +2096,9 @@ impl qobject::Ordnermodell {
             });
         }
         thread::spawn(move || {
+            if im_netz {
+                crate::netzwerk::anmeldung_sichern(&pfad);
+            }
             let ergebnis: Ergebnis = if im_papierkorb {
                 let mut zeilen: Vec<Zeile> = papierkorb::inhalt().into_iter().filter_map(Zeile::aus_papierkorb).collect();
                 ordnen(&mut zeilen, sortierung, im_papierkorb);

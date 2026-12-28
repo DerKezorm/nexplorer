@@ -5,9 +5,10 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::process::{Command, Stdio};
+use std::sync::{LazyLock, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -221,6 +222,7 @@ pub(crate) mod schluessel {
     }
 
     pub fn vergessen(adresse: &str) {
+        super::anmeldungen().passwort.remove(adresse);
         let _ = befehl(&["clear", "anwendung", ANWENDUNG, "adresse", adresse]).status();
     }
 }
@@ -344,6 +346,64 @@ pub(crate) fn kio_fuse(adresse: &str, passwort: Option<&str>, frist: Duration) -
         }
         Err(e) => Err(Fehlschlag::Fehlt(e.to_string())),
     }
+}
+
+// ---- Anmeldung erneuern ----
+//
+// kio-fuse merkt sich das Passwort in der Adresse, unter der eine Freigabe eingehängt ist, gibt sie anderen Programmen
+// aber ohne Passwort heraus. Hängt eines sie damit noch einmal ein, gilt die Adresse ohne: Auflisten geht meist weiter
+// (der alte Hilfsprozess ist noch angemeldet), aber jeder neue scheitert, und Lesen endet mit „Eingabe-/Ausgabefehler“.
+// Noch einmal mit Passwort einhängen heilt das; stimmt die Adresse noch, antwortet kio-fuse sofort und ohne Netz.
+
+#[derive(Default)]
+struct Anmeldungen {
+    /// Je Adresse, für diese Sitzung: auch, was nicht in den Schlüsselbund sollte. Nie in Protokolle oder Meldungen.
+    passwort: HashMap<String, String>,
+    /// Je Adresse: wann zuletzt nachgesehen, und ob die Anmeldung danach stand
+    geprueft: HashMap<String, (Instant, bool)>,
+}
+
+static ANMELDUNGEN: LazyLock<Mutex<Anmeldungen>> = LazyLock::new(Default::default);
+
+fn anmeldungen() -> std::sync::MutexGuard<'static, Anmeldungen> {
+    ANMELDUNGEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// So lange gilt die letzte Antwort: Ein Ordner voller Bilder fragt sonst für jedes
+const GEPRUEFT: Duration = Duration::from_secs(2);
+/// Ging es nicht, stimmt das Passwort wohl nicht mehr. Manches NAS sperrt nach ein paar falschen Anmeldungen die Adresse.
+const GESCHEITERT: Duration = Duration::from_secs(5 * 60);
+
+/// Sorgt dafür, dass kio-fuse für `pfad` das Passwort noch hat. `true`, wenn es danach da ist. Nur im Hintergrund rufen:
+/// Fehlt es, geht das Einhängen ins Netz.
+pub(crate) fn anmeldung_sichern(pfad: &Path) -> bool {
+    let Some(wurzel) = netz::kio_fuse_ueber(pfad) else { return false };
+    let alle = laden();
+    let Some(v) = netz::verbindung_zu(pfad, &wurzel, &alle) else { return false };
+    let Some(adresse) = v.adresse().map(String::from) else { return false };
+    // Wer gleichzeitig fragt, wartet auf dieselbe Antwort
+    let mut a = anmeldungen();
+    let gilt = |gut: bool| if gut { GEPRUEFT } else { GESCHEITERT };
+    if let Some((_, gut)) = a.geprueft.get(&adresse).filter(|(wann, gut)| wann.elapsed() < gilt(*gut)) {
+        return *gut;
+    }
+    let passwort = a.passwort.get(&adresse).cloned().or_else(|| schluessel::holen(&adresse));
+    let gut = passwort.is_some_and(|pw| {
+        let mit = v.adresse_zum_einhaengen(Some(&pw));
+        let gut = mit.is_some_and(|m| kio_fuse(&m, Some(&pw), Duration::from_secs(10)).is_ok());
+        if gut {
+            a.passwort.insert(adresse.clone(), pw);
+        }
+        gut
+    });
+    a.geprueft.insert(adresse, (Instant::now(), gut));
+    gut
+}
+
+/// Dasselbe nebenher, bevor ein anderes Programm diese Dateien liest
+pub(crate) fn anmeldung_nebenbei(pfade: &[PathBuf]) {
+    let Some(pfad) = pfade.iter().find(|p| netz::ist_netz(p)).cloned() else { return };
+    thread::spawn(move || anmeldung_sichern(&pfad));
 }
 
 // ---- Netzwerk durchstöbern ----
@@ -687,6 +747,11 @@ impl qobject::Netzwerk {
             let wach = if wecken { aufwachen(&v) } else { Ok(()) };
             let ergebnis = wach.map_err(Fehlschlag::Unerreichbar).and_then(|()| einhaengen(&v, passwort.as_deref()));
             let mac = if ergebnis.is_ok() { mac_von(&v) } else { None };
+            if let (Ok(_), Some(pw)) = (&ergebnis, passwort.as_ref().filter(|p| !p.is_empty())) {
+                let mut a = anmeldungen();
+                a.passwort.insert(adresse.clone(), pw.clone());
+                a.geprueft.remove(&adresse);
+            }
             if ergebnis.is_ok() && merken && !eingegeben.is_empty() {
                 schluessel::merken(&adresse, &v.name, &eingegeben);
             }
@@ -790,5 +855,56 @@ impl qobject::Netzwerk {
                 Err(t) => n.fehlgeschlagen(qs(&schluessel), qs(&t)),
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Braucht einen SMB-Server und einen eigenen Sitzungsbus mit eigenem Einstellungsordner, damit weder das echte
+    /// kio-fuse noch die echten Verbindungen im Spiel sind:
+    /// `XDG_CONFIG_HOME=<leer> XDG_RUNTIME_DIR=<leer> NEXPLORER_SMBTEST="<server> <port> <freigabe> <benutzer> <passwort>
+    /// <ordner mit mindestens vier Dateien>" dbus-run-session -- cargo test -p nexplorer -- --ignored gegen_smb`
+    #[test]
+    #[ignore]
+    fn gegen_smb() {
+        let angaben = std::env::var("NEXPLORER_SMBTEST").expect("NEXPLORER_SMBTEST fehlt");
+        let t: Vec<&str> = angaben.split(' ').collect();
+        let v = Verbindung {
+            id: "probe".into(),
+            name: "Probe".into(),
+            art: Art::Smb,
+            server: t[0].into(),
+            port: t[1].parse().ok(),
+            ordner: t[2].into(),
+            benutzer: t[3].into(),
+            mac: String::new(),
+        };
+        sichern(std::slice::from_ref(&v)).unwrap();
+        let einhaengen = |pw| einhaengen(&v, pw).unwrap_or_else(|_| panic!("lässt sich nicht einhängen"));
+        let ordner = einhaengen(Some(t[4])).join(t[5]);
+        let dateien: Vec<PathBuf> = std::fs::read_dir(&ordner).unwrap().map(|e| e.unwrap().path()).collect();
+        assert!(dateien.len() >= 4);
+        // Alle zugleich, damit auch frische Hilfsprozesse lesen. Was einmal gelesen ist, käme aus dem Speicher des Kerns.
+        let lesbar = || {
+            let faeden: Vec<_> = dateien.iter().cloned().map(|d| thread::spawn(move || std::fs::read(d).is_ok())).collect();
+            faeden.into_iter().filter_map(|f| f.join().ok()).filter(|gut| *gut).count()
+        };
+
+        // Ein anderes Programm hängt dieselbe Freigabe ohne Passwort ein
+        einhaengen(None);
+        assert!(lesbar() < dateien.len(), "ohne Passwort scheitert mindestens ein frischer Hilfsprozess");
+        assert!(!anmeldung_sichern(Path::new("/home")), "nichts für lokale Pfade");
+
+        // Ohne bekanntes Passwort geht nichts, und es wird nicht gleich wieder gefragt
+        assert!(!anmeldung_sichern(&ordner));
+        let adresse = v.adresse().unwrap().to_string();
+        anmeldungen().passwort.insert(adresse.clone(), t[4].into());
+        assert!(!anmeldung_sichern(&ordner));
+
+        anmeldungen().geprueft.clear();
+        assert!(anmeldung_sichern(&ordner));
+        assert_eq!(lesbar(), dateien.len());
     }
 }
