@@ -59,6 +59,8 @@ FocusScope {
     // Aus den Einstellungen
     property bool einfacherKlick: false
     property bool vorschauen: true
+    // Das Bild der einen ausgewählten Datei, in der Spalte rechts und in der Informationsleiste
+    property bool vorschauRechts: vorschauen
     // Auch Dateien im Netz lesen; ohne das erscheint von dort nur, was schon gemerkt ist (cpp/vorschau.cpp)
     property bool vorschauenNetz: false
     // Endungen an Dateinamen zeigen (aus: „Urlaub“ statt „Urlaub.jpg“; Ordner behalten ihren ganzen Namen)
@@ -2267,7 +2269,7 @@ FocusScope {
             implicitWidth: 0
             implicitHeight: 0
             eintrag: wurzel.vorschauEintrag || ({})
-            vorschauen: wurzel.vorschauen
+            vorschauen: wurzel.vorschauRechts
             netz: wurzel.modell.netz
             still: wurzel.schnellansichtOffen
             schlagwortFarben: wurzel.schlagwortFarben

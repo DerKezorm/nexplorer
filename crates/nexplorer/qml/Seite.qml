@@ -815,6 +815,8 @@ FocusScope {
                 vorschauen: seite.einstellungen.vorschauen && ordnermodell.archiv === ""
                     && (!ordnermodell.netz || (vorschauenNetz && ordnermodell.schublade === 0))
                 vorschauenNetz: seite.einstellungen.vorschauenNetz
+                // Eine einzelne Datei auch im Netz ohne den Schalter: Er schont das Netz bei Ordnern voller Bilder
+                vorschauRechts: seite.einstellungen.vorschauen && ordnermodell.archiv === "" && ordnermodell.schublade === 0
                 gegenueber: seite.gegenueber
                 wechselbar: seite.geteilt
                 onMeldung: text => seite.meldung(text)

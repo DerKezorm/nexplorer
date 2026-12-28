@@ -3988,8 +3988,8 @@ msgid "Vorschaubilder auch auf Netzlaufwerken"
 msgstr "Thumbnails on network drives as well"
 
 #: Einstellungsfenster.qml
-msgid "nexplorer holt dort nur das kleine Bild, das Kameras und Telefone in ihre Fotos legen, nicht das ganze Foto. Videos, PDFs und große Bilder ohne kleines Bild behalten ihr Symbol."
-msgstr "There nexplorer only fetches the small picture that cameras and phones put into their photos, not the whole photo. Videos, PDFs and large pictures without a small one keep their icon."
+msgid "nexplorer holt dort nur das kleine Bild, das Kameras und Telefone in ihre Fotos legen, nicht das ganze Foto. Videos, PDFs und große Bilder ohne kleines Bild behalten ihr Symbol. Die Vorschau rechts zeigt das Bild der ausgewählten Datei auch ohne diesen Schalter."
+msgstr "There nexplorer only fetches the small picture that cameras and phones put into their photos, not the whole photo. Videos, PDFs and large pictures without a small one keep their icon. The preview on the right shows the picture of the selected file even without this switch."
 
 #: Einstellungsfenster.qml
 msgid "Zeilen abwechselnd einfärben"

@@ -370,7 +370,8 @@ Dialogfenster {
                             name: qsTr("Vorschaubilder auch auf Netzlaufwerken")
                             hinweis: qsTr("nexplorer holt dort nur das kleine Bild, das Kameras und Telefone in ihre "
                                           + "Fotos legen, nicht das ganze Foto. Videos, PDFs und große Bilder ohne "
-                                          + "kleines Bild behalten ihr Symbol.")
+                                          + "kleines Bild behalten ihr Symbol. Die Vorschau rechts zeigt das Bild "
+                                          + "der ausgewählten Datei auch ohne diesen Schalter.")
                             enabled: dialog.einstellungen.vorschauen
                             an: dialog.einstellungen.vorschauenNetz
                             onUmgeschaltet: wert => dialog.einstellungen.vorschauenNetz = wert

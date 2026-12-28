@@ -59,7 +59,7 @@ Rectangle {
             implicitWidth: 0
             implicitHeight: 0
             eintrag: leiste.liste.einzelEintrag || ({})
-            vorschauen: leiste.liste.vorschauen
+            vorschauen: leiste.liste.vorschauRechts
             netz: leiste.liste.modell.netz
             still: leiste.liste.schnellansichtOffen
             schlagwortFarben: leiste.liste.schlagwortFarben
